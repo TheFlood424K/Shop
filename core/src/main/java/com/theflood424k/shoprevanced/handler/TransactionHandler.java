@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.handler;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook;
+import com.theflood424k.shoprevanced.integration.eztax.EzTaxIntegration;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.*;
@@ -117,10 +118,36 @@ public class TransactionHandler {
                     transaction.negotiatePurchase();
                 }
 
+                EzTaxIntegration ezTax = actionType == ShopType.BUY ? plugin.getEzTaxIntegration() : null;
+                if (ezTax != null) {
+                    transaction.setTaxAmount(ezTax.calculateTax(
+                            player,
+                            shop,
+                            transaction.getAmount(),
+                            transaction.getPrice()));
+                }
+
                 // Verify the transaction is possible
                 TransactionError issue = transaction.verify();
                 // If it is possible, go ahead and execute it, extra check just in case there is an issue (shouldn't ever happen, but who knows)
-                if (issue == TransactionError.NONE) { issue = transaction.execute(); }
+                if (issue == TransactionError.NONE) {
+                    if (ezTax != null) {
+                        ezTax.displayTaxBreakdown(
+                                player,
+                                transaction.getPrice(),
+                                transaction.getTaxAmount(),
+                                transaction.getTotalPrice());
+                    }
+                    issue = transaction.execute();
+                }
+
+                if (issue == TransactionError.NONE && ezTax != null) {
+                    ezTax.recordTax(
+                            player,
+                            shop,
+                            transaction.getPrice(),
+                            transaction.getTaxAmount());
+                }
 
                 // If there was an issue with the transaction, send the error message and bail out early
                 if (issue != TransactionError.NONE) {
