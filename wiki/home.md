@@ -70,6 +70,7 @@ v2.0 replaces legacy chat components with Adventure Components, uses VaultUnlock
 - [Language configuration](languageConfigs.md)
 - [WorldGuard integration](worldguard.md)
 - [Static analysis with ast-grep](ast-grep.md)
+- [bStats Metrics](metrics.md)
 
 ## Display Types
 <table>
