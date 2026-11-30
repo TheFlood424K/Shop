@@ -20,6 +20,7 @@ jobs:
       - name: Install ast-grep
         run: |
           curl -sSL --fail -o /tmp/ast-grep.zip "https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/app-x86_64-unknown-linux-gnu.zip"
+          mkdir -p "$HOME/.local/bin"
           unzip -o /tmp/ast-grep.zip -d "$HOME/.local/bin"
           "$HOME/.local/bin/ast-grep" --version
           echo "$HOME/.local/bin" >> $GITHUB_PATH
