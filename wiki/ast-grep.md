@@ -66,7 +66,9 @@ CI runs this before scanning, so a malformed rule fails loudly instead of silent
 
 ## CI
 
-`.github/workflows/ast-grep.yml` runs on every push and pull request to `main`, `master`, and `develop`. It installs the pinned ast-grep release binary, validates rules with `ast-grep test`, then scans `core/src`. A non-zero exit code fails the check.
+`.github/workflows/ast-grep.yml` runs on every push and pull request to `main`, `master`, and `develop`. It installs the pinned ast-grep release binary, validates rules with `ast-grep test`, then scans `core/src`.
+
+On pull requests the results are posted as an auto-updating comment: the workflow finds an existing comment starting with `<!-- ast-grep-report -->` and patches it in place (or creates one), so rapid pushes never flood the conversation. Error-severity findings are listed inline and fail the check; warnings are collapsed in a details block (capped at 100 entries) and never fail the build.
 
 ## Adding or modifying rules
 

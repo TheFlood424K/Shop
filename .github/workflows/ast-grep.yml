@@ -6,9 +6,16 @@ on:
   pull_request:
     branches: [main, master, develop]
 
+concurrency:
+  group: ast-grep-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ast-grep:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
     env:
       AST_GREP_VERSION: 0.51.3
     steps:
@@ -29,6 +36,70 @@ jobs:
         run: |
           ast-grep test --config .github/ast-grep/config.yaml
 
+      # Exit code is captured instead of failing here so the PR comment is
+      # posted even when error-severity findings exist.
       - name: Run ast-grep scan
+        id: scan
         run: |
-          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src
+          code=0
+          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src > /tmp/ast-grep-report.txt 2>&1 || code=$?
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          cat /tmp/ast-grep-report.txt
+
+      # Sticky comment: the marker in the first line lets the step update the
+      # existing report instead of posting a new comment on every push.
+      - name: Report results on pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          REPORT=/tmp/ast-grep-report.txt
+          COMMENT=/tmp/ast-grep-comment.md
+          ERRORS=$(grep -c 'error\[' "$REPORT" || true)
+          WARNINGS=$(grep -c 'warning\[' "$REPORT" || true)
+
+          {
+            echo "<!-- ast-grep-report -->"
+            echo "## ast-grep results"
+            echo
+            if [ "$ERRORS" -eq 0 ] && [ "$WARNINGS" -eq 0 ]; then
+              echo ":white_check_mark: No findings in \`core/src\`."
+            else
+              if [ "$ERRORS" -gt 0 ]; then
+                echo ":x: **$ERRORS error-severity finding(s)** — hard-constraint violations; this check fails."
+                echo
+                echo '```'
+                grep 'error\[' "$REPORT"
+                echo '```'
+              fi
+              if [ "$WARNINGS" -gt 0 ]; then
+                echo
+                echo "<details><summary>:warning: $WARNINGS warning-severity finding(s)</summary>"
+                echo
+                echo '```'
+                grep 'warning\[' "$REPORT" | head -n 100
+                if [ "$WARNINGS" -gt 100 ]; then
+                  echo "... ($((WARNINGS - 100)) more)"
+                fi
+                echo '```'
+                echo "</details>"
+              fi
+            fi
+            echo
+            echo "<sub>ast-grep $AST_GREP_VERSION · [run](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}) · ${HEAD_SHA:0:7}</sub>"
+          } > "$COMMENT"
+
+          COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.body | startswith("<!-- ast-grep-report -->")) | .id' | tail -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments/$COMMENT_ID" -F body=@"$COMMENT" > /dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@"$COMMENT" > /dev/null
+          fi
+
+      - name: Fail on error-severity findings
+        if: steps.scan.outputs.exitcode != '0'
+        run: |
+          echo "ast-grep exited with ${{ steps.scan.outputs.exitcode }}: error-severity violations found."
+          exit 1
