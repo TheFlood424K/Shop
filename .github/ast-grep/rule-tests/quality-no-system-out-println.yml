@@ -1,0 +1,23 @@
+id: quality-no-system-out-println
+valid:
+  - |
+    class T {
+      void f() { logger.info("ok"); }
+    }
+invalid:
+  - |
+    class T {
+      void f() { System.out.println("debug out"); }
+    }
+  - |
+    class T {
+      void f() { System.err.println("debug err"); }
+    }
+  - |
+    class T {
+      void f() { System.out.print("debug print"); }
+    }
+  - |
+    class T {
+      void f() { System.err.printf("%s%n", "debug printf"); }
+    }

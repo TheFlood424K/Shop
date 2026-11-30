@@ -1,0 +1,14 @@
+id: no-bungee-chat-imports
+snapshots:
+  import net.md_5.bungee.api.ChatColor;:
+    labels:
+    - source: import net.md_5.bungee.api.ChatColor;
+      style: primary
+      start: 0
+      end: 37
+  import net.md_5.bungee.api.chat.TextComponent;:
+    labels:
+    - source: import net.md_5.bungee.api.chat.TextComponent;
+      style: primary
+      start: 0
+      end: 46

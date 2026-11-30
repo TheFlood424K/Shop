@@ -9,15 +9,25 @@ on:
 jobs:
   ast-grep:
     runs-on: ubuntu-latest
+    env:
+      AST_GREP_VERSION: 0.51.3
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
+      # The upstream install.sh no longer exists (404); install the pinned
+      # release binary directly so the version matches the rule tests.
       - name: Install ast-grep
         run: |
-          curl -sSL https://raw.githubusercontent.com/ast-grep/ast-grep/master/install.sh | sh -s -- -b ~/.local/bin
+          curl -sSL --fail -o /tmp/ast-grep.zip "https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/app-x86_64-unknown-linux-gnu.zip"
+          unzip -o /tmp/ast-grep.zip -d "$HOME/.local/bin"
+          "$HOME/.local/bin/ast-grep" --version
           echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Validate rules
+        run: |
+          ast-grep test --config .github/ast-grep/config.yaml
 
       - name: Run ast-grep scan
         run: |
-          ast-grep scan --config .github/ast-grep/config.yaml --lang java core/src --fail-threshold error
+          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src

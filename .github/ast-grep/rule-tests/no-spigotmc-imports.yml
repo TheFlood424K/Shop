@@ -1,0 +1,8 @@
+id: no-spigotmc-imports
+valid:
+  - import org.bukkit.entity.Player;
+  - import org.example.spigotmc.Thing;
+  - import org.spigotmcx.tools.Foo;
+invalid:
+  - import org.spigotmc.watchdog.Util;
+  - import static org.spigotmc.watchdog.NmsUtil.tick;

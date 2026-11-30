@@ -1,0 +1,14 @@
+id: no-spigotmc-imports
+snapshots:
+  import org.spigotmc.watchdog.Util;:
+    labels:
+    - source: import org.spigotmc.watchdog.Util;
+      style: primary
+      start: 0
+      end: 34
+  import static org.spigotmc.watchdog.NmsUtil.tick;:
+    labels:
+    - source: import static org.spigotmc.watchdog.NmsUtil.tick;
+      style: primary
+      start: 0
+      end: 49

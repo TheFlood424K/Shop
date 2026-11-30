@@ -1,0 +1,11 @@
+id: quality-no-debug-code
+valid:
+  - |
+    class T {
+      void f(Exception e) { logger.log(Level.WARNING, "handled", e); }
+    }
+invalid:
+  - |
+    class T {
+      void f(Exception e) { e.printStackTrace(); }
+    }

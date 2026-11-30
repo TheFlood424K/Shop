@@ -1,0 +1,8 @@
+id: quality-no-debug-code
+snapshots:
+  "class T {\n  void f(Exception e) { e.printStackTrace(); }\n}\n":
+    labels:
+    - source: e.printStackTrace()
+      style: primary
+      start: 34
+      end: 53

@@ -115,6 +115,18 @@ A final submission must still pass the normal test command.
 .\mvnw.cmd -Pcoverage-report verify
 ```
 
+### Static analysis with ast-grep
+
+Shop uses [ast-grep](https://ast-grep.github.io/) for static analysis. Rules enforce hard constraints (no SpigotMC imports, no Bungee chat, no `spigot().sendMessage()`) and catch quality issues (`System.out.println`, `printStackTrace`, hardcoded secrets).
+
+Install the CLI, then run from the repository root:
+
+```powershell
+ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src
+```
+
+See [wiki/ast-grep.md](../wiki/ast-grep.md) for the full rule list and usage.
+
 ### Clean generated output
 
 ```powershell

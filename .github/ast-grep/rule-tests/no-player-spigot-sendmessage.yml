@@ -1,0 +1,11 @@
+id: no-player-spigot-sendmessage
+valid:
+  - |
+    class T {
+      void f(org.bukkit.entity.Player p) { p.sendMessage(net.kyori.adventure.text.Component.text("hi")); }
+    }
+invalid:
+  - |
+    class T {
+      void f(org.bukkit.entity.Player p) { p.spigot().sendMessage(net.kyori.adventure.text.Component.text("hi")); }
+    }
