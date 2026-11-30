@@ -173,7 +173,7 @@ Shop uses [semantic versioning](https://semver.org/) and release tags of the for
 The root `pom.xml` `<revision>` property controls the generated artifact version. When preparing a release:
 
 1. Set `<revision>` to the intended semantic version without the leading `v`.
-2. Merge the version change to the default branch and wait for **Build and Package** to succeed.
+2. Merge the version change to the default branch and wait for **CI** to succeed.
 3. Run the **Release** workflow from the Actions tab and enter the same semantic version.
 4. The workflow selects the latest successful default-branch artifact, verifies that it matches the requested version, and creates a matching annotated Git tag.
 5. The workflow generates `CHANGELOG.md` from commits since the previous release tag and publishes the JAR and changelog with the GitHub release.
