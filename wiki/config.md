@@ -1733,6 +1733,10 @@ When set to `false` (default):
 
 ## debug
 Advanced debug settings for troubleshooting or special use cases.
+
+> **Note:** These settings are only active in the Shop-Debug distribution jar. The standard
+> production jar ignores the `debug` section entirely; download the Shop-Debug jar from the
+> release page if you need these developer tools.
 ```yaml
 debug:
    allowUseOwnShop: false

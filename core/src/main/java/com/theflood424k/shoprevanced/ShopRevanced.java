@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced;
 
 import com.theflood424k.shoprevanced.config.ConfigManager;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.display.DisplayTagOption;
 import com.theflood424k.shoprevanced.display.DisplayType;
 import com.theflood424k.shoprevanced.gui.ShopGUIListener;
@@ -93,10 +94,6 @@ public class ShopRevanced extends JavaPlugin {
     private int shopSearchRadius;
     private int displayBatchSize;
     private int displayBatchDelay;
-    private boolean debug_allowUseOwnShop;
-    private boolean debug_transactionDebugLogs;
-    private int debug_shopCreateCooldown;
-    private boolean debug_forceResaveAll;
     private boolean checkItemDurability;
     private int displayLightLevel;
     private boolean setGlowingItemFrame;
@@ -362,10 +359,9 @@ public class ShopRevanced extends JavaPlugin {
         shopSearchRadius = configManager.getShopSearchRadius();
         displayBatchSize = configManager.getDisplayBatchSize();
         displayBatchDelay = configManager.getDisplayBatchDelay();
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
+        // Developer `debug` tools live behind the debug seam: production keeps defaults,
+        // the Shop-Debug jar contributes its implementation.
+        DebugBridge.initialize(this);
         checkItemDurability = configManager.checkItemDurability();
         displayLightLevel = configManager.getDisplayLightLevel();
         setGlowingItemFrame = configManager.getGlowingItemFrame();
@@ -594,10 +590,7 @@ public class ShopRevanced extends JavaPlugin {
         metrics.addCustomChart(new SimplePie("display_batch_size", () -> String.valueOf(displayBatchSize)));
         metrics.addCustomChart(new SimplePie("display_batch_delay", () -> String.valueOf(displayBatchDelay)));
 
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
+        DebugBridge.initialize(this);
 
         displayListener.startRepeatingDisplayViewTask();
 
@@ -839,10 +832,6 @@ public class ShopRevanced extends JavaPlugin {
         }
         return this.isMockBukkit;
     }
-    public boolean getDebug_allowUseOwnShop() { return debug_allowUseOwnShop; }
-    public boolean getDebug_transactionDebugLogs() { return debug_transactionDebugLogs; }
-    public int getDebug_shopCreateCooldown() { return debug_shopCreateCooldown; }
-    public boolean getDebug_forceResaveAll() { return debug_forceResaveAll; }
 
     public void setItemCurrency(ItemStack itemCurrency){
         this.itemCurrency = itemCurrency;
