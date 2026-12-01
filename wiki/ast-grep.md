@@ -66,9 +66,20 @@ CI runs this before scanning, so a malformed rule fails loudly instead of silent
 
 ## CI
 
-ast-grep runs inside the unified [CI workflow](.github/workflows/build.yml), which triggers on every push and pull request to `main`, `master`, and `develop`. The same run validates rules with `ast-grep test`, scans `core/src`, builds and tests the plugin, reports JaCoCo coverage, and submits the Maven dependency graph — producing a single `ci` check.
+ast-grep runs inside the unified [CI workflow](.github/workflows/build.yml), which triggers on every push and pull request to `main`, `master`, and `develop`. The same run validates rules with `ast-grep test`, scans `core/src`, builds and tests the plugin, reports JaCoCo coverage, checks Javadoc coverage with `scripts/docstring-coverage.py`, renders the color-coded dependency graph with `scripts/dep-graph-report.py`, and submits the Maven dependency graph — producing a single `ci` check.
 
-On pull requests all of these results are posted together as one auto-updating comment: the workflow finds an existing comment starting with `<!-- shop-ci-report -->` and patches it in place (or creates one), so rapid pushes never flood the conversation. The comment contains the build result, test counts, coverage, and the ast-grep findings: error-severity findings are listed inline and fail the check, while warnings are collapsed in a details block (capped at 100 entries) and never fail the build.
+On pull requests all of these results are posted together as one auto-updating comment: the workflow finds an existing comment starting with `<!-- shop-ci-report -->` and patches it in place (or creates one), so rapid pushes never flood the conversation. GitHub has no API to pin a comment on a pull request, so the comment is additionally surfaced at the top of the conversation through a `> [!IMPORTANT]` banner at the very top of the PR description (managed via `<!-- shop-ci-banner:start -->` / `<!-- shop-ci-banner:end -->` markers; the rest of the description is preserved).
+
+The report is organized for quick scanning:
+
+- **Overall status** — a single PASS/FAIL headline naming exactly what failed.
+- **At a glance** — one table with a status icon, the measured result, and the next action for every check.
+- **Do next** — a checkbox action list (failures first, then cleanup items) with concrete steps.
+- **Findings by rule** — each ast-grep rule gets a "How to fix" resolution plus its locations; errors are expanded, warnings collapsed.
+- **Docstring coverage** — the measured percentage against the `DOCSTRING_MIN` gate (default 60%); below the gate fails CI, and the undocumented symbols are listed for direct fixing.
+- **Dependency graph** — a Mermaid graph color-coding every module (blue), up-to-date dependency (green), outdated dependency (amber), snapshot dependency (red), and unresolvable version (gray), followed by an outdated-deps table (current vs latest from Maven Central) and the snapshot list.
+
+Error-severity ast-grep findings fail the check; warnings are advisory and never fail the build.
 
 ## Adding or modifying rules
 

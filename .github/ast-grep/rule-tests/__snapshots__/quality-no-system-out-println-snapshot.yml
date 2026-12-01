@@ -24,3 +24,21 @@ snapshots:
       style: primary
       start: 23
       end: 54
+  "class T {\n  void f() { System.out.println(); }\n}\n":
+    labels:
+    - source: System.out.println()
+      style: primary
+      start: 23
+      end: 43
+  "class T {\n  void f(Exception e) { System.err.println(e.getMessage()); }\n}\n":
+    labels:
+    - source: System.err.println(e.getMessage())
+      style: primary
+      start: 34
+      end: 68
+  "class T {\n  void f(int n) { System.out.println(n + \" processed\"); }\n}\n":
+    labels:
+    - source: System.out.println(n + " processed")
+      style: primary
+      start: 28
+      end: 64

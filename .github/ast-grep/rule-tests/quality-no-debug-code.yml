@@ -4,8 +4,40 @@ valid:
     class T {
       void f(Exception e) { logger.log(Level.WARNING, "handled", e); }
     }
+  - |
+    class T {
+      void f(Exception e) { shopLogger.warn("handled", e); }
+    }
+  - |
+    class T {
+      void f(Exception e) { StackTraceElement[] frames = e.getStackTrace(); }
+    }
+  - |
+    class T {
+      void f(Exception e) { printStackTraceCounter++; }
+    }
+  - |
+    class T {
+      void f(Exception e) { debug.printStackTraceLabel = "kept"; }
+    }
 invalid:
   - |
     class T {
       void f(Exception e) { e.printStackTrace(); }
+    }
+  - |
+    class T {
+      void f(Exception e) { e.printStackTrace(System.err); }
+    }
+  - |
+    class T {
+      void f(Exception e) { e.getCause().printStackTrace(); }
+    }
+  - |
+    class T {
+      void f(IOException e, IllegalStateException s) { s.printStackTrace(); }
+    }
+  - |
+    class T {
+      static { config("x").printStackTrace(); }
     }

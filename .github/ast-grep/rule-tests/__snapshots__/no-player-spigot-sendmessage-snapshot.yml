@@ -1,8 +1,14 @@
 id: no-player-spigot-sendmessage
 snapshots:
-  "class T {\n  void f(org.bukkit.entity.Player p) { p.spigot().sendMessage(net.kyori.adventure.text.Component.text(\"hi\")); }\n}\n":
+  "class T {\n  void f(Player player, Component msg) { player.spigot().sendMessage(msg, player.spigot().getTicksLived()); }\n}\n":
     labels:
-    - source: p.spigot().sendMessage(net.kyori.adventure.text.Component.text("hi"))
+    - source: player.spigot().sendMessage(msg, player.spigot().getTicksLived())
       style: primary
-      start: 49
-      end: 118
+      start: 51
+      end: 116
+  "class T {\n  void f(Player player, String msg) { player.spigot().sendMessage(msg); }\n}\n":
+    labels:
+    - source: player.spigot().sendMessage(msg)
+      style: primary
+      start: 48
+      end: 80

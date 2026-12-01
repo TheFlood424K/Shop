@@ -2,10 +2,26 @@ id: no-player-spigot-sendmessage
 valid:
   - |
     class T {
-      void f(org.bukkit.entity.Player p) { p.sendMessage(net.kyori.adventure.text.Component.text("hi")); }
+      void f(Player player, Component msg) { player.sendMessage(msg); }
+    }
+  - |
+    class T {
+      void f(Player player) { player.spigot().respawn(); }
+    }
+  - |
+    class T {
+      void f(Audience audience, Component msg) { audience.sendMessage(msg); }
+    }
+  - |
+    class T {
+      void f(Player player) { player.spigot().getTicksLived(); }
     }
 invalid:
   - |
     class T {
-      void f(org.bukkit.entity.Player p) { p.spigot().sendMessage(net.kyori.adventure.text.Component.text("hi")); }
+      void f(Player player, String msg) { player.spigot().sendMessage(msg); }
+    }
+  - |
+    class T {
+      void f(Player player, Component msg) { player.spigot().sendMessage(msg, player.spigot().getTicksLived()); }
     }

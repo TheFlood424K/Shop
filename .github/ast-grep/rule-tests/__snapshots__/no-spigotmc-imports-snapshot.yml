@@ -1,14 +1,20 @@
 id: no-spigotmc-imports
 snapshots:
-  import org.spigotmc.watchdog.Util;:
+  "import org.spigotmc.SpigotConfig;\nclass T {}\n":
     labels:
-    - source: import org.spigotmc.watchdog.Util;
+    - source: import org.spigotmc.SpigotConfig;
       style: primary
       start: 0
-      end: 34
-  import static org.spigotmc.watchdog.NmsUtil.tick;:
+      end: 33
+  "import org.spigotmc.spigot.SpigotWorldConfig;\nclass T {}\n":
     labels:
-    - source: import static org.spigotmc.watchdog.NmsUtil.tick;
+    - source: import org.spigotmc.spigot.SpigotWorldConfig;
       style: primary
       start: 0
-      end: 49
+      end: 45
+  "import static org.spigotmc.Metrics.b;\nclass T {}\n":
+    labels:
+    - source: import static org.spigotmc.Metrics.b;
+      style: primary
+      start: 0
+      end: 37

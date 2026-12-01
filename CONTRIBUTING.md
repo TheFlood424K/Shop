@@ -89,6 +89,8 @@ Run commands from the repository root.
 
 Add focused tests for new behavior and regression coverage for fixes. Report the exact test command and result; do not rely on a hard-coded test count because the suite evolves.
 
+CI also gates Javadoc coverage: at least 60% of types, methods, and constructors in `core/src/main/java` must carry `/** ... */` docs (`scripts/docstring-coverage.py`, `DOCSTRING_MIN`). Document public API elements as you add them; the CI report lists every undocumented symbol.
+
 ### Build the distribution
 
 ```powershell
