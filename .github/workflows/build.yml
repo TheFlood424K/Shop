@@ -207,8 +207,13 @@ jobs:
         run: |
           TREE=/tmp/dep-tree.txt
           rm -f "$TREE"
-          mvn -B -ntp -Drevision=${{ env.VERSION }} -Dmaven.repo.local=$HOME/.m2/repository \
-            dependency:tree -DappendOutput=true -DoutputFile="$TREE" > /dev/null 2>&1 || true
+          ./mvnw -B -ntp -Drevision=${{ env.VERSION }} \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree \
+            -DappendOutput=true -DoutputFile="$TREE" > /dev/null 2>&1 || true
+          ROOTS=$(grep -cE '^[a-z]' "$TREE" 2>/dev/null || true)
+          if [ "${ROOTS:-0}" -lt 3 ]; then
+            echo "::warning title=Dependency graph::Captured ${ROOTS:-0} module tree(s), expected 3 — graph may be incomplete"
+          fi
           python3 scripts/dep-graph-report.py "$TREE" /tmp/dep-graph.md /tmp/dep-status.txt
           cat /tmp/dep-status.txt
           {
