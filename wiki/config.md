@@ -267,14 +267,14 @@ This setting is particularly important for servers using VaultUnlocked with econ
 For most servers using VaultUnlocked economies, enabling this option provides a better player experience with more flexible purchasing options.
 
 ## allowPartialSales
-This allows shops to sell partial stacks for a calculated partial rate if the shop is low on stock, or if the player only has partial funds. By default only the defined amount/price is allowed for a transaction, to allow partial sales you must changes this to `true`
+This allows shops to sell partial stacks for a calculated partial rate if the shop is low on stock, or if the player only has partial funds. By default partial sales are enabled; to require full transactions only, change this to `false`.
 ```yaml
-allowPartialSales: false
+allowPartialSales: true
 ```
 
 This important setting determines how flexible shop transactions can be when a player doesn't have enough currency to buy a full stack, or when a shop doesn't have enough items to sell a full stack.
 
-When set to `true`:
+When set to `true` (default):
 - Players can buy fewer items than the shop's full stack amount if they don't have enough currency
 - The price is automatically calculated based on the per-item rate (price ÷ amount)
 - Players can buy from shops that don't have enough items for a full transaction
@@ -283,7 +283,7 @@ When set to `true`:
 - For sell shops with low stock: if a shop is selling 64 items for 16 emeralds but only has 32 items left, a player can buy those 32 items for 8 emeralds
 - For buy shops with low funds: if a shop buys 64 items for 16 emeralds but only has 8 emeralds left, a player can sell 32 items for those 8 emeralds
 
-When set to `false` (default):
+When set to `false`:
 - Only full transactions at exact price and amount are allowed
 - Shops without enough stock for a complete transaction will show as "out of stock"
 - Players without enough currency for a complete purchase cannot buy anything
@@ -972,6 +972,14 @@ enabledContainers:
    - BARREL
    - CHEST
    - TRAPPED_CHEST
+   - COPPER_CHEST
+   - EXPOSED_COPPER_CHEST
+   - WEATHERED_COPPER_CHEST
+   - OXIDIZED_COPPER_CHEST
+   - WAXED_COPPER_CHEST
+   - WAXED_EXPOSED_COPPER_CHEST
+   - WAXED_WEATHERED_COPPER_CHEST
+   - WAXED_OXIDIZED_COPPER_CHEST
    - SHULKER_BOX
    - BLACK_SHULKER_BOX
    - BLUE_SHULKER_BOX
@@ -997,12 +1005,14 @@ By default, the following container types are enabled:
 - `CHEST`: Standard chest blocks
 - `TRAPPED_CHEST`: Trapped chests (generates redstone signal when opened)
 - `BARREL`: Barrel blocks (added in 1.14)
+- Copper chest variants (all oxidation and waxing states)
 - All 16 colored `SHULKER_BOX` variants plus the standard `SHULKER_BOX`
 
 Key considerations for container types:
 - **Chests**: The most common choice, unlimited storage
 - **Trapped Chests**: Allow for redstone integration
 - **Barrels**: Don't require space above them to open
+- **Copper Chests**: Oxidize over time, changing appearance; waxed variants prevent oxidation
 - **Shulker Boxes**: Can be placed in any orientation
 
 Changing this setting affects:
@@ -1546,13 +1556,13 @@ maxShopDisplayDistance: 16.0
 
 This setting controls the maximum distance at which a player can see shop displays (floating items, item frames, etc.). It primarily affects the client-side rendering load and visual experience rather than server performance.
 
-When set to a lower value (like `12.0` or `16.0`, the default):
+When set to a lower value (like `12.0` or `16.0`):
 - Fewer shop displays are visible at once, reducing client-side rendering load
 - Better performance for players with lower-end computers
 - Shop displays "pop in" at closer distances
 - Reduces visual clutter in dense shop areas
 
-When set to a higher value (like `24.0` or `32.0`):
+When set to a higher value (like `24.0` or `32.0`, the default):
 - Shop displays are visible from further away, helping players locate shops
 - Players can see more shops at once, improving shop discovery
 - May reduce the "pop-in" effect as players move through the world
