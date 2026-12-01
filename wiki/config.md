@@ -1257,7 +1257,7 @@ plotSquared:
 ```
 
 ## bolt.trustIntegration
-Controls the **Bolt Trust Players** integration (Shop v1.11 feature) that allows *trusted* players to open a shop's container normally.
+Controls the **Bolt Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
 
 - **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If Bolt considers the player allowed to open that protected container, Shop switches into **open-container mode**:
   - The container opens normally.
@@ -1308,7 +1308,7 @@ If a player tries to create a shop on a container that is already protected by *
 - **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
 
 ## blockProt.trustIntegration
-Controls the **BlockProt Trust Players** integration (Shop v1.11 feature) that allows *trusted* players to open a shop's container normally.
+Controls the **BlockProt Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
 
 - **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If BlockProt considers the player allowed (owner/friend access) on that protected container, Shop switches into **open-container mode**:
   - The container opens normally.
