@@ -13,9 +13,10 @@ Color semantics:
   gray   not found in any known repository (local/internal artifact)
   blue   reactor module
 
-The summary graph caps itself for readability; every module's complete
-dependency tree is rendered as its own collapsible mermaid graph below it, so
-nothing is hidden from the report.
+There is no flat summary graph: every reactor module renders as its own
+collapsible <details> block — a compact graph of its direct dependencies plus
+a nested collapsible mermaid subtree per branch — so nothing is hidden and
+the report stays collapsed by default.
 
 Output: markdown chunk at OUT_MD, key=value status lines on stdout.
 """
@@ -51,8 +52,7 @@ REPOS = (
     ("Essentials", "https://ci.ender.zone/plugin/repository/everything"),
 )
 SCOPES = {"compile", "provided", "runtime", "test", "system", "import"}
-MAX_OVERVIEW_NODES = 80   # summary-graph cap; full trees are collapsible below
-MAX_TREE_NODES = 250      # per-module tree cap before a depth-based fallback
+MAX_TREE_NODES = 250      # per-subtree cap before a depth-based fallback
 PRERELEASE_RE = re.compile(
     r"(?i)(^r\d+$|[-.](alpha|a|beta|b|milestone|m|mr|cr|rc|ea|snapshot|preview|dev)[-.\d]*$)")
 COORD_RE = re.compile(r"^([\w.$-]+):([\w.$-]+):([\w-]+)(?::([\w.$-]+))?(?::([\w.$-]+))?(?::([\w.$-]+))?")
@@ -272,40 +272,109 @@ def graph_lines(nodes, module_keys, node_map, edges):
     return lines
 
 
-def shallow_fit(node_map, module_keys, cap):
-    """Trim to direct+first-level (then direct-only) deps when cap is exceeded."""
-    if len(node_map) + len(module_keys) <= cap:
-        return node_map, 0
-    for max_depth in (1, 0):
-        shallow = {k: n for k, n in node_map.items() if n["min_depth"] <= max_depth}
-        if len(shallow) + len(module_keys) <= cap:
-            return shallow, len(node_map) - len(shallow)
-    return node_map, 0
+def module_details(mkey, nodes, medges):
+    """One collapsible <details> block with a module's dependency tree.
 
+    Opens with a compact graph of the module's direct dependencies, then
+    nests a collapsible <details> per branch. Shared transitive dependencies
+    are claimed by their first parent (alphabetical) so every dependency
+    renders exactly once and branches stay true collapsible trees.
+    """
+    children: dict[str, list[str]] = {}
+    for parent, child in medges:
+        children.setdefault(parent, []).append(child)
+    for kids in children.values():
+        kids.sort(key=lambda k: (nodes[k]["artifact"], nodes[k]["group"], nodes[k]["version"]))
 
-def module_tree_chunk(mkey, nodes, medges):
-    """One collapsible <details> block with a module's complete dependency tree."""
-    subtree_keys = {mkey} | {k for edge in medges for k in edge}
-    tree_map = {k: nodes[k] for k in subtree_keys if k != mkey}
-    tree_map, tree_omitted = shallow_fit(tree_map, {mkey}, MAX_TREE_NODES)
-    dep_count = sum(1 for k in tree_map if not nodes[k]["is_module"])
-    out_count = sum(1 for k, n in tree_map.items() if n.get("status") == "outdated")
-    snap_count = sum(1 for k, n in tree_map.items() if n.get("status") == "snapshot")
+    tree_keys = {mkey} | {k for edge in medges for k in edge}
+    dep_count = sum(1 for k in tree_keys if not nodes[k]["is_module"])
+    out_count = sum(1 for k in tree_keys if not nodes[k]["is_module"] and nodes[k].get("status") == "outdated")
+    snap_count = sum(1 for k in tree_keys if not nodes[k]["is_module"] and nodes[k].get("status") == "snapshot")
     module = nodes[mkey]
     lines = [
         f"<details><summary>📦 {module['artifact']}:{module['version']} — "
         f"{dep_count} deps · {out_count} outdated · {snap_count} snapshot</summary>",
         "",
     ]
-    lines.extend(graph_lines(nodes, {mkey}, tree_map, medges))
-    if tree_omitted:
+    direct = children.get(mkey, [])
+    if direct:
+        compact_map = {k: nodes[k] for k in direct}
+        lines.extend(graph_lines(nodes, {mkey}, compact_map, {(mkey, k) for k in direct}))
+    else:
+        lines.append("*No dependencies.*")
+
+    claimed: set[str] = set()
+
+    def collect(root, max_depth):
+        keys = {root}
+        frontier = [root]
+        depth = 0
+        skipped = 0
+        while frontier and (max_depth is None or depth < max_depth):
+            nxt = []
+            for k in frontier:
+                for c in children.get(k, ()):
+                    if c in keys:
+                        continue
+                    if c in claimed:
+                        skipped += 1
+                        continue
+                    keys.add(c)
+                    nxt.append(c)
+            frontier = nxt
+            depth += 1
+        return keys, skipped
+
+    shared_note = 0
+    # Disambiguate branch labels when two direct deps share an artifact name.
+    name_counts: dict[str, int] = {}
+    for root in direct:
+        name_counts[nodes[root]["artifact"]] = name_counts.get(nodes[root]["artifact"], 0) + 1
+    for root in direct:
+        branch, skipped = collect(root, None)
+        shared_note += skipped
+        omitted = 0
+        if len(branch) > MAX_TREE_NODES:
+            omitted = len(branch)
+            for depth in (6, 5, 4, 3, 2, 1):
+                branch, _ = collect(root, depth)
+                if len(branch) <= MAX_TREE_NODES:
+                    break
+            omitted -= len(branch)
+        if len(branch) == 1:
+            continue  # leaf, or fully claimed by an earlier branch
+        claimed |= branch
+        bmap = {k: nodes[k] for k in branch if k != mkey}
+        bedges = {e for e in medges if e[0] in branch and e[1] in branch}
+        root_node = nodes[root]
+        label = root_node["artifact"]
+        if name_counts[label] > 1:
+            label = f"{label} ({root_node['group'].rsplit('.', 1)[-1]})"
+        b_deps = sum(1 for k in branch if not nodes[k]["is_module"])
+        summary = f"{b_deps} deps"
+        b_out = sum(1 for k in branch if not nodes[k]["is_module"] and nodes[k].get("status") == "outdated")
+        b_snap = sum(1 for k in branch if not nodes[k]["is_module"] and nodes[k].get("status") == "snapshot")
+        if b_out:
+            summary += f" · {b_out} outdated"
+        if b_snap:
+            summary += f" · {b_snap} snapshot"
+        icon = "📦 " if root_node["is_module"] else ""
         lines.append("")
-        lines.append(f"*{tree_omitted} deeper transitive dependencies omitted from this tree.*")
+        lines.append(f"<details><summary>{icon}{label} {root_node['version']} — {summary}</summary>")
+        lines.append("")
+        lines.extend(graph_lines(nodes, set(), bmap, bedges))
+        if omitted:
+            lines.append("")
+            lines.append(f"*{omitted} deeper transitive dependencies omitted from this branch.*")
+        lines.extend(["", "</details>"])
+    if shared_note:
+        lines.append("")
+        lines.append("*Shared transitive dependencies appear once, under their first parent.*")
     lines.extend(["", "</details>"])
     return lines
 
 
-def render(module_keys, nodes, edges, module_edges):
+def render(module_keys, nodes, module_edges):
     dep_nodes = {k: n for k, n in nodes.items() if not n["is_module"]}
     total = len(dep_nodes)
     outdated = sorted(
@@ -316,14 +385,9 @@ def render(module_keys, nodes, edges, module_edges):
         (n for n in dep_nodes.values() if n["status"] == "unknown"),
         key=lambda n: (n["group"], n["artifact"]))
 
-    included, omitted = shallow_fit(dep_nodes, module_keys, MAX_OVERVIEW_NODES)
-    chunk = graph_lines(nodes, module_keys, included, edges)
+    chunk = [LEGEND]
     chunk.append("")
-    chunk.append(LEGEND)
-    if omitted:
-        chunk.append("")
-        chunk.append(f"*{omitted} deeper transitive dependencies are omitted from the summary "
-                     "graph — expand a module tree below to see them.*")
+    chunk.append("*Expand a module below for its full dependency tree; branches collapse individually.*")
     if outdated:
         chunk.append("")
         chunk.append(f"<details><summary>🔄 Outdated dependencies ({len(outdated)})</summary>")
@@ -355,7 +419,7 @@ def render(module_keys, nodes, edges, module_edges):
 
     for mkey in sorted(module_keys, key=lambda k: nodes[k]["artifact"]):
         chunk.append("")
-        chunk.extend(module_tree_chunk(mkey, nodes, module_edges.get(mkey, set())))
+        chunk.extend(module_details(mkey, nodes, module_edges.get(mkey, set())))
 
     chunk.append("")
     chunk.append(f"<details><summary>All {total} dependencies</summary>")
@@ -391,9 +455,9 @@ def main(argv=None):
         print("unknown=0")
         return 0
 
-    module_keys, nodes, edges, module_edges = parse_tree(args.tree)
+    module_keys, nodes, _, module_edges = parse_tree(args.tree)
     nodes = classify(nodes, module_keys)
-    chunk, total, outdated, errored, unknown = render(module_keys, nodes, edges, module_edges)
+    chunk, total, outdated, errored, unknown = render(module_keys, nodes, module_edges)
     args.out_md.write_text(chunk + "\n", encoding="utf-8")
     args.out_status.write_text(
         f"total={total}\noutdated={outdated}\nerrors={errored}\nunknown={unknown}\n", encoding="utf-8")
