@@ -10,11 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests for {@link DebugBridge}: production defaults and the settings override hook
- * used by the test suite.
+ * Tests for {@link DebugBridge}: the production settings contract and the settings
+ * override hook used by the test suite.
  *
  * <p>{@link DebugBridge} holds global static state, so this class is isolated from the
- * parallel MockBukkit tests, which install {@code TestDebugSettings} at startup.</p>
+ * parallel MockBukkit tests, which install {@code TestDebugSettings} at startup. The
+ * bridge's default state cannot be asserted here because other test classes may have
+ * already installed their own settings; the production defaults are asserted directly
+ * against {@link ProductionDebugSettings#INSTANCE} instead.</p>
  */
 @Isolated
 class DebugBridgeTest {
@@ -25,11 +28,9 @@ class DebugBridgeTest {
     }
 
     @Test
-    void bridgeDefaultsToProductionSettings() {
-        DebugSettings settings = DebugBridge.get();
+    void productionSettingsProvideDisabledDefaults() {
+        DebugSettings settings = ProductionDebugSettings.INSTANCE;
 
-        assertTrue(settings instanceof ProductionDebugSettings,
-                "expected production defaults, got: " + settings.getClass().getName());
         assertFalse(settings.allowUseOwnShop());
         assertEquals(ProductionDebugSettings.DEFAULT_SHOP_CREATE_COOLDOWN, settings.shopCreateCooldown());
         assertFalse(settings.forceResaveAll());
