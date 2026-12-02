@@ -19,6 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.StringUtil;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.ArrayList;
@@ -293,16 +294,16 @@ public class CommandHandler extends BukkitCommand {
 
     private void handleSearch(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
-                sender.sendMessage("[ShopRevanced] Search can only be used by players.");
+            sender.sendMessage("[ShopRevanced] Search can only be used by players.");
             return;
         }
         Player player = (Player) sender;
 
-            if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.search"))
-                    || (!plugin.usePerms() && !player.isOp())) {
-                sendCommandMessage("not_authorized", player);
-                return;
-            }
+        if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.search"))
+                || (!plugin.usePerms() && !player.isOp())) {
+            sendCommandMessage("not_authorized", player);
+            return;
+        }
 
         if (args.length < 2) {
             sendCommandMessage("search_usage", player);
@@ -311,7 +312,7 @@ public class CommandHandler extends BukkitCommand {
 
         ShopSearchService searchService = plugin.getShopSearchService();
         if (searchService == null) {
-                sendCommandMessage("search_service_not_available", player);
+            sendCommandMessage("search_service_not_available", player);
             return;
         }
 
@@ -335,15 +336,15 @@ public class CommandHandler extends BukkitCommand {
             }
         }
 
-            int pageSize = plugin.getConfigManager().getConfig().getInt("shopSearch.resultsPerPage", 10);
-            if (pageSize < 1) {
-                pageSize = 10;
-            }
-            boolean includeAdminShops = plugin.getConfigManager().getConfig().getBoolean("shopSearch.includeAdminShops", true);
+        int pageSize = plugin.getConfigManager().getConfig().getInt("shopSearch.resultsPerPage", 10);
+        if (pageSize < 1) {
+            pageSize = 10;
+        }
+        boolean includeAdminShops = plugin.getConfigManager().getConfig().getBoolean("shopSearch.includeAdminShops", true);
 
-            SearchFilter filter = new SearchFilter(itemName, minPrice, maxPrice, null, includeAdminShops ? null : false);
+        SearchFilter filter = new SearchFilter(itemName, minPrice, maxPrice, null, includeAdminShops ? null : false);
         List<SearchResult> results = searchService.search(filter);
-            List<SearchResult> page = searchService.paginate(results, 1, pageSize);
+        List<SearchResult> page = searchService.paginate(results, 1, pageSize);
 
         if (results.isEmpty()) {
             if (plugin.getShopRevancedHandler().getNumberOfShops() == 0) {
@@ -354,10 +355,10 @@ public class CommandHandler extends BukkitCommand {
             return;
         }
 
-            PlaceholderContext context = new PlaceholderContext();
-            context.setPlayer(player);
-            context.setCount(results.size());
-            ShopRevancedMessage.sendMessage("search_results", player, context);
+        PlaceholderContext context = new PlaceholderContext();
+        context.setPlayer(player);
+        context.setCount(results.size());
+        ShopRevancedMessage.sendMessage("search_results", player, context);
 
         for (SearchResult result : page) {
             AbstractShop shop = result.shop();
@@ -367,15 +368,21 @@ public class CommandHandler extends BukkitCommand {
                     : PlainTextComponentSerializer.plainText()
                     .serialize(plugin.getItemNameUtil().getName(item));
             String owner = shop.getOwnerName() == null ? "unknown" : shop.getOwnerName();
-            player.sendMessage(Component.text(
-                    "§7• §e" + itemNameDisplay + " §7- §a" + shop.getPrice() + " §7- §b" + owner
-                    + " §7(score §f" + String.format("%.1f", result.relevanceScore()) + "§7)"));
+            player.sendMessage(Component.text("• ", NamedTextColor.GRAY)
+                    .append(Component.text(itemNameDisplay, NamedTextColor.YELLOW))
+                    .append(Component.text(" - ", NamedTextColor.GRAY))
+                    .append(Component.text(shop.getPrice(), NamedTextColor.GREEN))
+                    .append(Component.text(" - ", NamedTextColor.GRAY))
+                    .append(Component.text(owner, NamedTextColor.AQUA))
+                    .append(Component.text(" (score ", NamedTextColor.GRAY))
+                    .append(Component.text(String.format("%.1f", result.relevanceScore()), NamedTextColor.WHITE))
+                    .append(Component.text(")", NamedTextColor.GRAY)));
         }
 
-            int totalPages = (int) Math.ceil((double) results.size() / pageSize);
+        int totalPages = (int) Math.ceil((double) results.size() / pageSize);
         if (page.size() < results.size()) {
-            player.sendMessage(Component.text(
-                        "§7Showing page 1 of " + totalPages + "/" + results.size() + " results."));
+            player.sendMessage(Component.text("Showing page 1 of " + totalPages + " ("
+                    + results.size() + " results).", NamedTextColor.GRAY));
         }
     }
 

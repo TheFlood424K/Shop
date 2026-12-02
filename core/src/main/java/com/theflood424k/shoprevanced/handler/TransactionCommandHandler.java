@@ -3,7 +3,6 @@ package com.theflood424k.shoprevanced.handler;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.util.PlayerTransactionRecord;
 import com.theflood424k.shoprevanced.util.ShopActionType;
-import com.theflood424k.shoprevanced.util.TransactionLookupFilter;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -13,6 +12,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.defaults.BukkitCommand;
 import org.bukkit.entity.Player;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +29,7 @@ public class TransactionCommandHandler extends BukkitCommand {
     private static final TextColor ERROR_COLOR = TextColor.color(0xFF5555);
 
     private final ShopRevanced plugin;
+    private boolean registrationFailed;
 
     public TransactionCommandHandler(ShopRevanced instance) {
         super("shoplookup", "Look up past shop transactions for a shop owner",
@@ -38,7 +39,8 @@ public class TransactionCommandHandler extends BukkitCommand {
         try {
             register();
         } catch (Exception e) {
-            e.printStackTrace();
+            registrationFailed = true;
+            plugin.getLogger().warning("Unable to register /shoplookup command: " + e.getMessage());
         }
     }
 
@@ -48,6 +50,12 @@ public class TransactionCommandHandler extends BukkitCommand {
 
     @Override
     public boolean execute(CommandSender sender, String label, String[] args) {
+        if (registrationFailed) {
+            sender.sendMessage(PlainTextComponentSerializer.plainText().serialize(
+                    MINI_MESSAGE.deserialize("<red>The shop lookup command is unavailable because it failed to register. See the server log for details.</red>")));
+            return true;
+        }
+
         if (!(sender instanceof Player player)) {
             sender.sendMessage(PlainTextComponentSerializer.plainText().serialize(
                     MINI_MESSAGE.deserialize("<red>This command can only be run by a player.</red>")));
@@ -81,57 +89,57 @@ public class TransactionCommandHandler extends BukkitCommand {
             }
         }
 
-        // Resolve owner name to UUID
-        UUID ownerUUID = null;
-        try {
-            ownerUUID = java.util.UUID.fromString(ownerName);
-        } catch (IllegalArgumentException ignored) {
-            // Not a UUID, look up by name -> we still pass null ownerUUID and filter by customer name below
-        }
-
-        TransactionLookupFilter filter = TransactionLookupFilter.builder()
-                .customerName(ownerUUID == null ? ownerName : null)
-                .build();
-
-        plugin.getLogHandler().getShopTransactions(ownerUUID, startTime, endTime, filter,
-                records -> {
-                    // Schedule UI update on the main thread (sending messages requires main thread on Folia)
-                    Bukkit.getScheduler().runTask(plugin, () -> {
-                        if (records.isEmpty()) {
-                            player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
-                                    MINI_MESSAGE.deserialize(
-                                            "<gray>No transactions found for </gray><white>" +
-                                                    ownerName + "</white><gray> in the selected time range.</gray>")));
-                            return;
-                        }
-
-                        player.sendMessage(Component.empty());
-                        player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
-                                MINI_MESSAGE.deserialize("<green>=== Transactions for " + ownerName +
-                                        " (" + records.size() + ") ===</green>")));
-
-                        int shown = 0;
-                        int maxShow = 15;
-                        for (PlayerTransactionRecord record : records) {
-                            if (shown >= maxShow) break;
-                            Component line = buildRecordLine(record);
-                            player.sendMessage(line);
-                            shown++;
-                        }
-
-                        if (records.size() > maxShow) {
-                            player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
-                                    MINI_MESSAGE.deserialize(
-                                            "<gray>... and " + (records.size() - maxShow) + " more.</gray>")));
-                        }
-
-                        player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
-                                MINI_MESSAGE.deserialize("<green>=== End of transactions ===</green>")));
-                        player.sendMessage(Component.empty());
-                    });
-                });
+        // Resolve the owner name (or raw UUID) to a UUID off the region thread: the
+        // offline-player lookup may block while loading player data.
+        final long queryStart = startTime;
+        final long queryEnd = endTime;
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            UUID ownerUUID = LogHandler.resolvePlayerUuid(plugin.getServer(), ownerName);
+            if (ownerUUID == null) {
+                Bukkit.getScheduler().runTask(plugin, () ->
+                        displayLookupResults(player, ownerName, Collections.emptyList()));
+                return;
+            }
+            plugin.getLogHandler().getShopTransactions(ownerUUID, queryStart, queryEnd, null,
+                    records -> Bukkit.getScheduler().runTask(plugin, () ->
+                            displayLookupResults(player, ownerName, records)));
+        });
 
         return true;
+    }
+
+    private void displayLookupResults(Player player, String ownerName, List<PlayerTransactionRecord> records) {
+        if (records.isEmpty()) {
+            player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
+                    MINI_MESSAGE.deserialize(
+                            "<gray>No transactions found for </gray><white>" +
+                                    ownerName + "</white><gray> in the selected time range.</gray>")));
+            return;
+        }
+
+        player.sendMessage(Component.empty());
+        player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
+                MINI_MESSAGE.deserialize("<green>=== Transactions for " + ownerName +
+                        " (" + records.size() + ") ===</green>")));
+
+        int shown = 0;
+        int maxShow = 15;
+        for (PlayerTransactionRecord record : records) {
+            if (shown >= maxShow) break;
+            Component line = buildRecordLine(record);
+            player.sendMessage(line);
+            shown++;
+        }
+
+        if (records.size() > maxShow) {
+            player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
+                    MINI_MESSAGE.deserialize(
+                            "<gray>... and " + (records.size() - maxShow) + " more.</gray>")));
+        }
+
+        player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
+                MINI_MESSAGE.deserialize("<green>=== End of transactions ===</green>")));
+        player.sendMessage(Component.empty());
     }
 
     private Component buildRecordLine(PlayerTransactionRecord record) {

@@ -49,6 +49,7 @@ jobs:
 
         echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
         echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
+        echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
         
     - name: Generate Maven toolchains.xml (JDK 25)
       run: |
@@ -123,6 +124,13 @@ jobs:
       with:
         name: ${{ env.JAR_FILENAME }}
         path: target/Shop-*.jar
+
+    - name: Upload Debug Artifact
+      id: upload-shop-debug-jar
+      uses: actions/upload-artifact@v7.0.2
+      with:
+        name: ${{ env.DEBUG_JAR_FILENAME }}
+        path: target/debug/Shop-Debug-*.jar
         
     - name: Upload diff-cover HTML artifact
       if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository

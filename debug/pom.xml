@@ -78,7 +78,6 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${surefire.plugin.version}</version>
                 <configuration>
-                    <parallel>methods</parallel>
                     <forkCount>1</forkCount>
                     <reuseForks>true</reuseForks>
                     <jdkToolchain>
