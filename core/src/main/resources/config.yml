@@ -447,6 +447,10 @@ displayBatchDelay: 2
 #
 # If you are running into issues, or doing a lot of testing, you can enable these debug settings
 # in order to speed up your debugging!
+#
+# NOTE: These developer tools are only active in the Shop-Debug distribution jar. The standard
+# production jar ignores this entire section, so enabling debug settings there has no effect.
+# Download the Shop-Debug jar from the release page to use them.
 
 # To get more visibility into Shop actions, you can increase the log level to see more!
 # Available Log Levels:

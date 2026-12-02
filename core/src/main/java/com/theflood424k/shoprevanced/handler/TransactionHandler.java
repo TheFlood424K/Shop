@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.handler;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
@@ -58,7 +59,7 @@ public class TransactionHandler {
             fullStackOrder = false;
 
         //player did not click their own ShopRevanced
-        if (!shop.getOwnerName().equals(player.getName()) || plugin.getDebug_allowUseOwnShop()) {
+        if (!shop.getOwnerName().equals(player.getName()) || DebugBridge.get().allowUseOwnShop()) {
 
             if (plugin.usePerms() && !(player.hasPermission("shop.use."+shop.getType().toString().toLowerCase()) || player.hasPermission("shop.use"))) {
                 if (!player.hasPermission("shop.operator")) {

@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.util;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -30,9 +31,6 @@ public class PriceNegotiator {
     private static final int NO_SPECIFIC_AMOUNT = -1;
     private static final int PROPORTION_SCALE = 10;
     
-    // Debug flag - should be private for encapsulation
-    private final boolean debugLogging;
-    
     // Payment mode flag
     private final boolean supportsFractionalPayments;
 
@@ -47,13 +45,11 @@ public class PriceNegotiator {
     /**
      * Creates a new PriceNegotiator.
      *
-     * @param debugLogging              Whether to enable debug logging
      * @param originalPrice             The original price for the items
      * @param originalAmountBeingSold   The original quantity of items
      * @param supportsFractionalPayments Whether to enable fractional payments (prices with decimal places)
      */
-    public PriceNegotiator(boolean debugLogging, double originalPrice, int originalAmountBeingSold, boolean supportsFractionalPayments) {
-        this.debugLogging = debugLogging;
+    public PriceNegotiator(double originalPrice, int originalAmountBeingSold, boolean supportsFractionalPayments) {
         this.originalPrice = originalPrice;
         this.originalAmountBeingSold = originalAmountBeingSold;
         this.supportsFractionalPayments = supportsFractionalPayments;
@@ -123,7 +119,7 @@ public class PriceNegotiator {
         double pricePerItem = calculatePricePerItem();
         double itemsPerPrice = calculateItemsPerPrice(pricePerItem);
         
-        logPriceRatios(pricePerItem, itemsPerPrice);
+        emitPriceRatios(pricePerItem, itemsPerPrice);
         
         // Handle special case for extremely low price per item
         if (isExtremelyLowPricePerItem(pricePerItem, desiredAmount)) {
@@ -143,7 +139,7 @@ public class PriceNegotiator {
         int itemsBeingBought = calculateItemsBeingBought(maxPurchasableQuantity, itemsPerPrice);
         double priceBeingPaid = calculateExactPrice(itemsBeingBought, pricePerItem);
         
-        logPurchaseDetails(maxPurchasableQuantity, itemsBeingBought, priceBeingPaid, 
+        emitPurchaseDetails(pricePerItem, itemsPerPrice, maxPurchasableQuantity, itemsBeingBought, priceBeingPaid,
             buyerAvailableFunds, sellerInventoryQuantity);
         
         // Check if we can't complete the purchase
@@ -225,13 +221,10 @@ public class PriceNegotiator {
     }
     
     /**
-     * Logs price ratio information if debug logging is enabled.
+     * Emits price ratio information.
      */
-    private void logPriceRatios(double pricePerItem, double itemsPerPrice) {
-        if (debugLogging) {
-            System.out.println("* pricePerItem: " + pricePerItem);
-            System.out.println("* itemsPerPrice: " + itemsPerPrice);
-        }
+    private void emitPriceRatios(double pricePerItem, double itemsPerPrice) {
+        DebugBridge.get().transactionDiagnostics().onPriceRatios(pricePerItem, itemsPerPrice);
     }
     
     /**
@@ -314,28 +307,21 @@ public class PriceNegotiator {
      */
     private int calculateItemsBeingBought(double maxPurchasableQuantity, double itemsPerPrice) {
         int itemsBeingBought = (int) Math.floor(maxPurchasableQuantity * itemsPerPrice);
-        
-        if (debugLogging) { 
-            System.out.println("*-* itemsBeingBought (pre-round): " + (maxPurchasableQuantity * itemsPerPrice)); 
-        }
-        
+
+        DebugBridge.get().transactionDiagnostics().onItemsPreRound(maxPurchasableQuantity, itemsPerPrice);
+
         return itemsBeingBought;
     }
-    
+
     /**
-     * Logs purchase details if debug logging is enabled.
+     * Emits purchase calculation details.
      */
-    private void logPurchaseDetails(double maxPurchasableQuantity, int itemsBeingBought, double priceBeingPaid,
-                                   double buyerAvailableFunds, int sellerInventoryQuantity) {
-        if (debugLogging) { 
-            System.out.println("*-* priceBeingPaid (pre-round): " + (itemsBeingBought * calculatePricePerItem()));
-            System.out.println("* buyerMaxQtyPurchase: " + (buyerAvailableFunds / calculatePricePerItem()) / calculateItemsPerPrice(calculatePricePerItem()));
-            System.out.println("* sellerInventoryQuantity: " + sellerInventoryQuantity);
-            System.out.println("* sellerMaxQtySale: " + sellerInventoryQuantity / calculateItemsPerPrice(calculatePricePerItem()));
-            System.out.println("* maxPurchasableQuantity: " + maxPurchasableQuantity);
-            System.out.println("* itemsBeingBought: " + itemsBeingBought);
-            System.out.println("* priceBeingPaid: " + priceBeingPaid);
-        }
+    private void emitPurchaseDetails(double pricePerItem, double itemsPerPrice, double maxPurchasableQuantity,
+                                     int itemsBeingBought, double priceBeingPaid,
+                                     double buyerAvailableFunds, int sellerInventoryQuantity) {
+        DebugBridge.get().transactionDiagnostics().onPurchaseDetails(
+                pricePerItem, itemsPerPrice, maxPurchasableQuantity, itemsBeingBought, priceBeingPaid,
+                buyerAvailableFunds, sellerInventoryQuantity);
     }
     
     /**
@@ -372,12 +358,8 @@ public class PriceNegotiator {
         this.amountBeingSold = itemsBeingBought;
         this.price = priceBeingPaid;
 
-        if (debugLogging) {
-            System.out.println("*** roundedQuantity: " + roundedQuantity);
-            System.out.println("*** quantityPerOriginalAmount: " + quantityPerOriginalAmount);
-            System.out.println("*** itemsBeingBought: " + itemsBeingBought);
-            System.out.println("*** priceBeingPaid: " + priceBeingPaid);
-        }
+        DebugBridge.get().transactionDiagnostics().onPartialSaleRounding(
+                roundedQuantity, quantityPerOriginalAmount, itemsBeingBought, priceBeingPaid);
     }
     
     /**
@@ -385,10 +367,8 @@ public class PriceNegotiator {
      */
     private int ensureMaxPurchaseLimit(int itemsBeingBought, int maxPurchaseAmount, double pricePerItem) {
         if (itemsBeingBought > maxPurchaseAmount) {
-            if (debugLogging) { 
-                System.out.println("itemsBeingBought > maxPurchaseAmount: " + itemsBeingBought + " > " + maxPurchaseAmount); 
-            }
-            
+            DebugBridge.get().transactionDiagnostics().onMaxPurchaseLimitExceeded(itemsBeingBought, maxPurchaseAmount);
+
             return maxPurchaseAmount;
         }
         
@@ -405,12 +385,8 @@ public class PriceNegotiator {
         this.negotiatedAmountBeingSold = itemsBeingBought;
         this.negotiatedPrice = priceBeingPaid;
 
-        if (debugLogging) {
-            System.out.println("-* amountBeingSold: " + this.amountBeingSold);
-            System.out.println("-* price: " + this.price);
-            System.out.println("-* originalAmountBeingSold: " + originalAmountBeingSold);
-            System.out.println("-* originalPrice: " + originalPrice);
-        }
+        DebugBridge.get().transactionDiagnostics().onNegotiationComplete(
+                this.amountBeingSold, this.price, originalAmountBeingSold, originalPrice);
     }
 
     /**

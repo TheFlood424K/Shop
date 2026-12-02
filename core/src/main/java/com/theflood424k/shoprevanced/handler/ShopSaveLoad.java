@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.handler;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ComboShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
@@ -213,7 +214,7 @@ public class ShopSaveLoad {
         } catch (Error | Exception e) {
             String playerName2 = player == storage.getAdminUUID() ? "admin" : plugin.getServer().getOfflinePlayer(player).getName();
             plugin.getLogger().severe("Unable to update/save player ShopRevanced file for (" + playerName2 + ") at (" + currentFile + ")! Original file was left untouched. Error message: " + e.getMessage());
-            plugin.getLogger().warning("Are these ShopRevanced player files from an older version of the Minecraft? You can run into issues with Item NBT data not migrating correctly if you jump forward/skip too many MC versions at a time. You might be able to fix this error by copying the affected player(s) file(s) to a new test server (you do not have to copy the world, but should if you are able to) and starting up the server in each 'skipped' version of Minecraft with the ShopRevanced plugin's `debug_forceResaveAll` config option set to `true`. This will force a resave of all ShopRevanced files and will update any NBT changes between the last run version of Minecraft and the new one you are trying to use.");
+            plugin.getLogger().warning("Are these ShopRevanced player files from an older version of the Minecraft? You can run into issues with Item NBT data not migrating correctly if you jump forward/skip too many MC versions at a time. You might be able to fix this error by copying the affected player(s) file(s) to a new test server (you do not have to copy the world, but should if you are able to) and starting up the server in each 'skipped' version of Minecraft with the ShopRevanced plugin's `debug.forceResaveAll` config option set to `true`. This will force a resave of all ShopRevanced files and will update any NBT changes between the last run version of Minecraft and the new one you are trying to use.");
             plugin.getLogger().severe("If you are unable to fix this error, you will need to delete or manually fix the affected player ShopRevanced file at (" + currentFile + ") in order to allow them to create new Shops and make this error go away. This will delete all Shops for the player and will require the player to re-add their shops.");
             plugin.getLogger().debug("Stacktrace: ", e);
             return -2;
@@ -312,7 +313,7 @@ public class ShopSaveLoad {
                                 saveShops(playerUUID, true);
                                 file.delete();
                             }
-                            if (plugin.getDebug_forceResaveAll()) {
+                            if (DebugBridge.get().forceResaveAll()) {
                                 saveShops(playerUUID, true);
                             }
                         }

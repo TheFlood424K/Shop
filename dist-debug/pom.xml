@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <artifactId>shop-parent</artifactId>
+        <groupId>com.theflood424k.shoprevanced</groupId>
+        <version>${revision}</version>
+    </parent>
+
+    <artifactId>shop-dist-debug</artifactId>
+
+    <!--
+        Debug distribution: the Shop plugin plus the developer debug tooling module.
+        Output lands in target/debug/ so the release pipeline (which picks up
+        target/Shop-*.jar) keeps seeing exactly one production jar.
+    -->
+
+    <dependencies>
+        <dependency>
+            <groupId>com.theflood424k.shoprevanced</groupId>
+            <artifactId>shop-core</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.theflood424k.shoprevanced</groupId>
+            <artifactId>shop-debug</artifactId>
+            <version>${revision}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <directory>../target/debug</directory>
+        <finalName>Shop-Debug-${project.version}</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.2</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <artifactSet>
+                                <includes>
+                                    <include>com.theflood424k.shoprevanced:shop-core</include>
+                                    <include>com.theflood424k.shoprevanced:shop-debug</include>
+                                </includes>
+                            </artifactSet>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

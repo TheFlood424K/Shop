@@ -120,12 +120,6 @@ public class ConfigManager {
     private int displayBatchSize;
     private int displayBatchDelay;
 
-    // Debug settings
-    private boolean debug_allowUseOwnShop;
-    private boolean debug_transactionDebugLogs;
-    private int debug_shopCreateCooldown;
-    private boolean debug_forceResaveAll;
-
     // Integration enable flags
     private boolean worldGuardIntegrationEnabled;
     private boolean lwcIntegrationEnabled;
@@ -415,12 +409,6 @@ public class ConfigManager {
         shopSearchRadius = config.getInt("shopSearchRadius");
         displayBatchSize = config.getInt("displayBatchSize", 10);
         displayBatchDelay = config.getInt("displayBatchDelay", 2);
-
-        // Debug settings
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
     }
 
     /**
@@ -781,22 +769,6 @@ public class ConfigManager {
 
     public int getDisplayBatchDelay() {
         return displayBatchDelay;
-    }
-
-    public boolean getDebug_allowUseOwnShop() {
-        return debug_allowUseOwnShop;
-    }
-
-    public boolean getDebug_transactionDebugLogs() {
-        return debug_transactionDebugLogs;
-    }
-
-    public int getDebug_shopCreateCooldown() {
-        return debug_shopCreateCooldown;
-    }
-
-    public boolean getDebug_forceResaveAll() {
-        return debug_forceResaveAll;
     }
 
     public boolean arclightExists() {
