@@ -2,6 +2,8 @@ package com.theflood424k.shoprevanced.debug;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
 
+import java.util.function.Consumer;
+
 /**
  * Resolves the active {@link DebugSettings} at runtime.
  *
@@ -13,8 +15,10 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 public final class DebugBridge {
 
     private static final String DEBUG_SETTINGS_CLASS = "com.theflood424k.shoprevanced.debug.ShopDebugSettings";
+    private static final Object INITIALIZATION_LOCK = new Object();
 
     private static volatile DebugSettings settings = ProductionDebugSettings.INSTANCE;
+    private static boolean debugModuleDetected;
 
     private DebugBridge() {}
 
@@ -25,17 +29,34 @@ public final class DebugBridge {
      * @param plugin the running plugin instance
      */
     public static void initialize(ShopRevanced plugin) {
-        try {
-            settings = (DebugSettings) Class.forName(DEBUG_SETTINGS_CLASS)
-                    .getConstructor(ShopRevanced.class)
-                    .newInstance(plugin);
-            plugin.getLogger().info("Shop debug module detected: config.yml `debug` developer tools are active");
-        } catch (ClassNotFoundException absent) {
-            // Production build: no debug tooling is compiled in.
-            settings = ProductionDebugSettings.INSTANCE;
-        } catch (ReflectiveOperationException e) {
-            settings = ProductionDebugSettings.INSTANCE;
-            plugin.getLogger().warning("Failed to load the Shop debug module: " + e);
+        synchronized (INITIALIZATION_LOCK) {
+            DebugSettings detectedSettings;
+            try {
+                detectedSettings = (DebugSettings) Class.forName(DEBUG_SETTINGS_CLASS)
+                        .getConstructor(ShopRevanced.class)
+                        .newInstance(plugin);
+            } catch (ClassNotFoundException absent) {
+                // Production build: no debug tooling is compiled in.
+                detectedSettings = ProductionDebugSettings.INSTANCE;
+            } catch (ReflectiveOperationException e) {
+                detectedSettings = ProductionDebugSettings.INSTANCE;
+                plugin.getLogger().warning("Failed to load the Shop debug module: " + e);
+            }
+
+            updateActiveSettingsLocked(detectedSettings, plugin.getLogger()::info);
+        }
+    }
+
+    /**
+     * Updates the active settings and reports a detection-state change. Package-private
+     * so the transition behavior can be tested without constructing a server plugin.
+     *
+     * @param newSettings settings to activate
+     * @param detectionLogger receives messages only when the active implementation changes
+     */
+    static void updateActiveSettings(DebugSettings newSettings, Consumer<String> detectionLogger) {
+        synchronized (INITIALIZATION_LOCK) {
+            updateActiveSettingsLocked(newSettings, detectionLogger);
         }
     }
 
@@ -52,5 +73,23 @@ public final class DebugBridge {
      */
     public static void setSettings(DebugSettings newSettings) {
         settings = newSettings;
+    }
+
+    private static void updateActiveSettingsLocked(DebugSettings newSettings, Consumer<String> detectionLogger) {
+        boolean debugModuleWasActive = debugModuleDetected;
+        boolean debugModuleIsActive = usesDebugModule(newSettings);
+
+        settings = newSettings;
+        debugModuleDetected = debugModuleIsActive;
+
+        if (debugModuleIsActive && !debugModuleWasActive) {
+            detectionLogger.accept("Shop debug module detected: config.yml `debug` developer tools are active");
+        } else if (debugModuleWasActive && !debugModuleIsActive) {
+            detectionLogger.accept("Shop debug module is no longer detected: production debug defaults are active");
+        }
+    }
+
+    private static boolean usesDebugModule(DebugSettings candidate) {
+        return candidate != null && DEBUG_SETTINGS_CLASS.equals(candidate.getClass().getName());
     }
 }

@@ -448,9 +448,11 @@ displayBatchDelay: 2
 # If you are running into issues, or doing a lot of testing, you can enable these debug settings
 # in order to speed up your debugging!
 #
-# NOTE: These developer tools are only active in the Shop-Debug distribution jar. The standard
-# production jar ignores this entire section, so enabling debug settings there has no effect.
-# Download the Shop-Debug jar from the release page to use them.
+# NOTE: These developer tools are only active in the Shop-Debug jar (Shop-Debug-<version>.jar).
+# The standard production jar ignores this entire section, so enabling debug settings there has
+# no effect. The Shop-Debug jar supports PaperMC 26.2+, Folia, and DivineMC 26.2-26.3, and is
+# published alongside the regular jar on the GitHub Releases page
+# (https://github.com/TheFlood424K/Shop/releases).
 
 # To get more visibility into Shop actions, you can increase the log level to see more!
 # Available Log Levels:
