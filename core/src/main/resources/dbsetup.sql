@@ -1,6 +1,3 @@
-DROP TABLE IF EXISTS shop_action;
-DROP TABLE IF EXISTS shop_transaction;
-
 CREATE TABLE IF NOT EXISTS shop_transaction
 (
     id  INTEGER NOT NULL AUTO_INCREMENT,

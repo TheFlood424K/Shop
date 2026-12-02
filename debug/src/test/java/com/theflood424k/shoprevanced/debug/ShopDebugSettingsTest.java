@@ -3,10 +3,14 @@ package com.theflood424k.shoprevanced.debug;
 import com.theflood424k.shoprevanced.util.TransactionError;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -15,7 +19,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Tests for {@link ShopDebugSettings}: config key mapping and the legacy transaction
  * diagnostic console output reproduced by the Shop-Debug distribution.
+ *
+ * <p>The diagnostics are captured by temporarily replacing the global {@link System#out}
+ * stream, so the class is locked on the {@link Resources#SYSTEM_OUT} resource to keep the
+ * capture deterministic even if parallel test execution is enabled.</p>
  */
+@ResourceLock(Resources.SYSTEM_OUT)
+@Isolated
 class ShopDebugSettingsTest {
 
     @Test
@@ -159,15 +169,17 @@ class ShopDebugSettingsTest {
         });
     }
 
-    private static String captureConsole(ShopDebugSettings settings, java.util.function.Consumer<ShopDebugSettings> action) {
+    private static String captureConsole(ShopDebugSettings settings, Consumer<ShopDebugSettings> action) {
         PrintStream original = System.out;
         ByteArrayOutputStream captured = new ByteArrayOutputStream();
-        System.setOut(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        PrintStream replacement = new PrintStream(captured, true, StandardCharsets.UTF_8);
+        System.setOut(replacement);
         try {
             action.accept(settings);
         } finally {
-            System.out.flush();
+            replacement.flush();
             System.setOut(original);
+            replacement.close();
         }
         return captured.toString(StandardCharsets.UTF_8);
     }

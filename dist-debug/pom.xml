@@ -27,6 +27,17 @@
             <artifactId>shop-debug</artifactId>
             <version>${revision}</version>
         </dependency>
+        <!-- Optional platform compatibility providers, shaded like the platform distributions. -->
+        <dependency>
+            <groupId>com.theflood424k.shoprevanced</groupId>
+            <artifactId>shop-compat-folia</artifactId>
+            <version>${revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.theflood424k.shoprevanced</groupId>
+            <artifactId>shop-compat-divinemc</artifactId>
+            <version>${revision}</version>
+        </dependency>
     </dependencies>
 
     <build>
@@ -49,8 +60,13 @@
                                 <includes>
                                     <include>com.theflood424k.shoprevanced:shop-core</include>
                                     <include>com.theflood424k.shoprevanced:shop-debug</include>
+                                    <include>com.theflood424k.shoprevanced:shop-compat-folia</include>
+                                    <include>com.theflood424k.shoprevanced:shop-compat-divinemc</include>
                                 </includes>
                             </artifactSet>
+                            <transformers>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            </transformers>
                         </configuration>
                     </execution>
                 </executions>

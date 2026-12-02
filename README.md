@@ -108,7 +108,9 @@ Or use a local Maven installation:
 mvn clean package
 ```
 
-The distributable JAR is written to `target/Shop-{version}.jar`. See [CONTRIBUTING.md](CONTRIBUTING.md) for test and coverage commands.
+The distributable JAR is written to `target/Shop-{version}.jar`. An optional developer distribution that enables the `debug` configuration section is written to `target/debug/Shop-Debug-{version}.jar`; release builds publish it alongside the regular JAR on [GitHub Releases](https://github.com/TheFlood424K/Shop/releases). The Shop-Debug JAR runs on the same platforms as the regular distributions — PaperMC 26.2+, Folia, and DivineMC 26.2–26.3.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for test and coverage commands.
 
 ## Developer Resources
 

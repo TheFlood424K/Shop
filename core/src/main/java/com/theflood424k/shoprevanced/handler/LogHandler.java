@@ -422,6 +422,8 @@ public class LogHandler {
 
             String ownerStr = null;
             if (ownerUUID != null) {
+                // Admin shops store the literal "admin" in the owner_uuid column, so the
+                // bound value must use the same representation as logAction/logTransaction.
                 ownerStr = ownerUUID.equals(plugin.getShopRevancedHandler().getAdminUUID()) ? "admin" : ownerUUID.toString();
                 sql.append(hasWhere ? "AND " : "WHERE ");
                 sql.append("sa.owner_uuid = ? ");
@@ -442,10 +444,19 @@ public class LogHandler {
             }
 
             if (filter != null) {
-                if (filter.getCustomerName() != null && !filter.getCustomerName().isEmpty()) {
+                String customerName = filter.getCustomerName();
+                if (customerName != null && !customerName.isEmpty()) {
+                    // The shop_action table stores customer UUIDs, so the name must be
+                    // resolved before it can be bound to the query.
+                    UUID customerUUID = resolvePlayerUuid(plugin.getServer(), customerName);
+                    if (customerUUID == null) {
+                        // No player matches the given name, so no rows can match.
+                        callback.accept(Collections.emptyList());
+                        return;
+                    }
                     sql.append(hasWhere ? "AND " : "WHERE ");
                     sql.append("sa.player_uuid = ? ");
-                    params.add(filter.getCustomerName());
+                    params.add(customerUUID.toString());
                     hasWhere = true;
                 }
                 if (filter.getActionType() != null) {
@@ -491,33 +502,12 @@ public class LogHandler {
                         String barterItemBase64 = resultSet.getString("barter_item");
                         long timestamp = resultSet.getTimestamp("ts").getTime();
 
-                        // Resolve customer name from UUID if possible
-                        String resolvedCustomer = customerName;
-                        try {
-                            org.bukkit.OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(
-                                    java.util.UUID.fromString(customerName));
-                            String name = offlinePlayer.getName();
-                            if (name != null && !name.isEmpty()) {
-                                resolvedCustomer = name;
-                            }
-                        } catch (IllegalArgumentException ignored) {
-                            // Not a valid UUID, keep as-is
-                        }
-
-                        String ownerName = ownerStr;
-                        try {
-                            org.bukkit.OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(
-                                    java.util.UUID.fromString(ownerStr));
-                            String name = offlinePlayer.getName();
-                            if (name != null && !name.isEmpty()) {
-                                resolvedCustomer = resolvedCustomer; // keep
-                                ownerName = name;
-                            }
-                            if ("admin".equals(ownerStr)) {
-                                ownerName = "admin";
-                            }
-                        } catch (IllegalArgumentException ignored) {
-                        }
+                        // Resolve stored UUIDs to display names when the server knows the player.
+                        // owner_uuid must be read per row: all-owner queries span multiple owners,
+                        // and admin shops store the literal "admin" instead of a UUID.
+                        String ownerUuidStr = resultSet.getString("owner_uuid");
+                        String resolvedCustomer = resolveDisplayName(customerName);
+                        String ownerName = "admin".equals(ownerUuidStr) ? "admin" : resolveDisplayName(ownerUuidStr);
 
                         records.add(new PlayerTransactionRecord(
                                 resultSet.getInt("action_id"),
@@ -538,6 +528,56 @@ public class LogHandler {
 
             callback.accept(records);
         });
+    }
+
+    /**
+     * Resolves a stored player UUID string to a display name when the player is known
+     * to the server. Safe to call from the async database thread: it only reads the
+     * server's player data, never region-sensitive state.
+     *
+     * @param uuidOrName stored UUID string, returned unchanged when it cannot be resolved
+     * @return display name for the player, or the raw value when it cannot be resolved
+     */
+    private String resolveDisplayName(String uuidOrName) {
+        if (uuidOrName == null || uuidOrName.isEmpty()) {
+            return uuidOrName;
+        }
+        try {
+            org.bukkit.OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(
+                    java.util.UUID.fromString(uuidOrName));
+            String name = offlinePlayer.getName();
+            if (name != null && !name.isEmpty()) {
+                return name;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Not a valid UUID, keep raw value
+        }
+        return uuidOrName;
+    }
+
+    /**
+     * Resolves a player name or UUID string to a UUID. Must be called off the region
+     * thread because the offline-player lookup may block while loading player data.
+     *
+     * @param server     server used for the lookup
+     * @param nameOrUuid raw player name or UUID string
+     * @return resolved UUID, or null when the name cannot be resolved
+     */
+    public static UUID resolvePlayerUuid(org.bukkit.Server server, String nameOrUuid) {
+        try {
+            return UUID.fromString(nameOrUuid);
+        } catch (IllegalArgumentException ignored) {
+            // Fall through to name lookup
+        }
+        try {
+            org.bukkit.OfflinePlayer offlinePlayer = server.getOfflinePlayer(nameOrUuid);
+            if (offlinePlayer != null) {
+                return offlinePlayer.getUniqueId();
+            }
+        } catch (RuntimeException e) {
+            Bukkit.getLogger().warning("Failed to resolve player name '" + nameOrUuid + "': " + e.getMessage());
+        }
+        return null;
     }
 
     /**

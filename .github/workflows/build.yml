@@ -60,6 +60,7 @@ jobs:
 
           echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
           echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
+          echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
 
       - name: Generate Maven toolchains.xml (JDK 25)
         run: |
@@ -240,6 +241,14 @@ jobs:
         with:
           name: ${{ env.JAR_FILENAME }}
           path: target/Shop-*.jar
+
+      - name: Upload debug artifact
+        id: upload-debug-jar
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.DEBUG_JAR_FILENAME }}
+          path: target/debug/Shop-Debug-*.jar
 
       - name: Upload diff-cover HTML artifact
         id: upload-diff-cover
