@@ -220,6 +220,7 @@ jobs:
             echo "total=$(sed -n 's/^total=//p' /tmp/dep-status.txt)"
             echo "outdated=$(sed -n 's/^outdated=//p' /tmp/dep-status.txt)"
             echo "errors=$(sed -n 's/^errors=//p' /tmp/dep-status.txt)"
+            echo "unknown=$(sed -n 's/^unknown=//p' /tmp/dep-status.txt)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Generate diff-cover report
@@ -280,6 +281,7 @@ jobs:
           DEP_TOTAL: ${{ steps.dep-graph.outputs.total }}
           DEP_OUTDATED: ${{ steps.dep-graph.outputs.outdated }}
           DEP_ERRORS: ${{ steps.dep-graph.outputs.errors }}
+          DEP_UNKNOWN: ${{ steps.dep-graph.outputs.unknown }}
         run: |
           REPORT=/tmp/ci-report.md
           BANNER=/tmp/ci-banner.md
@@ -407,6 +409,8 @@ jobs:
             if [ "$DEP_OK" = "1" ]; then
               if [ "${DEP_ERRORS:-0}" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
                 echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_OUTDATED:-?} outdated · ${DEP_ERRORS:-?} snapshot | See graph below |"
+              elif [ "${DEP_UNKNOWN:-0}" -gt 0 ]; then
+                echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_UNKNOWN:-0} not in any known repo | See graph below |"
               else
                 echo "| ✅ | Dependency report | ${DEP_TOTAL:-?} deps, all current | Nothing to do |"
               fi
