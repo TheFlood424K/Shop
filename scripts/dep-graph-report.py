@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Render a color-coded dependency graph (mermaid) from a Maven dependency tree.
+"""Render a color-coded dependency report from a Maven dependency tree.
 
 Reads the output of ``mvn dependency:tree -DappendOutput=true -DoutputFile=...``,
 checks each unique dependency against the repositories it can actually be
-resolved from, and writes a markdown chunk containing a mermaid graph plus
-status tables.
+resolved from, and writes a markdown chunk containing per-module dependency
+trees plus status tables.
 
-Color semantics:
-  green  up to date (or verified hosted at the pinned version)
+Status semantics:
+  green  up to date (or verified hosted at the pinned version). Snapshots
+         count as up to date unless a newer *stable* release exists.
   amber  update available (current -> latest shown in the outdated table)
-  red    snapshot dependency (never release-ready)
   gray   not found in any known repository (local/internal artifact)
   blue   reactor module
 
-There is no flat summary graph: every reactor module renders as its own
-collapsible <details> block — a compact graph of its direct dependencies plus
-a nested collapsible mermaid subtree per branch — so nothing is hidden and
-the report stays collapsed by default.
+There is no flat summary graph and no mermaid: every reactor module renders
+as its own collapsible <details> block containing a monospace text tree of
+its direct dependencies plus a nested collapsible text subtree per branch.
+Text trees expand without re-rendering images, so page scroll position is
+never reset.
 
 Output: markdown chunk at OUT_MD, key=value status lines on stdout.
 """
@@ -105,8 +106,9 @@ def parse_tree(path: pathlib.Path):
 
     nodes: key -> {group, artifact, version, scopes, min_depth, is_module}
     edges: set of (parent_key, child_key); parent may be a module key.
-    module_edges: module key -> the edges captured inside that module's tree,
-    so each module's complete subtree can be rendered on its own.
+    module_edges: module key -> set of (parent, child, scope) captured inside
+    that module's tree, so each module's complete subtree can be rendered on
+    its own.
     """
     module_keys = set()
     nodes = {}
@@ -136,7 +138,9 @@ def parse_tree(path: pathlib.Path):
             if parent:
                 edges.add((parent, key))
                 if current_root is not None:
-                    module_edges.setdefault(current_root, set()).add((parent, key))
+                    me = module_edges.setdefault(current_root, set())
+                    if not any(p == parent and c == key for p, c, _ in me):
+                        me.add((parent, key, scope))
             stack = stack[:depth]
             stack.append((depth, key))
             continue
@@ -146,10 +150,13 @@ def parse_tree(path: pathlib.Path):
         group, artifact, version, scope = coords
         key = f"{group}:{artifact}:{version}"
         module_keys.add(key)
+        # A module may appear as a dependency before its own tree section;
+        # setdefault alone would leave it flagged as a plain dependency.
         nodes.setdefault(key, {
             "group": group, "artifact": artifact, "version": version,
             "scopes": set(), "min_depth": -1, "is_module": True,
         })
+        nodes[key]["is_module"] = True
         current_root = key
         stack = []
     return module_keys, nodes, edges, module_edges
@@ -190,7 +197,9 @@ def fetch_versions(group: str, artifact: str, version: str):
                 if stable:
                     return "found", max(stable, key=vkey), base
                 if versions:
-                    return "found", max(versions, key=vkey), base
+                    # Hosted, but only prereleases published: never hold a
+                    # pinned release or snapshot hostage to a prerelease.
+                    return "found", None, base
                 break  # metadata present but empty; try the next repo
             except urllib.error.HTTPError as exc:
                 if exc.code not in RETRYABLE_STATUS or attempt == 3:
@@ -225,149 +234,149 @@ def classify(nodes, module_keys):
         found, latest, repo = meta.get(key, ("unknown", None, None))
         node["repo"] = repo
         node["latest"] = latest
-        if node["version"].endswith("-SNAPSHOT"):
-            node["status"] = "snapshot"
-        elif found == "unknown":
+        # A snapshot is only flagged when a newer *stable* release exists;
+        # comparison ignores the -SNAPSHOT suffix so 2.2.5-SNAPSHOT vs the
+        # published 2.2.5 stays green.
+        base_version = node["version"].removesuffix("-SNAPSHOT")
+        if found == "unknown":
             node["status"] = "unknown"
-        elif latest is not None and vkey(latest) > vkey(node["version"]):
+        elif latest is not None and vkey(latest) > vkey(base_version):
             node["status"] = "outdated"
         else:
             node["status"] = "ok"
     return nodes
 
-
-STATUS_ICON = {"ok": "🟢", "outdated": "🟡", "snapshot": "🔴", "unknown": "⚪"}
-STATUS_CLASS = {"ok": "ok", "outdated": "update", "snapshot": "snapshot", "unknown": "unknown"}
-LEGEND = "🟢 up to date · 🟡 update available · 🔴 snapshot · ⚪ not in any known repository · 📦 module"
-
-
-def graph_lines(nodes, module_keys, node_map, edges):
-    """Mermaid body for one graph; node ids are local to the returned graph."""
-    ids = {}
-    counter = [0]
-
-    def node_id(key):
-        if key not in ids:
-            counter[0] += 1
-            ids[key] = f"n{counter[0]}"
-        return ids[key]
-
-    lines = ["```mermaid", "graph LR"]
-    lines.append("  classDef module fill:#0969da,stroke:#0550ae,color:#ffffff")
-    lines.append("  classDef ok fill:#1a7f37,stroke:#0f5323,color:#ffffff")
-    lines.append("  classDef update fill:#bf8700,stroke:#7d5800,color:#ffffff")
-    lines.append("  classDef snapshot fill:#cf222e,stroke:#a40e26,color:#ffffff")
-    lines.append("  classDef unknown fill:#57606a,stroke:#32383f,color:#ffffff")
-    for key in sorted(set(module_keys) | set(node_map)):
-        node = nodes[key]
-        if node["is_module"]:
-            lines.append(f'  {node_id(key)}["📦 {node["artifact"]}"]:::module')
-        else:
-            label = f"{node['artifact']}<br/>{node['version']}"
-            lines.append(f'  {node_id(key)}["{label}"]:::{STATUS_CLASS[node["status"]]}')
-    for parent, child in sorted(edges):
-        if parent in ids and child in ids:
-            lines.append(f"  {ids[parent]} --> {ids[child]}")
-    lines.append("```")
-    return lines
+STATUS_ICON = {"ok": "🟢", "outdated": "🟡", "unknown": "⚪"}
+LEGEND = (
+    "🟢 up to date · 🟡 update available · ⚪ not in any known repository · "
+    "📦 module · Snapshots stay green unless a newer stable release exists")
 
 
 def module_details(mkey, nodes, medges):
     """One collapsible <details> block with a module's dependency tree.
 
-    Opens with a compact graph of the module's direct dependencies, then
-    nests a collapsible <details> per branch. Shared transitive dependencies
-    are claimed by their first parent (alphabetical) so every dependency
-    renders exactly once and branches stay true collapsible trees.
+    Direct dependencies render in a monospace text tree (never mermaid, so
+    expanding never re-renders images or resets scroll position), then each
+    branch with transitive dependencies nests a collapsible <details>
+    subtree. Shared transitive dependencies are claimed by their first
+    parent (alphabetical) so every dependency renders exactly once.
     """
-    children: dict[str, list[str]] = {}
-    for parent, child in medges:
-        children.setdefault(parent, []).append(child)
+    children: dict[str, list[tuple[str, str]]] = {}
+    for parent, child, scope in medges:
+        kids = children.setdefault(parent, [])
+        if all(c != child for c, _ in kids):
+            kids.append((child, scope))
     for kids in children.values():
-        kids.sort(key=lambda k: (nodes[k]["artifact"], nodes[k]["group"], nodes[k]["version"]))
+        kids.sort(key=lambda cs: (nodes[cs[0]]["artifact"], nodes[cs[0]]["group"], nodes[cs[0]]["version"]))
 
-    tree_keys = {mkey} | {k for edge in medges for k in edge}
-    dep_count = sum(1 for k in tree_keys if not nodes[k]["is_module"])
-    out_count = sum(1 for k in tree_keys if not nodes[k]["is_module"] and nodes[k].get("status") == "outdated")
-    snap_count = sum(1 for k in tree_keys if not nodes[k]["is_module"] and nodes[k].get("status") == "snapshot")
-    module = nodes[mkey]
-    lines = [
-        f"<details><summary>📦 {module['artifact']}:{module['version']} — "
-        f"{dep_count} deps · {out_count} outdated · {snap_count} snapshot</summary>",
-        "",
-    ]
-    direct = children.get(mkey, [])
-    if direct:
-        compact_map = {k: nodes[k] for k in direct}
-        lines.extend(graph_lines(nodes, {mkey}, compact_map, {(mkey, k) for k in direct}))
-    else:
-        lines.append("*No dependencies.*")
+    claimed: dict[str, str] = {}
 
-    claimed: set[str] = set()
+    def node_line(node, scope):
+        icon = "📦" if node["is_module"] else STATUS_ICON[node["status"]]
+        text = f"{icon} {node['artifact']} {node['version']}"
+        if node.get("status") == "outdated":
+            text += f" → {node['latest']}"
+        if scope and scope != "compile":
+            text += f" · {scope}"
+        return text
 
     def collect(root, max_depth):
         keys = {root}
         frontier = [root]
         depth = 0
-        skipped = 0
         while frontier and (max_depth is None or depth < max_depth):
             nxt = []
-            for k in frontier:
-                for c in children.get(k, ()):
-                    if c in keys:
+            for key in frontier:
+                for child, _ in children.get(key, ()):
+                    if child in keys or child in claimed:
                         continue
-                    if c in claimed:
-                        skipped += 1
-                        continue
-                    keys.add(c)
-                    nxt.append(c)
+                    keys.add(child)
+                    nxt.append(child)
             frontier = nxt
             depth += 1
-        return keys, skipped
+        return keys, max_depth
 
-    shared_note = 0
+    def branch_stats(branch, root):
+        b_deps = sum(1 for k in branch if k != root and not nodes[k]["is_module"])
+        b_out = sum(1 for k in branch if k != root and not nodes[k]["is_module"]
+                    and nodes[k].get("status") == "outdated")
+        return b_deps, b_out
+
+    tree_keys = {mkey} | {child for _, child, _ in medges}
+    dep_count = sum(1 for k in tree_keys if not nodes[k]["is_module"])
+    out_count = sum(1 for k in tree_keys if not nodes[k]["is_module"] and nodes[k].get("status") == "outdated")
+    module = nodes[mkey]
+    lines = [
+        f"<details><summary>📦 {module['artifact']}:{module['version']} — "
+        f"{dep_count} deps · {out_count} outdated</summary>",
+        "",
+    ]
+
+    direct = children.get(mkey, [])
+    if not direct:
+        lines.append("*No dependencies.*")
+        lines.extend(["", "</details>"])
+        return lines
+
+    lines.append("Direct dependencies:")
+    lines.append("")
+    lines.append("```text")
+    for child, scope in direct:
+        lines.append(node_line(nodes[child], scope))
+    lines.append("```")
+
     # Disambiguate branch labels when two direct deps share an artifact name.
     name_counts: dict[str, int] = {}
-    for root in direct:
-        name_counts[nodes[root]["artifact"]] = name_counts.get(nodes[root]["artifact"], 0) + 1
-    for root in direct:
-        branch, skipped = collect(root, None)
-        shared_note += skipped
-        omitted = 0
+    for child, _ in direct:
+        name_counts[nodes[child]["artifact"]] = name_counts.get(nodes[child]["artifact"], 0) + 1
+
+    shared = 0
+    for root, scope in direct:
+        branch, cap = collect(root, None)
         if len(branch) > MAX_TREE_NODES:
-            omitted = len(branch)
             for depth in (6, 5, 4, 3, 2, 1):
-                branch, _ = collect(root, depth)
+                branch, cap = collect(root, depth)
                 if len(branch) <= MAX_TREE_NODES:
                     break
-            omitted -= len(branch)
-        if len(branch) == 1:
-            continue  # leaf, or fully claimed by an earlier branch
-        claimed |= branch
-        bmap = {k: nodes[k] for k in branch if k != mkey}
-        bedges = {e for e in medges if e[0] in branch and e[1] in branch}
         root_node = nodes[root]
+        if len(branch) == 1 and not root_node["is_module"]:
+            continue  # leaf, or fully claimed by an earlier branch
         label = root_node["artifact"]
         if name_counts[label] > 1:
             label = f"{label} ({root_node['group'].rsplit('.', 1)[-1]})"
-        b_deps = sum(1 for k in branch if not nodes[k]["is_module"])
+        b_deps, b_out = branch_stats(branch, root)
         summary = f"{b_deps} deps"
-        b_out = sum(1 for k in branch if not nodes[k]["is_module"] and nodes[k].get("status") == "outdated")
-        b_snap = sum(1 for k in branch if not nodes[k]["is_module"] and nodes[k].get("status") == "snapshot")
         if b_out:
             summary += f" · {b_out} outdated"
-        if b_snap:
-            summary += f" · {b_snap} snapshot"
         icon = "📦 " if root_node["is_module"] else ""
         lines.append("")
         lines.append(f"<details><summary>{icon}{label} {root_node['version']} — {summary}</summary>")
         lines.append("")
-        lines.extend(graph_lines(nodes, set(), bmap, bedges))
-        if omitted:
-            lines.append("")
-            lines.append(f"*{omitted} deeper transitive dependencies omitted from this branch.*")
+        lines.append("```text")
+        lines.append(node_line(root_node, scope))
+        claimed[root] = label
+
+        def walk(key, prefix, depth, cap, label):
+            nonlocal shared
+            kids = children.get(key, ())
+            for i, (child, cscope) in enumerate(kids):
+                last = i == len(kids) - 1
+                marker = "└─ " if last else "├─ "
+                pad = "   " if last else "│  "
+                child_node = nodes[child]
+                if child in claimed:
+                    shared += 1
+                    lines.append(f"{prefix}{marker}{node_line(child_node, cscope)} · shared with {claimed[child]}")
+                    continue
+                claimed[child] = label
+                lines.append(f"{prefix}{marker}{node_line(child_node, cscope)}")
+                if cap is None or depth < cap:
+                    walk(child, prefix + pad, depth + 1, cap, label)
+
+        walk(root, "", 0, cap, label)
+        lines.append("```")
         lines.extend(["", "</details>"])
-    if shared_note:
+    if shared:
         lines.append("")
         lines.append("*Shared transitive dependencies appear once, under their first parent.*")
     lines.extend(["", "</details>"])
@@ -380,7 +389,8 @@ def render(module_keys, nodes, module_edges):
     outdated = sorted(
         (n for n in dep_nodes.values() if n["status"] == "outdated"),
         key=lambda n: (n["group"], n["artifact"]))
-    errored = [n for n in dep_nodes.values() if n["status"] == "snapshot"]
+    errored = [n for n in dep_nodes.values()
+               if n["status"] == "outdated" and n["version"].endswith("-SNAPSHOT")]
     unknown = sorted(
         (n for n in dep_nodes.values() if n["status"] == "unknown"),
         key=lambda n: (n["group"], n["artifact"]))
@@ -396,14 +406,6 @@ def render(module_keys, nodes, module_edges):
         chunk.append("| --- | --- | --- |")
         for node in outdated:
             chunk.append(f"| `{node['group']}:{node['artifact']}` | {node['version']} | **{node['latest']}** |")
-        chunk.append("")
-        chunk.append("</details>")
-    if errored:
-        chunk.append("")
-        chunk.append(f"<details><summary>🔴 Snapshot dependencies ({len(errored)})</summary>")
-        chunk.append("")
-        for node in sorted(errored, key=lambda n: (n["group"], n["artifact"])):
-            chunk.append(f"- `{node['group']}:{node['artifact']}:{node['version']}` — pin a stable release")
         chunk.append("")
         chunk.append("</details>")
     if unknown:

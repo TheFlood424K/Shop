@@ -412,7 +412,7 @@ jobs:
             fi
             if [ "$DEP_OK" = "1" ]; then
               if [ "${DEP_ERRORS:-0}" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
-                echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_OUTDATED:-?} outdated · ${DEP_ERRORS:-?} snapshot | See graph below |"
+                echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_OUTDATED:-?} outdated · ${DEP_ERRORS:-?} snapshot outdated | See graph below |"
               elif [ "${DEP_UNKNOWN:-0}" -gt 0 ]; then
                 echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_UNKNOWN:-0} not in any known repo | See graph below |"
               else
@@ -448,7 +448,7 @@ jobs:
                 echo "- [ ] 📦 Review ${DEP_OUTDATED} outdated dependenc(y/ies) — table below"
               fi
               if [ "${DEP_ERRORS:-0}" -gt 0 ]; then
-                echo "- [ ] 🔴 Pin ${DEP_ERRORS} snapshot dependenc(y/ies) to stable releases — list below"
+                echo "- [ ] 🔴 Pin ${DEP_ERRORS} outdated snapshot dependenc(y/ies) to stable releases — outdated table below"
               fi
               echo ""
             } >> "$REPORT"
