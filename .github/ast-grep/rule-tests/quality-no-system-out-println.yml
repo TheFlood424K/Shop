@@ -1,0 +1,51 @@
+id: quality-no-system-out-println
+valid:
+  - |
+    class T {
+      void f() { logger.info("ok"); }
+    }
+  - |
+    class T {
+      void f() { System.getProperty("line.separator"); }
+    }
+  - |
+    class T {
+      void f() { System.lineSeparator(); }
+    }
+  - |
+    class T {
+      void f() { System.out.flush(); }
+    }
+  - |
+    class T {
+      void f() { printer.println("routed through a writer"); }
+    }
+invalid:
+  - |
+    class T {
+      void f() { System.out.println("debug out"); }
+    }
+  - |
+    class T {
+      void f() { System.err.println("debug err"); }
+    }
+  - |
+    class T {
+      void f() { System.out.print("debug print"); }
+    }
+  - |
+    class T {
+      void f() { System.err.printf("%s%n", "debug printf"); }
+    }
+  - |
+    class T {
+      void f() { System.out.println(); }
+    }
+  - |
+    class T {
+      void f(Exception e) { System.err.println(e.getMessage()); }
+    }
+  - |
+    class T {
+      void f(int n) { System.out.println(n + " processed"); }
+    }

@@ -1,5 +1,11 @@
 # ast-grep configuration for Shop repo
-# Security and quality scanning for Java source files
+# Security and quality scanning for Java source files.
+# Rule directories are resolved relative to this file's location.
 
-rule_path: rules
-language: java
+ruleDirs:
+  - rules
+
+# Snapshot-style regression tests so a malformed rule fails CI loudly instead
+# of silently matching nothing.
+testConfigs:
+  - testDir: rule-tests
