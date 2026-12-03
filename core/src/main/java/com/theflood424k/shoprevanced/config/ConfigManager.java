@@ -225,6 +225,13 @@ public class ConfigManager {
         checkUpdates = config.getBoolean("checkUpdates");
         enableGUI = config.getBoolean("enableGUI");
 
+        // The base command is registered with this alias; a null or blank value would
+        // make CommandHandler's registration fail silently and drop every /shop command.
+        commandAlias = config.getString("commandAlias", "shop");
+        if (commandAlias == null || commandAlias.isBlank()) {
+            commandAlias = "shop";
+        }
+
         worldGuardIntegrationEnabled = config.getBoolean(CONFIG_PATH_WORLD_GUARD_ENABLED, true);
         lwcIntegrationEnabled = config.getBoolean(CONFIG_PATH_LWC_ENABLED, true);
         bentoBoxIntegrationEnabled = config.getBoolean(CONFIG_PATH_BENTO_BOX_ENABLED, true);

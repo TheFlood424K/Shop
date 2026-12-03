@@ -47,6 +47,12 @@ public class CommandHandler extends BukkitCommand {
 
     @Override
     public boolean execute(CommandSender sender, String label, String[] args) {
+        // `search` takes 1-3 trailing arguments, so it must be dispatched for any args.length >= 2;
+        // the per-length branches below only handle fixed arities and would silently drop the request.
+        if (args.length >= 2 && args[0].equalsIgnoreCase("search")) {
+            handleSearch(sender, args);
+            return true;
+        }
         if (args.length == 0) {
             if (sender instanceof Player) {
                 Player player = (Player) sender;
@@ -358,7 +364,7 @@ public class CommandHandler extends BukkitCommand {
         PlaceholderContext context = new PlaceholderContext();
         context.setPlayer(player);
         context.setCount(results.size());
-        ShopRevancedMessage.sendMessage("search_results", player, context);
+        ShopRevancedMessage.sendMessage(ShopRevancedMessage.getUnformattedMessage("command", "search_results"), player, context);
 
         for (SearchResult result : page) {
             AbstractShop shop = result.shop();

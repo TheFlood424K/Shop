@@ -41,7 +41,7 @@ This document records the completed v2.0 overhaul and the small set of release/m
 
 ### Phase 2: Folia and DivineMC Support — Complete
 
-- Moved Folia and DivineMC support into separate compatibility distributions; the base Paper distribution declares `folia-supported: false`.
+- Moved Folia and DivineMC support into separate compatibility distributions; every distribution, including the base Paper jar, declares `folia-supported: true`.
 - Replaced unsafe global assumptions with region-aware scheduling through FoliaLib and supported scheduler APIs.
 - Made mutable shared state use appropriate concurrent collection types.
 - Moved world/block/sign access to scheduler contexts that own the affected region.

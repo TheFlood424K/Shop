@@ -516,10 +516,11 @@ def render(module_keys, nodes, module_edges, collapsible_modules):
         chunk.append("")
         chunk.append(f"<details><summary>🔄 Outdated dependencies ({len(outdated)})</summary>")
         chunk.append("")
-        chunk.append("| Dependency | Current | Latest |")
-        chunk.append("| --- | --- | --- |")
+        chunk.append("| Dependency | Current | Latest | Depth |")
+        chunk.append("| --- | --- | --- | --- |")
         for node in outdated:
-            chunk.append(f"| `{node['group']}:{node['artifact']}` | {node['version']} | **{node['latest']}** |")
+            depth_label = "direct" if node["min_depth"] == 0 else "transitive"
+            chunk.append(f"| `{node['group']}:{node['artifact']}` | {node['version']} | **{node['latest']}** | {depth_label} |")
         chunk.append("")
         chunk.append("</details>")
     if unknown:
@@ -549,28 +550,88 @@ def render(module_keys, nodes, module_edges, collapsible_modules):
         if not node.get("security_critical"):
             issues.append(("outdated", node))
 
+    def depth_label(node):
+        return "direct" if node["min_depth"] == 0 else "transitive"
+
+    def copilot_fix_link(nodes, label):
+        coords = "%20".join(f"{n['group']}:{n['artifact']}" for n in nodes)
+        return f"[🔧 {label}](https://github.com/TheFlood424K/Shop/copilot?fix={coords})"
+
+    def render_prompt_block(title, prompt, nodes, link_label):
+        chunk.append(f"### {title}")
+        chunk.append("")
+        chunk.append("```text")
+        chunk.append(prompt)
+        chunk.append("```")
+        chunk.append("")
+        chunk.append(copilot_fix_link(nodes, link_label))
+        chunk.append("")
+
     if issues:
         chunk.append("")
         chunk.append("<details><summary>🤖 AI fix prompts</summary>")
         chunk.append("")
         chunk.append("Copy a prompt below to ask an AI assistant how to fix the issue, "
-                     "or click **Fix in cloud** to open GitHub Copilot with the issue pre-filled.")
+                     "or click **Fix in cloud** to open GitHub Copilot with the issue pre-filled. "
+                     "Batch prompts fix several issues at once; individual prompts follow below them.")
+        chunk.append("")
+        if security:
+            lines = []
+            for node in security:
+                coord = f"{node['group']}:{node['artifact']}"
+                adv = "; ".join(v["id"] for v in node["security"])
+                lines.append(f"- `{coord}` ({depth_label(node)}) version {node['version']} is affected by: {adv}")
+            prompt = ("Fix all critical security vulnerabilities in the Shop Minecraft plugin. "
+                      "The following dependencies are affected:\n"
+                      + "\n".join(lines) + "\n"
+                      "Update each one to the latest secure version (not exceeding paper-api 26.2) "
+                      "in all pom.xml files, then run `mvn clean verify` to confirm the build passes.")
+            render_prompt_block("🔴 Batch: all critical security advisories", prompt, security, "Fix all in cloud")
+        batch_size = 10
+        for label_prefix, group in (
+                ("direct", [n for n in outdated if n["min_depth"] == 0 and not n.get("security_critical")]),
+                ("transitive", [n for n in outdated if n["min_depth"] != 0 and not n.get("security_critical")])):
+            if not group:
+                continue
+            for start in range(0, len(group), batch_size):
+                batch = group[start:start + batch_size]
+                first, last = start + 1, start + len(batch)
+                lines = [f"- `{n['group']}:{n['artifact']}` {n['version']} → {n['latest']}" for n in batch]
+                if label_prefix == "direct":
+                    prompt = ("Update the following direct dependencies in the Shop Minecraft plugin's "
+                              "pom.xml files (do not exceed paper-api 26.2):\n"
+                              + "\n".join(lines) + "\n"
+                              "Update each one to its latest version, then run `mvn clean verify` to "
+                              "confirm the build passes.")
+                else:
+                    prompt = ("The following transitive dependencies in the Shop Minecraft plugin are "
+                              "outdated (do not exceed paper-api 26.2):\n"
+                              + "\n".join(lines) + "\n"
+                              "Upgrade the parent dependency that pulls each one in where possible; "
+                              "otherwise pin the newer version via <dependencyManagement> in the root "
+                              "pom.xml. Then run `mvn clean verify` to confirm the build passes.")
+                render_prompt_block(
+                    f"🟡 Batch: {label_prefix} outdated dependencies ({first}–{last} of {len(group)})",
+                    prompt, batch, "Fix batch in cloud")
+        chunk.append("### Individual issues")
         chunk.append("")
         for kind, node in issues:
             coord = f"{node['group']}:{node['artifact']}"
             if kind == "security":
                 adv = "; ".join(v["id"] for v in node["security"])
                 prompt = (f"Fix a critical security vulnerability in the Shop Minecraft plugin. "
-                          f"The dependency `{coord}` version {node['version']} is affected by: {adv}. "
+                          f"The {depth_label(node)} dependency `{coord}` version {node['version']} "
+                          f"is affected by: {adv}. "
                           f"Update it to the latest secure version (not exceeding paper-api 26.2) "
                           f"in all pom.xml files, then run `mvn clean verify` to confirm the build passes.")
                 title = f"🔴 {coord}"
             else:
-                prompt = (f"Update the dependency `{coord}` from version {node['version']} "
-                          f"to {node['latest']} in the Shop Minecraft plugin's pom.xml files "
-                          f"(do not exceed paper-api 26.2), then run `mvn clean verify` to confirm the build passes.")
+                prompt = (f"Update the {depth_label(node)} dependency `{coord}` from version "
+                          f"{node['version']} to {node['latest']} in the Shop Minecraft plugin's "
+                          f"pom.xml files (do not exceed paper-api 26.2), then run `mvn clean verify` "
+                          f"to confirm the build passes.")
                 title = f"🟡 {coord} ({node['version']} → {node['latest']})"
-            chunk.append(f"### {title}")
+            chunk.append(f"### {title} · {depth_label(node)}")
             chunk.append("")
             chunk.append("```text")
             chunk.append(prompt)
