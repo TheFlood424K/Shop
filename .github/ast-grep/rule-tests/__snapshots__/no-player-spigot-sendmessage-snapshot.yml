@@ -1,0 +1,14 @@
+id: no-player-spigot-sendmessage
+snapshots:
+  "class T {\n  void f(Player player, Component msg) { player.spigot().sendMessage(msg, player.spigot().getTicksLived()); }\n}\n":
+    labels:
+    - source: player.spigot().sendMessage(msg, player.spigot().getTicksLived())
+      style: primary
+      start: 51
+      end: 116
+  "class T {\n  void f(Player player, String msg) { player.spigot().sendMessage(msg); }\n}\n":
+    labels:
+    - source: player.spigot().sendMessage(msg)
+      style: primary
+      start: 48
+      end: 80

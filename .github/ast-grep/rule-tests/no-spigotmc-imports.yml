@@ -1,0 +1,24 @@
+id: no-spigotmc-imports
+valid:
+  - |
+    import org.bukkit.Bukkit;
+    class T {}
+  - |
+    import org.bukkit.craftbukkit.v1_20.CraftServer;
+    class T {}
+  - |
+    import net.spigotmc.NotSpigot;
+    class T {}
+  - |
+    import org.spigotmcplus.NotSpigotEither;
+    class T {}
+invalid:
+  - |
+    import org.spigotmc.SpigotConfig;
+    class T {}
+  - |
+    import org.spigotmc.spigot.SpigotWorldConfig;
+    class T {}
+  - |
+    import static org.spigotmc.Metrics.b;
+    class T {}
