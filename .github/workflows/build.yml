@@ -46,108 +46,10 @@ jobs:
             ${{ runner.os }}-maven-jdk25-mc26.x-
             ${{ runner.os }}-maven-jdk25-mc26.2-
 
-        echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
-        echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
-        echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
-        
-    - name: Generate Maven toolchains.xml (JDK 25)
-      run: |
-        mkdir -p ~/.m2
-        cat > ~/.m2/toolchains.xml <<'EOF'
-        <?xml version="1.0" encoding="UTF-8"?>
-        <toolchains>
-          <toolchain>
-            <type>jdk</type>
-            <provides>
-              <version>25</version>
-              <vendor>any</vendor>
-            </provides>
-            <configuration>
-              <jdkHome>${JAVA_HOME}</jdkHome>
-            </configuration>
-          </toolchain>
-        </toolchains>
-        EOF
-
-    - name: Install Dynmap API (CI fallback)
-      run: |
-        chmod +x ./scripts/install-dynmap-api.sh
-        ./scripts/install-dynmap-api.sh || true
-
-    - name: Install BlockProt API (CI fallback)
-      run: |
-        chmod +x ./scripts/install-blockprot-api.sh
-        ./scripts/install-blockprot-api.sh || true
-    
-    - name: Clean failed Maven caches
-      run: |
-        find ~/.m2/repository -name "*.lastUpdated" -delete
-        find ~/.m2/repository -name "_remote.repositories" -delete
-
-    - name: Pre-fetch Maven dependencies (go-offline)
-      run: |
-        mvn -B -U -Drevision=${{ env.VERSION }} -DskipTests -Dmaven.repo.local=$HOME/.m2/repository dependency:go-offline
-      continue-on-error: false
-      
-    - name: Build and Test
-      run: mvn -B -U -T 1C -Drevision=${{ env.VERSION }} clean package -Dmaven.repo.local=$HOME/.m2/repository
-
-    - name: Save Maven repository cache
-      if: always() && steps.restore-maven-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
-
-    - name: Publish Test Results
-      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: dorny/test-reporter@v3.2.0
-      continue-on-error: true
-      with:
-        name: JUnit Tests
-        path: '**/target/surefire-reports/*.xml'
-        reporter: java-junit
-        fail-on-error: false
-        fail-on-empty: false
-
-    - name: Generate diff-cover report
-      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-      run: |
-        chmod +x ./scripts/run-diff-cover.sh
-        ./scripts/run-diff-cover.sh "origin/${{ github.base_ref }}" ./scripts/diff-cover.md ./scripts/diff-cover.html
-      continue-on-error: true
-
-    - name: Upload Artifact
-      id: upload-shop-jar
-      uses: actions/upload-artifact@v7.0.2
-      with:
-        name: ${{ env.JAR_FILENAME }}
-        path: target/Shop-*.jar
-
-    - name: Upload Debug Artifact
-      id: upload-shop-debug-jar
-      uses: actions/upload-artifact@v7.0.2
-      with:
-        name: ${{ env.DEBUG_JAR_FILENAME }}
-        path: target/debug/Shop-Debug-*.jar
-        
-    - name: Upload diff-cover HTML artifact
-      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-      id: upload-diff-cover-report
-      uses: actions/upload-artifact@v7.0.2
-      with:
-        name: diff-cover-report.html
-        path: scripts/diff-cover.html
-
-    - name: Create workflow summary
-      if: always()
-      run: |
-        STATUS="${{ job.status }}"
-        JAR_URL="${{ steps.upload-shop-jar.outputs.artifact-url }}"
-        DIFF_URL="${{ steps.upload-diff-cover-report.outputs.artifact-url }}"
-        {
-          if [ "$STATUS" = "success" ]; then
-            echo "# Build Completed Successfully! 🎉"
+      - name: Compute version with commit hash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            COMMIT_HASH=${{ github.event.pull_request.head.sha }}
           else
             COMMIT_HASH=${{ github.sha }}
           fi
@@ -158,6 +60,7 @@ jobs:
 
           echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
           echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
+          echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
 
       - name: Generate Maven toolchains.xml (JDK 25)
         run: |
@@ -338,6 +241,14 @@ jobs:
         with:
           name: ${{ env.JAR_FILENAME }}
           path: target/Shop-*.jar
+
+      - name: Upload Debug Artifact
+        id: upload-shop-debug-jar
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.DEBUG_JAR_FILENAME }}
+          path: target/debug/Shop-Debug-*.jar
 
       - name: Upload diff-cover HTML artifact
         id: upload-diff-cover
