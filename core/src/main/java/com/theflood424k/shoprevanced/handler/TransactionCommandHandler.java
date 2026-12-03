@@ -7,6 +7,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.defaults.BukkitCommand;
@@ -112,15 +113,16 @@ public class TransactionCommandHandler extends BukkitCommand {
         if (records.isEmpty()) {
             player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
                     MINI_MESSAGE.deserialize(
-                            "<gray>No transactions found for </gray><white>" +
-                                    ownerName + "</white><gray> in the selected time range.</gray>")));
+                            "<gray>No transactions found for </gray><white><owner></white><gray> in the selected time range.</gray>",
+                            Placeholder.unparsed("owner", ownerName))));
             return;
         }
 
         player.sendMessage(Component.empty());
         player.sendMessage(PlainTextComponentSerializer.plainText().serialize(
-                MINI_MESSAGE.deserialize("<green>=== Transactions for " + ownerName +
-                        " (" + records.size() + ") ===</green>")));
+                MINI_MESSAGE.deserialize("<green>=== Transactions for <owner> (<count>) ===</green>",
+                        Placeholder.unparsed("owner", ownerName),
+                        Placeholder.unparsed("count", String.valueOf(records.size())))));
 
         int shown = 0;
         int maxShow = 15;
@@ -149,13 +151,20 @@ public class TransactionCommandHandler extends BukkitCommand {
         String itemDesc = record.getItemBase64() != null ? record.getItemBase64() : "unknown item";
 
         return MINI_MESSAGE.deserialize(
-                "<gray>[" + time + "] </gray>" +
-                        "<white>" + record.getCustomerName() + "</white> " +
+                "<gray>[<time>] </gray>" +
+                        "<white><customer></white> " +
                         "<gray>-> </gray>" +
-                        "<white>" + record.getOwnerName() + "</white> " +
-                        "<gray>(" + type + ")</gray> " +
-                        "<gray>x" + record.getAmount() + " " + itemDesc + " </gray>" +
-                        "<gray>@" + record.getPrice() + "</gray>"
+                        "<white><owner></white> " +
+                        "<gray>(<type>)</gray> " +
+                        "<gray>x<amount> <item> </gray>" +
+                        "<gray>@<price></gray>",
+                Placeholder.unparsed("time", time),
+                Placeholder.unparsed("customer", String.valueOf(record.getCustomerName())),
+                Placeholder.unparsed("owner", String.valueOf(record.getOwnerName())),
+                Placeholder.unparsed("type", type),
+                Placeholder.unparsed("amount", String.valueOf(record.getAmount())),
+                Placeholder.unparsed("item", itemDesc),
+                Placeholder.unparsed("price", String.valueOf(record.getPrice()))
         );
     }
 
