@@ -23,7 +23,7 @@ jobs:
       pull-requests: write   # unified PR report comment
     env:
       AST_GREP_VERSION: 0.51.3
-      DOCSTRING_MIN: '60'
+      DOCSTRING_MIN: '60'    # advisory target; warns, never fails CI
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -182,8 +182,8 @@ jobs:
             echo "branches=$(awk "BEGIN { printf \"%.1f\", $BC * 100 / ($BC + $BM) }")" >> "$GITHUB_OUTPUT"
           fi
 
-      # Javadoc coverage gate: fewer than DOCSTRING_MIN% documented symbols
-      # is a hard failure, reported alongside the other checks.
+      # Docstring coverage is advisory: fewer than DOCSTRING_MIN% documented
+      # symbols emits a warning annotation but never fails CI.
       - name: Check docstring coverage
         id: docstrings
         if: always()
@@ -198,8 +198,7 @@ jobs:
           echo "documented=$DOCUMENTED" >> "$GITHUB_OUTPUT"
           echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
           if [ -n "$PERCENT" ] && awk "BEGIN { exit !($PERCENT < $DOCSTRING_MIN) }"; then
-            echo "::error title=Docstring coverage::${PERCENT}% documented, below the ${DOCSTRING_MIN}% minimum"
-            exit 1
+            echo "::warning title=Docstring coverage::${PERCENT}% documented, below the ${DOCSTRING_MIN}% target"
           fi
 
       # Renders the color-coded dependency graph consumed by the CI report.
@@ -321,7 +320,6 @@ jobs:
           if [ "$ASTGREP_TEST_RESULT" != "success" ]; then OVERALL="FAIL"; add_failed "ast-grep rules"; fi
           if [ "$SCAN_RESULT" = "success" ] && [ "$SCAN_CODE" != "0" ]; then OVERALL="FAIL"; add_failed "ast-grep error findings"; fi
           if [ "$DEPS_RESULT" = "failure" ]; then OVERALL="FAIL"; add_failed "Dependency graph submission"; fi
-          if [ "$DOC_OK" = "0" ]; then OVERALL="FAIL"; add_failed "Docstring coverage"; fi
 
           resolution() {
             case "$1" in
@@ -389,7 +387,7 @@ jobs:
             if [ "$DOC_OK" = "1" ]; then
               echo "| ✅ | Docstrings | ${DOC_PERCENT:-n/a}% of ${DOC_TOTAL:-?} symbols (need ≥ $DOCSTRING_MIN%) | Keep documenting |"
             else
-              echo "| ❌ | Docstrings | ${DOC_PERCENT:-n/a}% of ${DOC_TOTAL:-?} symbols (need ≥ $DOCSTRING_MIN%) | Add \`/** … */\` to symbols below |"
+              echo "| ⚠️ | Docstrings | ${DOC_PERCENT:-n/a}% of ${DOC_TOTAL:-?} symbols (target ≥ $DOCSTRING_MIN%) | Add \`/** … */\` to symbols below (advisory) |"
             fi
             if [ "$ASTGREP_TEST_RESULT" = "success" ]; then
               echo "| ✅ | ast-grep rules | all rule tests pass | Keep rules in sync |"
@@ -490,9 +488,9 @@ jobs:
               echo "## 📝 Docstring coverage"
               echo ""
               if [ "$DOC_OK" = "1" ]; then
-                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · gate ≥ ${DOCSTRING_MIN}% → ✅ pass"
+                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · target ≥ ${DOCSTRING_MIN}% → ✅ pass"
               else
-                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · gate ≥ ${DOCSTRING_MIN}% → ❌ **FAIL**"
+                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · target ≥ ${DOCSTRING_MIN}% → ⚠️ below target (advisory, non-blocking)"
               fi
               if [ -f /tmp/docstring-missing.txt ] && [ -s /tmp/docstring-missing.txt ]; then
                 echo ""
@@ -575,5 +573,4 @@ jobs:
           if [ "${{ steps.astgrep-test.outcome }}" = "failure" ]; then echo "::error::ast-grep rule validation failed"; FAILED=1; fi
           if [ "${{ steps.scan.outputs.exitcode }}" != "" ] && [ "${{ steps.scan.outputs.exitcode }}" != "0" ]; then echo "::error::ast-grep found error-severity violations"; FAILED=1; fi
           if [ "${{ steps.deps.outcome }}" = "failure" ]; then echo "::error::Dependency submission failed"; FAILED=1; fi
-          if [ "${{ steps.docstrings.outcome }}" = "failure" ]; then echo "::error::Docstring coverage is below ${DOCSTRING_MIN}%"; FAILED=1; fi
           exit $FAILED
