@@ -89,6 +89,8 @@ Run commands from the repository root.
 
 Add focused tests for new behavior and regression coverage for fixes. Report the exact test command and result; do not rely on a hard-coded test count because the suite evolves.
 
+CI also gates Javadoc coverage: at least 60% of types, methods, and constructors in `core/src/main/java` must carry `/** ... */` docs (`scripts/docstring-coverage.py`, `DOCSTRING_MIN`). Document public API elements as you add them; the CI report lists every undocumented symbol.
+
 ### Build the distribution
 
 ```powershell
@@ -114,6 +116,18 @@ A final submission must still pass the normal test command.
 ```powershell
 .\mvnw.cmd -Pcoverage-report verify
 ```
+
+### Static analysis with ast-grep
+
+Shop uses [ast-grep](https://ast-grep.github.io/) for static analysis. Rules enforce hard constraints (no SpigotMC imports, no Bungee chat, no `spigot().sendMessage()`) and catch quality issues (`System.out.println`, `printStackTrace`, hardcoded secrets).
+
+Install the CLI, then run from the repository root:
+
+```powershell
+ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src
+```
+
+See [wiki/ast-grep.md](../wiki/ast-grep.md) for the full rule list and usage.
 
 ### Clean generated output
 
@@ -161,7 +175,7 @@ Shop uses [semantic versioning](https://semver.org/) and release tags of the for
 The root `pom.xml` `<revision>` property controls the generated artifact version. When preparing a release:
 
 1. Set `<revision>` to the intended semantic version without the leading `v`.
-2. Merge the version change to the default branch and wait for **Build and Package** to succeed.
+2. Merge the version change to the default branch and wait for **CI** to succeed.
 3. Run the **Release** workflow from the Actions tab and enter the same semantic version.
 4. The workflow selects the latest successful default-branch artifact, verifies that it matches the requested version, and creates a matching annotated Git tag.
 5. The workflow generates `CHANGELOG.md` from commits since the previous release tag and publishes the JAR and changelog with the GitHub release.
