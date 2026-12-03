@@ -1,0 +1,32 @@
+id: quality-no-debug-code
+snapshots:
+  "class T {\n  static { config(\"x\").printStackTrace(); }\n}\n":
+    labels:
+    - source: config("x").printStackTrace()
+      style: primary
+      start: 21
+      end: 50
+  "class T {\n  void f(Exception e) { e.getCause().printStackTrace(); }\n}\n":
+    labels:
+    - source: e.getCause().printStackTrace()
+      style: primary
+      start: 34
+      end: 64
+  "class T {\n  void f(Exception e) { e.printStackTrace(); }\n}\n":
+    labels:
+    - source: e.printStackTrace()
+      style: primary
+      start: 34
+      end: 53
+  "class T {\n  void f(Exception e) { e.printStackTrace(System.err); }\n}\n":
+    labels:
+    - source: e.printStackTrace(System.err)
+      style: primary
+      start: 34
+      end: 63
+  "class T {\n  void f(IOException e, IllegalStateException s) { s.printStackTrace(); }\n}\n":
+    labels:
+    - source: s.printStackTrace()
+      style: primary
+      start: 61
+      end: 80

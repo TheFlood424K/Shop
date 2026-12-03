@@ -1,0 +1,21 @@
+id: no-bungee-chat-imports
+valid:
+  - |
+    import net.kyori.adventure.text.Component;
+    class T {}
+  - |
+    import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+    class T {}
+  - |
+    import net.md5sum.Unrelated;
+    class T {}
+invalid:
+  - |
+    import net.md_5.bungee.api.chat.TextComponent;
+    class T {}
+  - |
+    import net.md_5.bungee.api.ChatColor;
+    class T {}
+  - |
+    import static net.md_5.bungee.api.ChatColor.of;
+    class T {}
