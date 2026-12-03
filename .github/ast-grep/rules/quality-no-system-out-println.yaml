@@ -1,8 +1,22 @@
-# Detect System.out.println usage (should use logging framework)
+# Detect System.out/System.err printing (should use the ShopRevancedLogger or a logging framework)
+id: quality-no-system-out-println
+language: java
+severity: warning
+message: "Avoid System.out/System.err printing. Use the ShopRevancedLogger or a logging framework instead."
+# Patterns must omit the trailing semicolon: with one, the pattern root parses
+# as expression_statement instead of method_invocation and kind never intersects.
 rule:
-  id: quality-no-system-out-println
-  language: java
-  severity: WARNING
-  message: "Avoid System.out.println. Use a logging framework (e.g., SLF4J, java.util.logging) instead."
-  pattern: |
-    System.out.println($$$);
+  kind: method_invocation
+  any:
+    - pattern: |
+        System.out.println($$$)
+    - pattern: |
+        System.err.println($$$)
+    - pattern: |
+        System.out.print($$$)
+    - pattern: |
+        System.err.print($$$)
+    - pattern: |
+        System.out.printf($$$)
+    - pattern: |
+        System.err.printf($$$)

@@ -1,0 +1,44 @@
+id: quality-no-system-out-println
+snapshots:
+  "class T {\n  void f() { System.err.printf(\"%s%n\", \"debug printf\"); }\n}\n":
+    labels:
+    - source: System.err.printf("%s%n", "debug printf")
+      style: primary
+      start: 23
+      end: 64
+  "class T {\n  void f() { System.err.println(\"debug err\"); }\n}\n":
+    labels:
+    - source: System.err.println("debug err")
+      style: primary
+      start: 23
+      end: 54
+  "class T {\n  void f() { System.out.print(\"debug print\"); }\n}\n":
+    labels:
+    - source: System.out.print("debug print")
+      style: primary
+      start: 23
+      end: 54
+  "class T {\n  void f() { System.out.println(\"debug out\"); }\n}\n":
+    labels:
+    - source: System.out.println("debug out")
+      style: primary
+      start: 23
+      end: 54
+  "class T {\n  void f() { System.out.println(); }\n}\n":
+    labels:
+    - source: System.out.println()
+      style: primary
+      start: 23
+      end: 43
+  "class T {\n  void f(Exception e) { System.err.println(e.getMessage()); }\n}\n":
+    labels:
+    - source: System.err.println(e.getMessage())
+      style: primary
+      start: 34
+      end: 68
+  "class T {\n  void f(int n) { System.out.println(n + \" processed\"); }\n}\n":
+    labels:
+    - source: System.out.println(n + " processed")
+      style: primary
+      start: 28
+      end: 64

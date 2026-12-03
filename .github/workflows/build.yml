@@ -1,180 +1,576 @@
-name: Build and Package
+name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, develop ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, develop ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
+  ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: read
-      pull-requests: write
-      checks: write
-    
+      contents: write        # dependency graph submission
+      pull-requests: write   # unified PR report comment
+    env:
+      AST_GREP_VERSION: 0.51.3
+      DOCSTRING_MIN: '60'    # advisory target; warns, never fails CI
     steps:
-    - uses: actions/checkout@v7
-      with:
-        fetch-depth: 0  # Fetch all history for all branches and tags
-      
-    - name: Set up JDK
-      uses: actions/setup-java@v6.3.0
-      with:
-        java-version: '25'
-        distribution: 'temurin'
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # Full history for diff coverage against the base branch
 
-    - name: Restore Maven repository cache
-      id: restore-maven-cache
-      uses: actions/cache/restore@v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
-        restore-keys: |
-          ${{ runner.os }}-maven-jdk25-mc26.x-
-          ${{ runner.os }}-maven-jdk25-mc26.2-
-        
-    - name: Compute version with commit hash
-      run: |
-        if [ "${{ github.event_name }}" = "pull_request" ]; then
-          COMMIT_HASH=${{ github.event.pull_request.head.sha }}
-        else
-          COMMIT_HASH=${{ github.sha }}
-        fi
-        COMMIT_HASH=${COMMIT_HASH:0:7}
+      - name: Set up JDK
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
 
-        CURRENT_VERSION=$(grep -m 1 "<revision>" pom.xml | sed 's/.*<revision>\(.*\)<\/revision>.*/\1/')
-        NEW_VERSION="${CURRENT_VERSION}-${COMMIT_HASH}"
+      - name: Restore Maven repository cache
+        id: restore-maven-cache
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-jdk25-mc26.x-
+            ${{ runner.os }}-maven-jdk25-mc26.2-
 
-        echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
-        echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
-        
-    - name: Generate Maven toolchains.xml (JDK 25)
-      run: |
-        mkdir -p ~/.m2
-        cat > ~/.m2/toolchains.xml <<'EOF'
-        <?xml version="1.0" encoding="UTF-8"?>
-        <toolchains>
-          <toolchain>
-            <type>jdk</type>
-            <provides>
-              <version>25</version>
-              <vendor>any</vendor>
-            </provides>
-            <configuration>
-              <jdkHome>${JAVA_HOME}</jdkHome>
-            </configuration>
-          </toolchain>
-        </toolchains>
-        EOF
-
-    - name: Install Dynmap API (CI fallback)
-      run: |
-        chmod +x ./scripts/install-dynmap-api.sh
-        ./scripts/install-dynmap-api.sh || true
-
-    - name: Install BlockProt API (CI fallback)
-      run: |
-        chmod +x ./scripts/install-blockprot-api.sh
-        ./scripts/install-blockprot-api.sh || true
-    
-    - name: Clean failed Maven caches
-      run: |
-        find ~/.m2/repository -name "*.lastUpdated" -delete
-        find ~/.m2/repository -name "_remote.repositories" -delete
-
-    - name: Pre-fetch Maven dependencies (go-offline)
-      run: |
-        mvn -B -U -Drevision=${{ env.VERSION }} -DskipTests -Dmaven.repo.local=$HOME/.m2/repository dependency:go-offline
-      continue-on-error: false
-      
-    - name: Build and Test
-      run: mvn -B -U -T 1C -Drevision=${{ env.VERSION }} clean package -Dmaven.repo.local=$HOME/.m2/repository
-
-    - name: Save Maven repository cache
-      if: always() && steps.restore-maven-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
-
-    - name: Publish Test Results
-      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: dorny/test-reporter@v3.2.0
-      continue-on-error: true
-      with:
-        name: JUnit Tests
-        path: '**/target/surefire-reports/*.xml'
-        reporter: java-junit
-        fail-on-error: false
-        fail-on-empty: false
-
-    - name: Generate diff-cover report
-      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-      run: |
-        chmod +x ./scripts/run-diff-cover.sh
-        ./scripts/run-diff-cover.sh "origin/${{ github.base_ref }}" ./scripts/diff-cover.md ./scripts/diff-cover.html
-      continue-on-error: true
-
-    - name: Upload Artifact
-      id: upload-shop-jar
-      uses: actions/upload-artifact@v7.0.2
-      with:
-        name: ${{ env.JAR_FILENAME }}
-        path: target/Shop-*.jar
-        
-    - name: Upload diff-cover HTML artifact
-      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-      id: upload-diff-cover-report
-      uses: actions/upload-artifact@v7.0.2
-      with:
-        name: diff-cover-report.html
-        path: scripts/diff-cover.html
-
-    - name: Create workflow summary
-      if: always()
-      run: |
-        STATUS="${{ job.status }}"
-        JAR_URL="${{ steps.upload-shop-jar.outputs.artifact-url }}"
-        DIFF_URL="${{ steps.upload-diff-cover-report.outputs.artifact-url }}"
-        {
-          if [ "$STATUS" = "success" ]; then
-            echo "# Build Completed Successfully! 🎉"
+      - name: Compute version with commit hash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            COMMIT_HASH=${{ github.event.pull_request.head.sha }}
           else
-            echo "# Build Failed ❌"
+            COMMIT_HASH=${{ github.sha }}
           fi
-          echo ""
-          echo "**Version:** $VERSION"
-          if [ -n "$DIFF_URL" ]; then
-            echo "**Diff Cover:** [View report]($DIFF_URL)"
+          COMMIT_HASH=${COMMIT_HASH:0:7}
+
+          CURRENT_VERSION=$(grep -m 1 "<revision>" pom.xml | sed 's/.*<revision>\(.*\)<\/revision>.*/\1/')
+          NEW_VERSION="${CURRENT_VERSION}-${COMMIT_HASH}"
+
+          echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
+          echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
+
+      - name: Generate Maven toolchains.xml (JDK 25)
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/toolchains.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <toolchains>
+            <toolchain>
+              <type>jdk</type>
+              <provides>
+                <version>25</version>
+                <vendor>any</vendor>
+              </provides>
+              <configuration>
+                <jdkHome>${JAVA_HOME}</jdkHome>
+              </configuration>
+            </toolchain>
+          </toolchains>
+          EOF
+
+      - name: Install Dynmap API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-dynmap-api.sh
+          ./scripts/install-dynmap-api.sh || true
+
+      - name: Install BlockProt API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-blockprot-api.sh
+          ./scripts/install-blockprot-api.sh || true
+
+      - name: Clean failed Maven caches
+        run: |
+          find ~/.m2/repository -name "*.lastUpdated" -delete
+          find ~/.m2/repository -name "_remote.repositories" -delete
+
+      # The upstream install.sh no longer exists (404); install the pinned
+      # release binary directly so the version matches the rule tests.
+      - name: Install ast-grep
+        run: |
+          curl -sSL --fail -o /tmp/ast-grep.zip "https://github.com/ast-grep/ast-grep/releases/download/${AST_GREP_VERSION}/app-x86_64-unknown-linux-gnu.zip"
+          mkdir -p "$HOME/.local/bin"
+          unzip -o /tmp/ast-grep.zip -d "$HOME/.local/bin"
+          "$HOME/.local/bin/ast-grep" --version
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Validate ast-grep rules
+        id: astgrep-test
+        run: |
+          ast-grep test --config .github/ast-grep/config.yaml
+
+      # Exit code is captured instead of failing here so the PR report is
+      # posted even when error-severity findings exist.
+      - name: Run ast-grep scan
+        id: scan
+        if: always() && steps.astgrep-test.outcome == 'success'
+        run: |
+          code=0
+          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src > /tmp/ast-grep-report.txt 2>&1 || code=$?
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+          cat /tmp/ast-grep-report.txt
+
+      - name: Pre-fetch Maven dependencies (go-offline)
+        run: |
+          mvn -B -U -Drevision=${{ env.VERSION }} -DskipTests -Dmaven.repo.local=$HOME/.m2/repository dependency:go-offline
+
+      - name: Build and Test
+        id: build
+        run: mvn -B -U -T 1C -Drevision=${{ env.VERSION }} clean package -Dmaven.repo.local=$HOME/.m2/repository
+
+      - name: Save Maven repository cache
+        if: always() && steps.restore-maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
+
+      - name: Summarize test results
+        id: test-summary
+        if: always()
+        run: |
+          XMLS=$(find . -type f -path '*/target/surefire-reports/*.xml' ! -name '*.txt' 2>/dev/null)
+          if [ -z "$XMLS" ]; then
+            echo "counts=" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          echo ""
-          if [ -n "$JAR_URL" ]; then
-            echo "### Download Build"
-            echo "⬇️ [$JAR_FILENAME]($JAR_URL)"
+          printf '%s\n' "$XMLS" | xargs awk -F'"' '
+            /<testsuite / {
+              for (i = 1; i < NF; i++) {
+                if ($i ~ /tests=$/) t += $(i+1);
+                else if ($i ~ /failures=$/) f += $(i+1);
+                else if ($i ~ /errors=$/) e += $(i+1);
+                else if ($i ~ /skipped=$/) s += $(i+1);
+              }
+            }
+            END { printf "%d %d %d %d\n", t+0, f+0, e+0, s+0 }' > /tmp/test-counts.txt
+          echo "counts=$(cat /tmp/test-counts.txt)" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize coverage
+        id: coverage
+        if: always()
+        run: |
+          XMLS=$(find . -type f -path '*/target/site/jacoco/jacoco.xml' 2>/dev/null)
+          if [ -z "$XMLS" ]; then
+            exit 0
+          fi
+          counter() { sed -n "s/.*$2=\"\([0-9]*\)\".*/\\1/p" <<< "$1"; }
+          LM=0; LC=0; BM=0; BC=0
+          while IFS= read -r f; do
+            LINE_CTR=$(grep '<counter type="LINE"' "$f" | tail -n 1)
+            BRANCH_CTR=$(grep '<counter type="BRANCH"' "$f" | tail -n 1)
+            LM=$((LM + $(counter "$LINE_CTR" missed || echo 0)))
+            LC=$((LC + $(counter "$LINE_CTR" covered || echo 0)))
+            BM=$((BM + $(counter "$BRANCH_CTR" missed || echo 0)))
+            BC=$((BC + $(counter "$BRANCH_CTR" covered || echo 0)))
+          done <<< "$XMLS"
+          if [ $((LC + LM)) -gt 0 ]; then
+            echo "lines=$(awk "BEGIN { printf \"%.1f\", $LC * 100 / ($LC + $LM) }")" >> "$GITHUB_OUTPUT"
+          fi
+          if [ $((BC + BM)) -gt 0 ]; then
+            echo "branches=$(awk "BEGIN { printf \"%.1f\", $BC * 100 / ($BC + $BM) }")" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Docstring coverage is advisory: fewer than DOCSTRING_MIN% documented
+      # symbols emits a warning annotation but never fails CI.
+      - name: Check docstring coverage
+        id: docstrings
+        if: always()
+        run: |
+          python3 scripts/docstring-coverage.py core/src/main/java \
+            --missing /tmp/docstring-missing.txt > /tmp/docstring-summary.txt
+          cat /tmp/docstring-summary.txt
+          PERCENT=$(sed -n 's/^percent=//p' /tmp/docstring-summary.txt)
+          DOCUMENTED=$(sed -n 's/^documented=//p' /tmp/docstring-summary.txt)
+          TOTAL=$(sed -n 's/^total=//p' /tmp/docstring-summary.txt)
+          echo "percent=$PERCENT" >> "$GITHUB_OUTPUT"
+          echo "documented=$DOCUMENTED" >> "$GITHUB_OUTPUT"
+          echo "total=$TOTAL" >> "$GITHUB_OUTPUT"
+          if [ -n "$PERCENT" ] && awk "BEGIN { exit !($PERCENT < $DOCSTRING_MIN) }"; then
+            echo "::warning title=Docstring coverage::${PERCENT}% documented, below the ${DOCSTRING_MIN}% target"
+          fi
+
+      # Renders the color-coded dependency graph consumed by the CI report.
+      # Failures are informational: the report shows the graph as unavailable.
+      - name: Render dependency graph
+        id: dep-graph
+        if: always()
+        continue-on-error: true
+        run: |
+          TREE=/tmp/dep-tree.txt
+          rm -f "$TREE"
+          ./mvnw -B -ntp -Drevision=${{ env.VERSION }} \
+            org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree \
+            -DappendOutput=true -DoutputFile="$TREE" > /dev/null 2>&1 || true
+          ROOTS=$(grep -cE '^[a-z]' "$TREE" 2>/dev/null || true)
+          if [ "${ROOTS:-0}" -lt 3 ]; then
+            echo "::warning title=Dependency graph::Captured ${ROOTS:-0} module tree(s), expected 3 — graph may be incomplete"
+          fi
+          python3 scripts/dep-graph-report.py "$TREE" /tmp/dep-graph.md /tmp/dep-status.txt
+          cat /tmp/dep-status.txt
+          {
+            echo "total=$(sed -n 's/^total=//p' /tmp/dep-status.txt)"
+            echo "outdated=$(sed -n 's/^outdated=//p' /tmp/dep-status.txt)"
+            echo "errors=$(sed -n 's/^errors=//p' /tmp/dep-status.txt)"
+            echo "unknown=$(sed -n 's/^unknown=//p' /tmp/dep-status.txt)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Generate diff-cover report
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          chmod +x ./scripts/run-diff-cover.sh
+          ./scripts/run-diff-cover.sh "origin/${{ github.base_ref }}" ./scripts/diff-cover.md ./scripts/diff-cover.html
+        continue-on-error: true
+
+      - name: Upload build artifact
+        id: upload-jar
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.JAR_FILENAME }}
+          path: target/Shop-*.jar
+
+      - name: Upload diff-cover HTML artifact
+        id: upload-diff-cover
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('scripts/diff-cover.html') != ''
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: diff-cover-report.html
+          path: scripts/diff-cover.html
+
+      - name: Submit Maven dependencies
+        id: deps
+        if: always()
+        continue-on-error: true
+        uses: advanced-security/maven-dependency-submission-action@v6.0.1
+        with:
+          maven-args: "-B -U -Drevision=${{ env.VERSION }} -DskipTests"
+
+      # Single unified report: workflow summary on every event and one sticky
+      # comment on pull requests, replacing the separate build/coverage/
+      # ast-grep comments.
+      - name: Assemble CI report
+        id: report
+        if: always()
+        env:
+          BUILD_RESULT: ${{ steps.build.outcome }}
+          ASTGREP_TEST_RESULT: ${{ steps.astgrep-test.outcome }}
+          SCAN_RESULT: ${{ steps.scan.outcome }}
+          DEPS_RESULT: ${{ steps.deps.outcome }}
+          TEST_COUNTS: ${{ steps.test-summary.outputs.counts }}
+          COV_LINES: ${{ steps.coverage.outputs.lines }}
+          COV_BRANCHES: ${{ steps.coverage.outputs.branches }}
+          JAR_URL: ${{ steps.upload-jar.outputs.artifact-url }}
+          DIFF_URL: ${{ steps.upload-diff-cover.outputs.artifact-url }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SCAN_CODE: ${{ steps.scan.outputs.exitcode }}
+          DOCSTRING_RESULT: ${{ steps.docstrings.outcome }}
+          DOC_PERCENT: ${{ steps.docstrings.outputs.percent }}
+          DOC_DOCUMENTED: ${{ steps.docstrings.outputs.documented }}
+          DOC_TOTAL: ${{ steps.docstrings.outputs.total }}
+          DEPGRAPH_RESULT: ${{ steps.dep-graph.outcome }}
+          DEP_TOTAL: ${{ steps.dep-graph.outputs.total }}
+          DEP_OUTDATED: ${{ steps.dep-graph.outputs.outdated }}
+          DEP_ERRORS: ${{ steps.dep-graph.outputs.errors }}
+          DEP_UNKNOWN: ${{ steps.dep-graph.outputs.unknown }}
+        run: |
+          REPORT=/tmp/ci-report.md
+          BANNER=/tmp/ci-banner.md
+
+          ERRORS=0
+          WARNINGS=0
+          if [ "$SCAN_RESULT" = "success" ] && [ -f /tmp/ast-grep-report.txt ]; then
+            ERRORS=$(grep -c 'error\[' /tmp/ast-grep-report.txt || true)
+            WARNINGS=$(grep -c 'warning\[' /tmp/ast-grep-report.txt || true)
+          fi
+
+          T=0; F=0; E=0; S=0
+          if [ -n "$TEST_COUNTS" ]; then
+            read -r T F E S <<< "$TEST_COUNTS"
+          fi
+
+          DOC_OK=1
+          if [ "$DOCSTRING_RESULT" != "success" ]; then
+            DOC_OK=0
+          fi
+          if [ -n "$DOC_PERCENT" ] && [ -n "$DOCSTRING_MIN" ] && awk "BEGIN { exit !($DOC_PERCENT < $DOCSTRING_MIN) }"; then
+            DOC_OK=0
+          fi
+          DEP_OK=1
+          if [ "$DEPGRAPH_RESULT" != "success" ]; then
+            DEP_OK=0
+          fi
+
+          OVERALL="PASS"
+          FAILED_ITEMS=""
+          add_failed() { FAILED_ITEMS="${FAILED_ITEMS:+$FAILED_ITEMS · }$1"; }
+          if [ "$BUILD_RESULT" != "success" ]; then OVERALL="FAIL"; add_failed "Build & tests"; fi
+          if [ "$ASTGREP_TEST_RESULT" != "success" ]; then OVERALL="FAIL"; add_failed "ast-grep rules"; fi
+          if [ "$SCAN_RESULT" = "success" ] && [ "$SCAN_CODE" != "0" ]; then OVERALL="FAIL"; add_failed "ast-grep error findings"; fi
+          if [ "$DEPS_RESULT" = "failure" ]; then OVERALL="FAIL"; add_failed "Dependency graph submission"; fi
+
+          resolution() {
+            case "$1" in
+              quality-no-debug-code) echo "Remove debug print statements or route diagnostics through ShopRevancedLogger." ;;
+              quality-no-system-out-println) echo "Replace System.out/System.err with ShopRevancedLogger or the plugin logger." ;;
+              no-spigotmc-imports) echo "Use Paper API equivalents; org.spigotmc.* is not allowed in this project." ;;
+              no-bungee-chat-imports) echo "Use net.kyori.adventure.text.Component instead of BungeeCord chat classes." ;;
+              no-player-spigot-sendmessage) echo "Use player.sendMessage(Component) (Adventure) instead of player.spigot().sendMessage()." ;;
+              security-no-hardcoded-secrets) echo "Move secrets to config.yml or environment variables; never commit credentials." ;;
+              *) echo "See the rule definition: .github/ast-grep/rules/${1}.yml" ;;
+            esac
+          }
+
+          findings_by_rule() {
+            local sev="$1" sev_icon="$2"
+            grep -o "${sev}\[[a-zA-Z0-9_-]*\]" /tmp/ast-grep-report.txt | sort | uniq -c | sort -rn | \
+            while read -r count rule; do
+              id="${rule#"${sev}["}"
+              id="${id%"]"}"
+              echo ""
+              echo "### ${sev_icon} \`${id}\` — ${count} finding(s)"
+              echo ""
+              echo "**How to fix:** $(resolution "$id")"
+              echo ""
+              echo "<details><summary>Locations (${count})</summary>"
+              echo ""
+              echo '```'
+              grep -F "${sev}[${id}]" /tmp/ast-grep-report.txt | sed 's/: [a-z]*\[[^]]*\]:.*//' | sed 's#core/src/##' | head -n 100
+              if [ "$count" -gt 100 ]; then
+                echo "... $((count - 100)) more"
+              fi
+              echo '```'
+              echo "</details>"
+            done
+          }
+
+          {
+            echo "<!-- shop-ci-report -->"
+            echo "# 🚦 CI report — \`$VERSION\` (\`${HEAD_SHA:0:7}\`)"
             echo ""
+            if [ "$OVERALL" = "PASS" ]; then
+              echo "## ✅ All checks passed"
+              echo ""
+              echo "$T tests green · $ERRORS ast-grep errors · coverage ${COV_LINES:-n/a}% · docstrings ${DOC_PERCENT:-n/a}% · ${DEP_OUTDATED:-0} deps outdated"
+            else
+              echo "## ❌ Checks failed: $FAILED_ITEMS"
+              echo ""
+              echo "Open [run logs]($RUN_URL), fix the items below, push again."
+            fi
+            echo ""
+            echo "## 📊 At a glance"
+            echo ""
+            echo "| Status | Check | Result | Next step |"
+            echo "| --- | --- | --- | --- |"
+            if [ "$BUILD_RESULT" = "success" ]; then
+              echo "| ✅ | Build & tests | $T tests · $F failed · $E errors · $S skipped | Keep it green |"
+            else
+              echo "| ❌ | Build & tests | failed | Run \`mvn clean package\` locally |"
+            fi
+            if [ -n "$COV_LINES" ]; then
+              echo "| ✅ | Coverage (JaCoCo) | $COV_LINES% lines · ${COV_BRANCHES:-n/a}% branches | Add tests for new code |"
+            else
+              echo "| ⚪ | Coverage (JaCoCo) | n/a | Runs after tests |"
+            fi
+            if [ "$DOC_OK" = "1" ]; then
+              echo "| ✅ | Docstrings | ${DOC_PERCENT:-n/a}% of ${DOC_TOTAL:-?} symbols (need ≥ $DOCSTRING_MIN%) | Keep documenting |"
+            else
+              echo "| ⚠️ | Docstrings | ${DOC_PERCENT:-n/a}% of ${DOC_TOTAL:-?} symbols (target ≥ $DOCSTRING_MIN%) | Add \`/** … */\` to symbols below (advisory) |"
+            fi
+            if [ "$ASTGREP_TEST_RESULT" = "success" ]; then
+              echo "| ✅ | ast-grep rules | all rule tests pass | Keep rules in sync |"
+            else
+              echo "| ❌ | ast-grep rules | rule tests failed | Fix broken rule tests |"
+            fi
+            if [ "$SCAN_RESULT" != "success" ]; then
+              echo "| ⚪ | ast-grep scan | skipped | Runs after rule tests |"
+            elif [ "$ERRORS" -gt 0 ]; then
+              echo "| ❌ | ast-grep scan | $ERRORS errors · $WARNINGS warnings | Fix error findings below |"
+            elif [ "$WARNINGS" -gt 0 ]; then
+              echo "| 🟡 | ast-grep scan | $ERRORS errors · $WARNINGS warnings | Clear warnings below |"
+            else
+              echo "| ✅ | ast-grep scan | 0 errors · 0 warnings | Nothing to do |"
+            fi
+            if [ "$DEPS_RESULT" = "success" ]; then
+              echo "| ✅ | Dependency graph | submitted | View on the repo graph tab |"
+            else
+              echo "| ❌ | Dependency graph | submission failed | Check submit step logs |"
+            fi
+            if [ "$DEP_OK" = "1" ]; then
+              if [ "${DEP_ERRORS:-0}" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
+                echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_OUTDATED:-?} outdated · ${DEP_ERRORS:-?} snapshot outdated | See graph below |"
+              elif [ "${DEP_UNKNOWN:-0}" -gt 0 ]; then
+                echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_UNKNOWN:-0} not in any known repo | See graph below |"
+              else
+                echo "| ✅ | Dependency report | ${DEP_TOTAL:-?} deps, all current | Nothing to do |"
+              fi
+            else
+              echo "| ⚪ | Dependency report | unavailable | Runs after Maven resolves deps |"
+            fi
+            echo ""
+          } > "$REPORT"
+
+          if [ "$OVERALL" != "PASS" ] || [ "$WARNINGS" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
+            {
+              echo "## 🎯 Do next"
+              echo ""
+              if [ "$OVERALL" != "PASS" ]; then
+                echo "- [ ] 🚨 **Required:** $FAILED_ITEMS — see [logs]($RUN_URL)"
+              fi
+              if [ "$ERRORS" -gt 0 ]; then
+                echo "- [ ] 🚨 Fix $ERRORS ast-grep **error** finding(s) — details below"
+              fi
+              if [ "$WARNINGS" -gt 0 ]; then
+                TOP_RULE=$(grep -o 'warning\[[a-zA-Z0-9_-]*\]' /tmp/ast-grep-report.txt | sort | uniq -c | sort -rn | head -n 1 | awk '{print $2}')
+                TOP_ID="${TOP_RULE#"warning["}"
+                TOP_ID="${TOP_ID%"]"}"
+                TOP_COUNT=$(grep -cF "warning[${TOP_ID}]" /tmp/ast-grep-report.txt || true)
+                echo "- [ ] 🧹 Clear $WARNINGS ast-grep warning(s) — start with \`${TOP_ID}\` (${TOP_COUNT}×): $(resolution "$TOP_ID")"
+              fi
+              if [ -n "$DOC_PERCENT" ] && [ "$DOC_OK" = "0" ]; then
+                echo "- [ ] 📝 Raise docstring coverage ${DOC_PERCENT}% → ${DOCSTRING_MIN}%+: document the symbols listed below"
+              fi
+              if [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
+                echo "- [ ] 📦 Review ${DEP_OUTDATED} outdated dependenc(y/ies) — table below"
+              fi
+              if [ "${DEP_ERRORS:-0}" -gt 0 ]; then
+                echo "- [ ] 🔴 Pin ${DEP_ERRORS} outdated snapshot dependenc(y/ies) to stable releases — outdated table below"
+              fi
+              echo ""
+            } >> "$REPORT"
           fi
-        } > build-summary.md
-        cat build-summary.md >> "$GITHUB_STEP_SUMMARY"
 
-    - name: Build Summary
-      if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-      uses: marocchino/sticky-pull-request-comment@v3.0.5
-      with:
-        path: build-summary.md
+          if [ "$BUILD_RESULT" = "success" ]; then
+            {
+              echo "## 🏗️ Build"
+              echo ""
+              echo "- **Version:** \`$VERSION\`"
+              if [ -n "$JAR_URL" ]; then
+                echo "- **Plugin JAR:** ⬇️ [$JAR_FILENAME]($JAR_URL)"
+              fi
+              if [ -n "$DIFF_URL" ]; then
+                echo "- **Diff coverage:** [diff-cover-report.html]($DIFF_URL)"
+              fi
+              echo ""
+            } >> "$REPORT"
+          fi
 
-    - name: Comment PR with JaCoCo Coverage Report
-      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: madrapps/jacoco-report@v1.8.0
-      continue-on-error: true
-      with:
-        paths: |
-          **/target/site/jacoco/jacoco.xml
-        token: ${{ secrets.GITHUB_TOKEN }}
-        min-coverage-overall: 0
-        min-coverage-changed-files: 30
-        title: Coverage Report
-        update-comment: true
-        pass-emoji: ':green_circle:'
-        fail-emoji: ':small_orange_diamond:'
+          if [ "$SCAN_RESULT" = "success" ] && [ -f /tmp/ast-grep-report.txt ] && [ $((ERRORS + WARNINGS)) -gt 0 ]; then
+            echo "## 🔍 ast-grep findings" >> "$REPORT"
+            if [ "$ERRORS" -gt 0 ]; then
+              echo "" >> "$REPORT"
+              echo "**Errors must be fixed before merge.**" >> "$REPORT"
+              findings_by_rule "error" "❌" >> "$REPORT"
+              echo "" >> "$REPORT"
+            fi
+            if [ "$WARNINGS" -gt 0 ]; then
+              echo "" >> "$REPORT"
+              echo "**Warnings are advisory — clear them when you touch these files.**" >> "$REPORT"
+              findings_by_rule "warning" "⚠️" >> "$REPORT"
+              echo "" >> "$REPORT"
+            fi
+          fi
+
+          if [ -n "$DOC_PERCENT" ]; then
+            {
+              echo "## 📝 Docstring coverage"
+              echo ""
+              if [ "$DOC_OK" = "1" ]; then
+                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · target ≥ ${DOCSTRING_MIN}% → ✅ pass"
+              else
+                echo "**${DOC_PERCENT}%** — ${DOC_DOCUMENTED} of ${DOC_TOTAL} symbols documented · target ≥ ${DOCSTRING_MIN}% → ⚠️ below target (advisory, non-blocking)"
+              fi
+              if [ -f /tmp/docstring-missing.txt ] && [ -s /tmp/docstring-missing.txt ]; then
+                echo ""
+                MISSING_COUNT=$(wc -l < /tmp/docstring-missing.txt | tr -d ' ')
+                echo "<details><summary>Undocumented symbols (${MISSING_COUNT} shown)</summary>"
+                echo ""
+                echo '```'
+                cat /tmp/docstring-missing.txt
+                echo '```'
+                echo "</details>"
+              fi
+              echo ""
+            } >> "$REPORT"
+          fi
+
+          if [ -f /tmp/dep-graph.md ]; then
+            {
+              echo "## 📦 Dependency graph"
+              echo ""
+              cat /tmp/dep-graph.md
+            } >> "$REPORT"
+          elif [ "$DEPGRAPH_RESULT" = "failure" ]; then
+            {
+              echo "## 📦 Dependency graph"
+              echo ""
+              echo ":x: Graph rendering failed — check the *Render dependency graph* step logs."
+              echo ""
+            } >> "$REPORT"
+          fi
+
+          {
+            echo "---"
+            echo "<sub>ast-grep $AST_GREP_VERSION · [CI run]($RUN_URL) · ${HEAD_SHA:0:7} · report v2</sub>"
+          } >> "$REPORT"
+
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+
+          {
+            echo "<!-- shop-ci-banner:start -->"
+            echo "> [!IMPORTANT]"
+            if [ "$OVERALL" = "PASS" ]; then
+              echo "> 🚦 **CI: PASS** — \`${HEAD_SHA:0:7}\` · $T tests ✅ · 🧹 $ERRORS errors / $WARNINGS warnings · 📊 ${COV_LINES:-?}% cov · 📝 ${DOC_PERCENT:-?}% docs · 📦 ${DEP_OUTDATED:-?} outdated"
+            else
+              echo "> 🚦 **CI: FAIL** — \`${HEAD_SHA:0:7}\` · $FAILED_ITEMS"
+            fi
+            echo "> 📄 [Full report](__COMMENT_URL__) · ⚙️ [Logs]($RUN_URL)"
+            echo "<!-- shop-ci-banner:end -->"
+          } > "$BANNER"
+
+      # Sticky comment: the marker in the first line lets the step update the
+      # existing report instead of posting a new comment on every push.
+      - name: Report results on pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          COMMENT_ID=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" --jq '.[] | select(.body | startswith("<!-- shop-ci-report -->")) | .id' | tail -n 1)
+          if [ -n "$COMMENT_ID" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$COMMENT_ID" -F body=@/tmp/ci-report.md > /dev/null
+          else
+            COMMENT_ID=$(gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/comments" -F body=@/tmp/ci-report.md --jq '.id')
+          fi
+          # GitHub has no API to pin a PR comment, so the report is surfaced
+          # at the top of the conversation via a banner in the PR description.
+          if [ -n "$COMMENT_ID" ] && [ -f /tmp/ci-banner.md ]; then
+            REPORT_URL="https://github.com/$GITHUB_REPOSITORY/pull/$PR_NUMBER#issuecomment-$COMMENT_ID"
+            sed -i "s|__COMMENT_URL__|$REPORT_URL|" /tmp/ci-banner.md
+            gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > /tmp/pr-body.md
+            awk 'BEGIN { skip = 0 } /<!-- shop-ci-banner:start -->/ { skip = 1; next } /<!-- shop-ci-banner:end -->/ { skip = 0; next } skip == 0 { print }' /tmp/pr-body.md | sed '/./,$!d' > /tmp/pr-body-clean.md
+            { cat /tmp/ci-banner.md; echo; cat /tmp/pr-body-clean.md; } > /tmp/pr-body-new.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" -F body=@/tmp/pr-body-new.md > /dev/null
+          fi
+
+      - name: Fail on errors
+        if: always()
+        run: |
+          FAILED=0
+          if [ "${{ steps.build.outcome }}" = "failure" ]; then echo "::error::Maven build/tests failed"; FAILED=1; fi
+          if [ "${{ steps.astgrep-test.outcome }}" = "failure" ]; then echo "::error::ast-grep rule validation failed"; FAILED=1; fi
+          if [ "${{ steps.scan.outputs.exitcode }}" != "" ] && [ "${{ steps.scan.outputs.exitcode }}" != "0" ]; then echo "::error::ast-grep found error-severity violations"; FAILED=1; fi
+          if [ "${{ steps.deps.outcome }}" = "failure" ]; then echo "::error::Dependency submission failed"; FAILED=1; fi
+          exit $FAILED

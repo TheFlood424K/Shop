@@ -1,8 +1,12 @@
-# Detect common debug code patterns
+# Detect common debug code patterns that should be removed before committing
+id: quality-no-debug-code
+language: java
+severity: warning
+message: "Debug code detected. Remove temporary debug statements before committing."
+# printStackTrace() swallows stack traces without logging context; route
+# exceptions through the logger instead. System.out/err printing is covered
+# separately by quality-no-system-out-println.
 rule:
-  id: quality-no-debug-code
-  language: java
-  severity: WARNING
-  message: "Debug code detected. Remove temporary debug statements before committing."
+  kind: method_invocation
   pattern: |
-    System.err.println($$$);
+    $EXCEPTION.printStackTrace($$$)
