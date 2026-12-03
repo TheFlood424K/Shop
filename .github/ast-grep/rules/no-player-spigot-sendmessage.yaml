@@ -1,0 +1,9 @@
+# Prevent reintroduction of player.spigot().sendMessage() (hard constraint: use player.sendMessage(Component))
+id: no-player-spigot-sendmessage
+language: java
+severity: error
+message: "Do not use player.spigot().sendMessage(); use player.sendMessage(Component) instead. See hard constraints in .github/copilot-instructions.md."
+rule:
+  kind: method_invocation
+  pattern: |
+    $RECEIVER.spigot().sendMessage($$$)
