@@ -1,0 +1,11 @@
+# Prevent reintroduction of BungeeCord chat components (hard constraint: use Kyori Adventure Component)
+id: no-bungee-chat-imports
+language: java
+severity: error
+message: "Do not import net.md_5.bungee.api.chat.*; use Kyori Adventure Component instead. See hard constraints in .github/copilot-instructions.md."
+# Catches every net.md_5.bungee.* import: chat components
+# (net.md_5.bungee.api.chat.*) and the legacy BungeeCord ChatColor both violate
+# the Adventure-only text constraint.
+rule:
+  kind: import_declaration
+  regex: ^import\s+(static\s+)?net\.md_5\.bungee\.

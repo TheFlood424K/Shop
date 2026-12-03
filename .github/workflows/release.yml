@@ -48,7 +48,7 @@ jobs:
           RUN_URL="$(printf '%s' "$RUNS_JSON" | jq -r '.[0].url // empty')"
 
           if [[ -z "$RUN_ID" || -z "$SOURCE_SHA" ]]; then
-            echo "No successful Build and Package run was found on $DEFAULT_BRANCH." >&2
+            echo "No successful CI run was found on $DEFAULT_BRANCH." >&2
             exit 1
           fi
 
