@@ -24,6 +24,7 @@ Output: markdown chunk at OUT_MD, key=value status lines on stdout.
 from __future__ import annotations
 
 import argparse
+import json
 import pathlib
 import re
 import sys
@@ -57,6 +58,15 @@ MAX_TREE_NODES = 250      # per-subtree cap before a depth-based fallback
 PRERELEASE_RE = re.compile(
     r"(?i)(^r\d+$|[-.](alpha|a|beta|b|milestone|m|mr|cr|rc|ea|snapshot|preview|dev)[-.\d]*$)")
 COORD_RE = re.compile(r"^([\w.$-]+):([\w.$-]+):([\w-]+)(?::([\w.$-]+))?(?::([\w.$-]+))?(?::([\w.$-]+))?")
+
+# The plugin targets Minecraft 26.2; never recommend an API update beyond it.
+MC_VERSION_CAP = "26.2"
+PAPER_API_COORD = "io.papermc.paper:paper-api"
+
+# OSV vulnerability database — no auth required, Maven ecosystem supported.
+OSV_API_URL = "https://api.osv.dev/v1/query"
+# Severities that fail CI when an outdated dependency is affected.
+CRITICAL_SEVERITIES = frozenset({"CRITICAL", "HIGH"})
 
 
 def vkey(version: str):
@@ -222,6 +232,79 @@ def fetch_versions(group: str, artifact: str, version: str):
     return "unknown", None, None
 
 
+def osv_query(group: str, artifact: str, version: str) -> list[dict]:
+    """Query OSV for vulnerabilities affecting a Maven package version.
+
+    Returns a list of vulnerability dicts (may be empty). Each dict has at
+    least ``id`` and ``severity`` (list of {type, score, value}).
+    """
+    body = {
+        "package": {
+            "ecosystem": "Maven",
+            "name": f"{group}:{artifact}",
+            "version": version,
+        }
+    }
+    data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(
+        OSV_API_URL,
+        data=data,
+        headers={"Content-Type": "application/json", "User-Agent": USER_AGENT},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return []
+    vulns = result.get("vulns", []) or []
+    out = []
+    for v in vulns:
+        severity = []
+        for s in (v.get("severity") or []):
+            severity.append({"type": s.get("type"), "score": s.get("score"), "value": s.get("value")})
+        out.append({"id": v.get("id"), "severity": severity, "summary": v.get("summary", "")})
+    return out
+
+
+def has_critical_vuln(vulns: list[dict]) -> bool:
+    """True if any OSV vulnerability has a CRITICAL/HIGH severity or CVSS >= 9.0."""
+    for v in vulns:
+        for s in v.get("severity", []):
+            val = s.get("value", "")
+            if val in CRITICAL_SEVERITIES:
+                return True
+            try:
+                if float(val) >= 9.0:
+                    return True
+            except (TypeError, ValueError):
+                pass
+    return False
+
+
+def find_collapsible_modules(module_keys, nodes, module_edges):
+    """Return module keys that should be collapsed into their dependent.
+
+    A module is collapsible when it has no direct dependencies of its own
+    (leaf module) but appears as a dependency of another reactor module.
+    """
+    # Modules that appear as a child (dependency) inside another module's tree.
+    depended_upon: set[str] = set()
+    for mkey, medges in module_edges.items():
+        for parent, child, _scope in medges:
+            if parent != mkey and child in module_keys:
+                depended_upon.add(child)
+
+    collapsible: set[str] = set()
+    for mkey in depended_upon:
+        medges = module_edges.get(mkey, set())
+        # Leaf: no edge where this module is the parent of another node.
+        has_children = any(parent == mkey for parent, _, _ in medges)
+        if not has_children:
+            collapsible.add(mkey)
+    return collapsible
+
+
 def classify(nodes, module_keys):
     """Attach status/latest/repo to every non-module node."""
     lookup_keys = [k for k, n in nodes.items() if not n["is_module"] and k not in module_keys]
@@ -234,22 +317,35 @@ def classify(nodes, module_keys):
         found, latest, repo = meta.get(key, ("unknown", None, None))
         node["repo"] = repo
         node["latest"] = latest
+        node["security"] = []  # OSV vulnerabilities, if any
+        node["security_critical"] = False
         # A snapshot is only flagged when a newer *stable* release exists;
         # comparison ignores the -SNAPSHOT suffix so 2.2.5-SNAPSHOT vs the
         # published 2.2.5 stays green.
         base_version = node["version"].removesuffix("-SNAPSHOT")
+
+        # Cap API update recommendations at the plugin's target MC version.
+        if f"{node['group']}:{node['artifact']}" == PAPER_API_COORD and latest is not None:
+            if vkey(latest) > vkey(MC_VERSION_CAP):
+                latest = MC_VERSION_CAP
+
         if found == "unknown":
             node["status"] = "unknown"
         elif latest is not None and vkey(latest) > vkey(base_version):
             node["status"] = "outdated"
+            # Only check OSV for outdated deps — a current dep isn't an issue.
+            for vuln in osv_query(node["group"], node["artifact"], node["version"]):
+                node["security"].append(vuln)
+                if has_critical_vuln([vuln]):
+                    node["security_critical"] = True
         else:
             node["status"] = "ok"
     return nodes
 
-STATUS_ICON = {"ok": "🟢", "outdated": "🟡", "unknown": "⚪"}
+STATUS_ICON = {"ok": "🟢", "outdated": "🟡", "unknown": "⚪", "security": "🔴"}
 LEGEND = (
     "🟢 up to date · 🟡 update available · ⚪ not in any known repository · "
-    "📦 module · Snapshots stay green unless a newer stable release exists")
+    "🔴 critical security advisory · 📦 module · Snapshots stay green unless a newer stable release exists")
 
 
 def module_details(mkey, nodes, medges):
@@ -383,7 +479,7 @@ def module_details(mkey, nodes, medges):
     return lines
 
 
-def render(module_keys, nodes, module_edges):
+def render(module_keys, nodes, module_edges, collapsible_modules):
     dep_nodes = {k: n for k, n in nodes.items() if not n["is_module"]}
     total = len(dep_nodes)
     outdated = sorted(
@@ -394,10 +490,28 @@ def render(module_keys, nodes, module_edges):
     unknown = sorted(
         (n for n in dep_nodes.values() if n["status"] == "unknown"),
         key=lambda n: (n["group"], n["artifact"]))
+    security = sorted(
+        (n for n in dep_nodes.values() if n.get("security_critical")),
+        key=lambda n: (n["group"], n["artifact"]))
 
     chunk = [LEGEND]
     chunk.append("")
     chunk.append("*Expand a module below for its full dependency tree; branches collapse individually.*")
+
+    if security:
+        chunk.append("")
+        chunk.append(f"<details><summary>🔴 Critical security advisories ({len(security)})</summary>")
+        chunk.append("")
+        chunk.append("| Dependency | Version | Advisory | Severity |")
+        chunk.append("| --- | --- | --- | --- |")
+        for node in security:
+            adv = "; ".join(v["id"] for v in node["security"])
+            sev = "; ".join(
+                f"{s.get('type','')} {s.get('value','')}" for v in node["security"] for s in v.get("severity", []))
+            chunk.append(f"| `{node['group']}:{node['artifact']}` | {node['version']} | {adv} | {sev} |")
+        chunk.append("")
+        chunk.append("</details>")
+
     if outdated:
         chunk.append("")
         chunk.append(f"<details><summary>🔄 Outdated dependencies ({len(outdated)})</summary>")
@@ -419,9 +533,52 @@ def render(module_keys, nodes, module_edges):
         chunk.append("")
         chunk.append("</details>")
 
+    # Render only non-collapsible modules as separate blocks; collapsible
+    # leaf modules appear as 📦 lines inside their dependent's tree instead.
     for mkey in sorted(module_keys, key=lambda k: nodes[k]["artifact"]):
+        if mkey in collapsible_modules:
+            continue
         chunk.append("")
         chunk.extend(module_details(mkey, nodes, module_edges.get(mkey, set())))
+
+    # AI fix prompts for every outdated / security-critical dependency.
+    issues = []
+    for node in security:
+        issues.append(("security", node))
+    for node in outdated:
+        if not node.get("security_critical"):
+            issues.append(("outdated", node))
+
+    if issues:
+        chunk.append("")
+        chunk.append("<details><summary>🤖 AI fix prompts</summary>")
+        chunk.append("")
+        chunk.append("Copy a prompt below to ask an AI assistant how to fix the issue, "
+                     "or click **Fix in cloud** to open GitHub Copilot with the issue pre-filled.")
+        chunk.append("")
+        for kind, node in issues:
+            coord = f"{node['group']}:{node['artifact']}"
+            if kind == "security":
+                adv = "; ".join(v["id"] for v in node["security"])
+                prompt = (f"Fix a critical security vulnerability in the Shop Minecraft plugin. "
+                          f"The dependency `{coord}` version {node['version']} is affected by: {adv}. "
+                          f"Update it to the latest secure version (not exceeding paper-api 26.2) "
+                          f"in all pom.xml files, then run `mvn clean verify` to confirm the build passes.")
+                title = f"🔴 {coord}"
+            else:
+                prompt = (f"Update the dependency `{coord}` from version {node['version']} "
+                          f"to {node['latest']} in the Shop Minecraft plugin's pom.xml files "
+                          f"(do not exceed paper-api 26.2), then run `mvn clean verify` to confirm the build passes.")
+                title = f"🟡 {coord} ({node['version']} → {node['latest']})"
+            chunk.append(f"### {title}")
+            chunk.append("")
+            chunk.append("```text")
+            chunk.append(prompt)
+            chunk.append("```")
+            chunk.append("")
+            chunk.append(f"[🔧 Fix in cloud](https://github.com/TheFlood424K/Shop/copilot?fix={coord}%20{node['version']}%20→%20{node['latest']})")
+            chunk.append("")
+        chunk.append("</details>")
 
     chunk.append("")
     chunk.append(f"<details><summary>All {total} dependencies</summary>")
@@ -431,12 +588,15 @@ def render(module_keys, nodes, module_edges):
     for key in sorted(dep_nodes, key=lambda k: (dep_nodes[k]["group"], dep_nodes[k]["artifact"], dep_nodes[k]["version"])):
         node = dep_nodes[key]
         scopes = ", ".join(sorted(node["scopes"]))
-        icon = STATUS_ICON[node["status"]]
+        if node.get("security_critical"):
+            icon = STATUS_ICON["security"]
+        else:
+            icon = STATUS_ICON[node["status"]]
         extra = f" → {node['latest']}" if node["status"] == "outdated" else ""
         chunk.append(f"| `{node['group']}:{node['artifact']}` | {node['version']} | {scopes} | {icon}{extra} |")
     chunk.append("")
     chunk.append("</details>")
-    return "\n".join(chunk), total, len(outdated), len(errored), len(unknown)
+    return "\n".join(chunk), total, len(outdated), len(errored), len(unknown), len(security)
 
 
 def main(argv=None):
@@ -450,23 +610,27 @@ def main(argv=None):
         args.out_md.write_text(
             "> :x: **Dependency graph unavailable** — `dependency:tree` produced no output.\n",
             encoding="utf-8")
-        args.out_status.write_text("total=0\noutdated=0\nerrors=1\nunknown=0\n", encoding="utf-8")
+        args.out_status.write_text("total=0\noutdated=0\nerrors=1\nunknown=0\nsecurity=0\n", encoding="utf-8")
         print("total=0")
         print("outdated=0")
         print("errors=1")
         print("unknown=0")
+        print("security=0")
         return 0
 
     module_keys, nodes, _, module_edges = parse_tree(args.tree)
     nodes = classify(nodes, module_keys)
-    chunk, total, outdated, errored, unknown = render(module_keys, nodes, module_edges)
+    collapsible = find_collapsible_modules(module_keys, nodes, module_edges)
+    chunk, total, outdated, errored, unknown, security = render(
+        module_keys, nodes, module_edges, collapsible)
     args.out_md.write_text(chunk + "\n", encoding="utf-8")
     args.out_status.write_text(
-        f"total={total}\noutdated={outdated}\nerrors={errored}\nunknown={unknown}\n", encoding="utf-8")
+        f"total={total}\noutdated={outdated}\nerrors={errored}\nunknown={unknown}\nsecurity={security}\n", encoding="utf-8")
     print(f"total={total}")
     print(f"outdated={outdated}")
     print(f"errors={errored}")
     print(f"unknown={unknown}")
+    print(f"security={security}")
     return 0
 
 

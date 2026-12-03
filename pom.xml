@@ -64,6 +64,7 @@
         <!-- Build Plugins shared by core and the debug module -->
         <surefire.plugin.version>3.6.1</surefire.plugin.version>
         <toolchains.plugin.version>3.3.0</toolchains.plugin.version>
+        <shade.plugin.version>3.6.2</shade.plugin.version>
     </properties>
 
     <repositories>

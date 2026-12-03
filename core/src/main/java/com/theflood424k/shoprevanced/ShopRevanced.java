@@ -590,8 +590,6 @@ public class ShopRevanced extends JavaPlugin {
         metrics.addCustomChart(new SimplePie("display_batch_size", () -> String.valueOf(displayBatchSize)));
         metrics.addCustomChart(new SimplePie("display_batch_delay", () -> String.valueOf(displayBatchDelay)));
 
-        DebugBridge.initialize(this);
-
         displayListener.startRepeatingDisplayViewTask();
 
         this.getLogger().info("Enabled ShopRevanced " + this.getDescription().getVersion());
