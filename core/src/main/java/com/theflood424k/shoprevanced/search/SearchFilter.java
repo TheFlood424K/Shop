@@ -1,7 +1,5 @@
 package com.theflood424k.shoprevanced.search;
 
-import java.util.Objects;
-
 /**
  * Filter criteria for searching shops across all catalogs.
  * <p>

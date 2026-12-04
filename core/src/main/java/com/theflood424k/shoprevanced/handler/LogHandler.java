@@ -409,7 +409,7 @@ public class LogHandler {
             return;
         }
 
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
             StringBuilder sql = new StringBuilder(
                     "SELECT sa.transaction_id AS action_id, sa.ts, sa.player_uuid, sa.owner_uuid, " +
                             "sa.player_action, sa.transaction_id, " +

@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.config;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
@@ -776,6 +777,46 @@ public class ConfigManager {
 
     public int getDisplayBatchDelay() {
         return displayBatchDelay;
+    }
+
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether players may use their own shops
+     */
+    @Deprecated
+    public boolean getDebug_allowUseOwnShop() {
+        return DebugBridge.get().allowUseOwnShop();
+    }
+
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether verbose transaction diagnostics are enabled
+     */
+    @Deprecated
+    public boolean getDebug_transactionDebugLogs() {
+        return DebugBridge.get().transactionDebugLogs();
+    }
+
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return the shop creation cooldown in milliseconds
+     */
+    @Deprecated
+    public int getDebug_shopCreateCooldown() {
+        return DebugBridge.get().shopCreateCooldown();
+    }
+
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether every shop is force-resaved after loading
+     */
+    @Deprecated
+    public boolean getDebug_forceResaveAll() {
+        return DebugBridge.get().forceResaveAll();
     }
 
     public boolean arclightExists() {
