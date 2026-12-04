@@ -67,6 +67,11 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
     }
 
     @Override
+    public boolean transactionDebugLogs() {
+        return transactionDebugLogs;
+    }
+
+    @Override
     public TransactionDiagnostics transactionDiagnostics() {
         return this;
     }

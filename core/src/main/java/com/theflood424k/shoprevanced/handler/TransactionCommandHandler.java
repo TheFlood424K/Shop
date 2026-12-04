@@ -94,15 +94,15 @@ public class TransactionCommandHandler extends BukkitCommand {
         // offline-player lookup may block while loading player data.
         final long queryStart = startTime;
         final long queryEnd = endTime;
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
             UUID ownerUUID = LogHandler.resolvePlayerUuid(plugin.getServer(), ownerName);
             if (ownerUUID == null) {
-                Bukkit.getScheduler().runTask(plugin, () ->
+                plugin.getFoliaLib().getScheduler().runAtEntity(player, scheduledTask ->
                         displayLookupResults(player, ownerName, Collections.emptyList()));
                 return;
             }
             plugin.getLogHandler().getShopTransactions(ownerUUID, queryStart, queryEnd, null,
-                    records -> Bukkit.getScheduler().runTask(plugin, () ->
+                    records -> plugin.getFoliaLib().getScheduler().runAtEntity(player, scheduledTask ->
                             displayLookupResults(player, ownerName, records)));
         });
 

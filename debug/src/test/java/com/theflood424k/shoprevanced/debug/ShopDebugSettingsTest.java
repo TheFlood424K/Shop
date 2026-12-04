@@ -35,6 +35,7 @@ class ShopDebugSettingsTest {
         assertEquals(false, settings.allowUseOwnShop());
         assertEquals(ShopDebugSettings.DEFAULT_SHOP_CREATE_COOLDOWN, settings.shopCreateCooldown());
         assertEquals(false, settings.forceResaveAll());
+        assertEquals(false, settings.transactionDebugLogs());
     }
 
     @Test
@@ -50,6 +51,7 @@ class ShopDebugSettingsTest {
         assertEquals(true, settings.allowUseOwnShop());
         assertEquals(250, settings.shopCreateCooldown());
         assertEquals(true, settings.forceResaveAll());
+        assertEquals(true, settings.transactionDebugLogs());
     }
 
     @Test

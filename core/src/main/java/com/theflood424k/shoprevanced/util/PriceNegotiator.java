@@ -54,6 +54,23 @@ public class PriceNegotiator {
         this.originalAmountBeingSold = originalAmountBeingSold;
         this.supportsFractionalPayments = supportsFractionalPayments;
     }
+
+    /**
+     * Creates a new PriceNegotiator.
+     *
+     * @param debugLogging             ignored; transaction diagnostics are now controlled by the
+     *                                Shop-Debug module through {@code DebugBridge}
+     * @param originalPrice             The original price for the items
+     * @param originalAmountBeingSold   The original quantity of items
+     * @param supportsFractionalPayments Whether to enable fractional payments (prices with decimal places)
+     * @deprecated use {@link #PriceNegotiator(double, int, boolean)}; debug logging is now
+     *             resolved through {@code DebugBridge.get().transactionDebugLogs()}.
+     */
+    @Deprecated
+    public PriceNegotiator(boolean debugLogging, double originalPrice, int originalAmountBeingSold,
+                           boolean supportsFractionalPayments) {
+        this(originalPrice, originalAmountBeingSold, supportsFractionalPayments);
+    }
     
     /**
      * Rounds a value to the specified scale using the specified rounding mode.
