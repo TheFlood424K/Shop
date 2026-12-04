@@ -1,6 +1,9 @@
 package com.theflood424k.shoprevanced.handler;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
+import com.theflood424k.shoprevanced.debug.DebugSettings;
+import com.theflood424k.shoprevanced.debug.TransactionDiagnostics;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.GambleShop;
@@ -19,6 +22,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 import net.milkbowl.vault.economy.EconomyResponse;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,6 +54,17 @@ class TransactionHandlerTest {
     private MockedStatic<ShopRevanced> pluginStatic;
     private MockedStatic<InventoryUtils> inventoryUtilsStatic;
     private MockedStatic<org.bukkit.Bukkit> bukkitStatic;
+    private DebugSettings previousDebugSettings;
+
+    @BeforeEach
+    void captureDebugSettings() {
+        previousDebugSettings = DebugBridge.get();
+    }
+
+    @AfterEach
+    void restoreDebugSettings() {
+        DebugBridge.setSettings(previousDebugSettings);
+    }
 
     @AfterEach
     void tearDown() {
@@ -94,7 +109,6 @@ class TransactionHandlerTest {
         when(plugin.getShopRevancedHandler().isChest(any(Block.class))).thenReturn(chestExists);
         when(plugin.getLogger()).thenReturn(mock(com.theflood424k.shoprevanced.util.ShopRevancedLogger.class));
         when(plugin.usePerms()).thenReturn(false);
-        when(plugin.getDebug_allowUseOwnShop()).thenReturn(false);
         when(plugin.inverseComboShops()).thenReturn(false);
         when(plugin.getCurrencyType()).thenReturn(com.theflood424k.shoprevanced.util.CurrencyType.VAULT);
         when(plugin.getFoliaLib()).thenReturn(mock(com.tcoded.folialib.FoliaLib.class));
@@ -215,7 +229,7 @@ class TransactionHandlerTest {
     @Test
     void executeTransactionFromEvent_ownShopWithDebug_proceedsToTransaction() throws Exception {
         setUpShop(false, ShopType.BUY, "testPlayer", false, true);
-        when(plugin.getDebug_allowUseOwnShop()).thenReturn(true);
+        DebugBridge.setSettings(new OwnShopDebugSettings());
 
         try (MockedStatic<WorldGuardHook> wg = mockStatic(WorldGuardHook.class);
              MockedStatic<com.theflood424k.shoprevanced.util.ShopRevancedMessage> msg = mockStatic(com.theflood424k.shoprevanced.util.ShopRevancedMessage.class);
@@ -563,5 +577,32 @@ class TransactionHandlerTest {
         when(plugin.getEconomy().depositPlayer(any(org.bukkit.OfflinePlayer.class), anyDouble())).thenReturn(success);
         // Make sendEffects a no-op that doesn't throw
         doNothing().when(shop).sendEffects(anyBoolean(), any(Player.class));
+    }
+
+    /**
+     * Debug settings matching production defaults except the own-shop developer bypass
+     * is enabled, simulating an active Shop-Debug module.
+     */
+    private static final class OwnShopDebugSettings implements DebugSettings {
+
+        @Override
+        public boolean allowUseOwnShop() {
+            return true;
+        }
+
+        @Override
+        public int shopCreateCooldown() {
+            return 0;
+        }
+
+        @Override
+        public boolean forceResaveAll() {
+            return false;
+        }
+
+        @Override
+        public TransactionDiagnostics transactionDiagnostics() {
+            return TransactionDiagnostics.NOOP;
+        }
     }
 }
