@@ -1076,6 +1076,54 @@ public class ShopRevanced extends JavaPlugin {
     public int getDisplayBatchDelay() {
         return displayBatchDelay;
     }
+
+    /**
+     * Gets whether players are allowed to use their own shops.
+     *
+     * @return {@code true} when own-shop usage is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_allowUseOwnShop() {
+        return DebugBridge.get().allowUseOwnShop();
+    }
+
+    /**
+     * Gets whether verbose transaction diagnostics are enabled.
+     *
+     * @return {@code true} when transaction debug logging is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_transactionDebugLogs() {
+        return DebugBridge.get().transactionDebugLogs();
+    }
+
+    /**
+     * Gets the shop creation cooldown.
+     *
+     * @return The cooldown in milliseconds
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public int getDebug_shopCreateCooldown() {
+        return DebugBridge.get().shopCreateCooldown();
+    }
+
+    /**
+     * Gets whether every shop is force-resaved after loading.
+     *
+     * @return {@code true} when force-resave is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_forceResaveAll() {
+        return DebugBridge.get().forceResaveAll();
+    }
 }
 
 

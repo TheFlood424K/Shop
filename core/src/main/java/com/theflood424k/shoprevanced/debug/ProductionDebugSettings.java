@@ -31,6 +31,11 @@ public final class ProductionDebugSettings implements DebugSettings {
     }
 
     @Override
+    public boolean transactionDebugLogs() {
+        return false;
+    }
+
+    @Override
     public TransactionDiagnostics transactionDiagnostics() {
         return TransactionDiagnostics.NOOP;
     }

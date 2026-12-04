@@ -300,7 +300,8 @@ public class CommandHandler extends BukkitCommand {
 
     private void handleSearch(CommandSender sender, String[] args) {
         if (!(sender instanceof Player)) {
-            sender.sendMessage("[ShopRevanced] Search can only be used by players.");
+            sender.sendMessage(Component.text("[ShopRevanced] Search can only be used by players.",
+                    NamedTextColor.GRAY));
             return;
         }
         Player player = (Player) sender;

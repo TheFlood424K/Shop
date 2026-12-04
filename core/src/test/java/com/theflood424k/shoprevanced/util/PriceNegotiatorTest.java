@@ -4,6 +4,22 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 public class PriceNegotiatorTest {
+
+    /**
+     * The deprecated four-argument constructor must keep behaving exactly like the
+     * current three-argument constructor so pre-split integrations keep working.
+     */
+    @Test
+    @SuppressWarnings("deprecation")
+    public void deprecatedConstructorDelegatesToCurrentConstructor() {
+        PriceNegotiator negotiator = new PriceNegotiator(true, 16, 64, false);
+
+        negotiator.negotiatePurchase(false, 16, 64, -1);
+
+        Assertions.assertEquals(negotiator.getNegotiatedPrice(), 16);
+        Assertions.assertEquals(negotiator.getNegotiatedAmountBeingSold(), 64);
+    }
+
     @Test
     public void noPurchase() {
         PriceNegotiator negotiator = new PriceNegotiator(16, 64, false);

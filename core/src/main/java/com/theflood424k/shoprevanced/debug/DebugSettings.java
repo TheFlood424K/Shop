@@ -20,6 +20,16 @@ public interface DebugSettings {
     /** Forces every shop to be saved right after loading (NBT migration tool). */
     boolean forceResaveAll();
 
+    /**
+     * Whether verbose transaction diagnostics should be printed to the console.
+     * Production builds always disable this.
+     *
+     * @return {@code true} when transaction debug logging is enabled
+     */
+    default boolean transactionDebugLogs() {
+        return false;
+    }
+
     /** Returns the transaction diagnostics sink; production builds return a no-op sink. */
     TransactionDiagnostics transactionDiagnostics();
 }

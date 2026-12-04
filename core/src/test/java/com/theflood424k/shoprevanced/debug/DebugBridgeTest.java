@@ -34,6 +34,7 @@ class DebugBridgeTest {
         assertFalse(settings.allowUseOwnShop());
         assertEquals(ProductionDebugSettings.DEFAULT_SHOP_CREATE_COOLDOWN, settings.shopCreateCooldown());
         assertFalse(settings.forceResaveAll());
+        assertFalse(settings.transactionDebugLogs());
         assertSame(TransactionDiagnostics.NOOP, settings.transactionDiagnostics());
     }
 
@@ -56,6 +57,11 @@ class DebugBridgeTest {
             }
 
             @Override
+            public boolean transactionDebugLogs() {
+                return true;
+            }
+
+            @Override
             public TransactionDiagnostics transactionDiagnostics() {
                 return TransactionDiagnostics.NOOP;
             }
@@ -66,5 +72,6 @@ class DebugBridgeTest {
         assertSame(custom, DebugBridge.get());
         assertTrue(DebugBridge.get().allowUseOwnShop());
         assertEquals(42, DebugBridge.get().shopCreateCooldown());
+        assertTrue(DebugBridge.get().transactionDebugLogs());
     }
 }
