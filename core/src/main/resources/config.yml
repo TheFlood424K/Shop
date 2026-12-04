@@ -265,6 +265,13 @@ logging:
    # properties are only used on a 'MYSQL' type for now, you shouldn't need to touch this normally
    properties:
       - "useSSL=false"
+   # One-time log data conversion. Set `convertFrom` to the backend you want to copy existing
+   # log data FROM (FILE, MYSQL, or MARIADB) while `type` stays on the target backend.
+   # The conversion runs once at startup and only into an empty target database; on success this
+   # key is cleared automatically. On failure it is kept and retried on the next startup.
+   # Converting between two remote databases (MYSQL/MARIADB) is not supported - convert through
+   # FILE instead. Leave empty for normal operation.
+   convertFrom: ""
 
 # Logging must be enabled for purchase notifications to appear!
 # Check chatConfig.yml to customize the offline purchase notification message #

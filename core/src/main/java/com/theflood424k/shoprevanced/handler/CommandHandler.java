@@ -13,6 +13,8 @@ import org.bukkit.command.defaults.BukkitCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.StringUtil;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.util.ArrayList;
@@ -159,6 +161,20 @@ public class CommandHandler extends BukkitCommand {
                     }
                 }
             }
+            else if (args[0].equalsIgnoreCase("data")) {
+                if (sender instanceof Player) {
+                    Player player = (Player) sender;
+                    if (!isAuthorized(player)) {
+                        sendCommandMessage("not_authorized", player);
+                        return true;
+                    }
+                    sendCommandMessage("data", player);
+                }
+                else {
+                    sender.sendMessage("/"+this.getName()+" data status - view the current log database status");
+                    sender.sendMessage("/"+this.getName()+" data convert <FILE/MYSQL/MARIADB> - copy log data from another database into the current one");
+                }
+            }
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("item") && args[1].equalsIgnoreCase("refresh")) {
                 if (sender instanceof Player) {
@@ -209,8 +225,94 @@ public class CommandHandler extends BukkitCommand {
                     sender.sendMessage("[ShopRevanced] This command can only be run as a player.");
                 }
             }
+            else if (args[0].equalsIgnoreCase("data")) {
+                if (sender instanceof Player) {
+                    Player player = (Player) sender;
+                    if (!isAuthorized(player)) {
+                        sendCommandMessage("not_authorized", player);
+                        return true;
+                    }
+                    if(args[1].equalsIgnoreCase("status")) {
+                        sendDatabaseStatus(sender);
+                    }
+                    else if(args[1].equalsIgnoreCase("convert")) {
+                        sendCommandMessage("data_convert", player);
+                    }
+                } else if (args[1].equalsIgnoreCase("status")) {
+                    sendDatabaseStatus(sender);
+                } else {
+                    sender.sendMessage("/"+this.getName()+" data convert <FILE/MYSQL/MARIADB> - copy log data from another database into the current one");
+                }
+            }
+        } else if (args.length == 3) {
+            if (args[0].equalsIgnoreCase("data") && args[1].equalsIgnoreCase("convert")) {
+                if (sender instanceof Player) {
+                    Player player = (Player) sender;
+                    if (!isAuthorized(player)) {
+                        sendCommandMessage("not_authorized", player);
+                        return true;
+                    }
+                }
+                convertDatabase(sender, args[2]);
+            }
         }
         return true;
+    }
+
+    private boolean isAuthorized(Player player) {
+        return (plugin.usePerms() && player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && player.isOp());
+    }
+
+    private void convertDatabase(CommandSender sender, String sourceType) {
+        LogHandler logHandler = plugin.getLogHandler();
+        if (logHandler == null || !logHandler.isEnabled() || logHandler.getActiveBackendType() == null) {
+            sender.sendMessage(Component.text("[ShopRevanced] Database logging is not enabled, so there is nothing to convert into.", NamedTextColor.RED));
+            return;
+        }
+        String targetType = logHandler.getActiveBackendType().name();
+        String error = DataUpgradeHandler.validateConversion(targetType, sourceType);
+        if (error != null) {
+            sender.sendMessage(Component.text("[ShopRevanced] Log data conversion failed: " + error, NamedTextColor.RED));
+            return;
+        }
+        if (sender instanceof Player) {
+            sendCommandMessage("data_convert_started", (Player) sender);
+        } else {
+            sender.sendMessage("[ShopRevanced] Converting log data from " + sourceType + " into the current " + targetType + " log database...");
+        }
+        logHandler.convertFrom(sourceType, (result, conversionError) -> {
+            if (conversionError != null) {
+                sender.sendMessage(Component.text("[ShopRevanced] Log data conversion failed: " + conversionError, NamedTextColor.RED));
+                return;
+            }
+            sender.sendMessage(Component.text("[ShopRevanced] Log data conversion finished: copied ", NamedTextColor.GREEN)
+                    .append(Component.text(String.valueOf(result.transactionsCopied())))
+                    .append(Component.text(" transactions and "))
+                    .append(Component.text(String.valueOf(result.actionsCopied())))
+                    .append(Component.text(" actions.")));
+        });
+    }
+
+    private void sendDatabaseStatus(CommandSender sender) {
+        LogHandler logHandler = plugin.getLogHandler();
+        if (logHandler == null || !logHandler.isEnabled() || logHandler.getActiveBackendType() == null) {
+            sender.sendMessage(Component.text("[ShopRevanced] Database logging is not enabled.", NamedTextColor.RED));
+            return;
+        }
+        logHandler.getDataStatus(status -> {
+            if (status == null) {
+                sender.sendMessage(Component.text("[ShopRevanced] Could not read the log database status. See the server log for details.", NamedTextColor.RED));
+                return;
+            }
+            sender.sendMessage(Component.text("[ShopRevanced] Log database: ", NamedTextColor.GOLD)
+                    .append(Component.text(status.backend(), NamedTextColor.AQUA))
+                    .append(Component.text(" | schema version: ", NamedTextColor.GOLD))
+                    .append(Component.text(String.valueOf(status.schemaVersion()), NamedTextColor.AQUA)));
+            sender.sendMessage(Component.text("[ShopRevanced] Transactions stored: ", NamedTextColor.GOLD)
+                    .append(Component.text(String.valueOf(status.transactions()), NamedTextColor.AQUA)));
+            sender.sendMessage(Component.text("[ShopRevanced] Actions stored: ", NamedTextColor.GOLD)
+                    .append(Component.text(String.valueOf(status.actions()), NamedTextColor.AQUA)));
+        });
     }
 
     @Override
@@ -240,6 +342,7 @@ public class CommandHandler extends BukkitCommand {
                 results.add("setgamble");
                 results.add("item");
                 results.add("notify");
+                results.add("data");
                 if(ShopRevanced.getPlugin().getItemListType() != ItemListType.NONE){
                     results.add("itemlist");
                 }
@@ -276,8 +379,34 @@ public class CommandHandler extends BukkitCommand {
                 if(args[0].equalsIgnoreCase("item")) {
                     results.add("refresh");
                 }
+                if(args[0].equalsIgnoreCase("data")) {
+                    results.add("status");
+                    results.add("convert");
+                }
             }
             return sortedResults(args[1], results);
+        }
+        else if (args.length == 3) {
+            boolean showOperatorCommands = false;
+            if(sender instanceof Player){
+                Player player = (Player)sender;
+
+                if(player.hasPermission("ShopRevanced.operator") || player.isOp()) {
+                    showOperatorCommands = true;
+                }
+            }
+            else{
+                showOperatorCommands = true;
+            }
+
+            if(showOperatorCommands){
+                if(args[0].equalsIgnoreCase("data") && args[1].equalsIgnoreCase("convert")) {
+                    results.add("FILE");
+                    results.add("MYSQL");
+                    results.add("MARIADB");
+                }
+            }
+            return sortedResults(args[2], results);
         }
         return results;
     }
