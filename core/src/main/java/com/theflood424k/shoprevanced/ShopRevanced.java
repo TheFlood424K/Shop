@@ -422,6 +422,7 @@ public class ShopRevanced extends JavaPlugin {
         shopRevancedHandler = new ShopRevancedHandler(plugin);
         guiHandler.loadIconsAndTitles();
         logHandler = new LogHandler(plugin, config);
+        runStartupLogConversion(configFile);
 
         getServer().getPluginManager().registerEvents(displayListener, this);
         getServer().getPluginManager().registerEvents(shopRevancedListener, this);
@@ -605,6 +606,46 @@ public class ShopRevanced extends JavaPlugin {
 
         if(checkUpdates){
             new UpdateChecker(this).checkForUpdate();
+        }
+    }
+
+    /**
+     * Runs the one-shot log data conversion requested through `logging.convertFrom`.
+     *
+     * <p>Set `logging.convertFrom` to the backend to copy data from (FILE, MYSQL, or MARIADB)
+     * while `logging.type` names the target backend. The conversion runs once at startup; on
+     * success the key is cleared from config.yml so it does not run again. On failure the key
+     * stays set and the conversion is retried on the next startup.</p>
+     *
+     * @param configFile the plugin's config.yml file
+     */
+    private void runStartupLogConversion(File configFile) {
+        String sourceType = YamlConfiguration.loadConfiguration(configFile).getString("logging.convertFrom", "");
+        if (sourceType == null || sourceType.isBlank()) {
+            return;
+        }
+        if (logHandler == null || !logHandler.isEnabled() || logHandler.getActiveBackendType() == null) {
+            getLogger().warning("logging.convertFrom is set to '" + sourceType + "' but database logging is not enabled; conversion was skipped and will be retried on the next startup.");
+            return;
+        }
+        getLogger().info("Converting log data from " + sourceType + " into the active " + logHandler.getActiveBackendType().name() + " log database...");
+        logHandler.convertFrom(sourceType, (result, error) -> {
+            if (error != null) {
+                getLogger().warning("Log data conversion from " + sourceType + " failed: " + error + " The target database was left unchanged; conversion will be retried on the next startup.");
+                return;
+            }
+            getLogger().info("Log data conversion finished: copied " + result.transactionsCopied() + " transactions and " + result.actionsCopied() + " actions from " + sourceType + " to " + logHandler.getActiveBackendType().name() + ".");
+            clearConvertFromKey(configFile);
+        });
+    }
+
+    private void clearConvertFromKey(File configFile) {
+        try {
+            YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+            config.set("logging.convertFrom", "");
+            config.save(configFile);
+        } catch (IOException e) {
+            getLogger().warning("Could not clear logging.convertFrom in config.yml; the conversion may run again on the next startup. " + e.getMessage());
         }
     }
 

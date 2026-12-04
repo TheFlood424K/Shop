@@ -1082,6 +1082,33 @@ The password for authenticating with the database server.
 ### properties
 A list of additional JDBC connection properties for fine-tuning the database connection. The default `useSSL=false` is sufficient for most setups, but you can add additional properties as needed.
 
+### convertFrom
+A one-time switch for copying existing log data from a previous database backend into the current one. Set `convertFrom` to the backend you want to copy data **from** (FILE, MYSQL, or MARIADB) while `type` stays on the target backend.
+```yaml
+logging:
+   type: "MYSQL"
+   serverName: "db.example.com"
+   databaseName: "shopdb"
+   port: 3306
+   user: "shop"
+   password: "mysecurepassword"
+   convertFrom: "FILE"
+```
+
+How it works:
+
+- The conversion is triggered once at startup when the plugin enables and runs asynchronously in the background.
+- The target database must be **empty** (no existing transactions or actions); the conversion is refused otherwise, leaving both databases unchanged.
+- On success `convertFrom` is cleared automatically so the conversion does not run again.
+- On failure the key stays set and the conversion is retried on the next startup.
+- Converting directly between two remote databases (MYSQL/MARIADB) is not supported. To move data between remote backends, first convert into FILE, then from FILE into the new remote backend.
+
+The same operations are available in-game with `/shop data status` (shows the current backend, schema version, and row counts) and `/shop data convert <FILE/MYSQL/MARIADB>` (runs the same guarded conversion without touching config.yml).
+
+### Schema versioning and upgrades
+
+The log database layout is versioned in a `shop_schema_version` table. At every startup the plugin applies pending schema migrations automatically, including baselining existing databases that predate version tracking — existing rows are preserved. If the database was created by a newer plugin version, a warning is logged and no downgrade migration runs; update the plugin to match.
+
 ### Data Collection
 When enabled, the logging system collects the following data:
 - Every shop action performed by players (timestamps, player info, action type)

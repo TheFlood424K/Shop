@@ -21,6 +21,8 @@ import java.io.InputStreamReader;
 import java.sql.*;
 import java.util.*;
 import java.util.Date;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -36,6 +38,15 @@ public class LogHandler {
     private HikariDataSource dataSource;
 
     private boolean enabled;
+
+    // Connection settings cached from config so conversion source pools can be opened later.
+    private DataUpgradeHandler.Backend activeBackendType;
+    private String serverName;
+    private int port;
+    private String databaseName;
+    private String username;
+    private String password;
+    private List<String> connectionProperties;
 
     /**
      * Creates a new LogHandler and initializes database connection.
@@ -94,13 +105,13 @@ public class LogHandler {
      */
     public void startup(YamlConfiguration shopConfig){
         String type = shopConfig.getString("logging.type");
-        String serverName = shopConfig.getString("logging.serverName");
-        String databaseName = shopConfig.getString("logging.databaseName");
-        int port = shopConfig.getInt("logging.port");
-        String username = shopConfig.getString("logging.user");
-        String password = shopConfig.getString("logging.password");
+        serverName = shopConfig.getString("logging.serverName");
+        databaseName = shopConfig.getString("logging.databaseName");
+        port = shopConfig.getInt("logging.port");
+        username = shopConfig.getString("logging.user");
+        password = shopConfig.getString("logging.password");
 
-       List<String> connectionProperties = shopConfig.getStringList("logging.properties");
+        connectionProperties = shopConfig.getStringList("logging.properties");
 
         // Security: refuse to start remote database logging with an empty/default password.
         if ((type.equalsIgnoreCase("MYSQL") || type.equalsIgnoreCase("MARIADB"))
@@ -119,12 +130,30 @@ public class LogHandler {
 
         plugin.getLogger().debug("Starting Database (" + type + ") connection to track purchases and ShopRevanced actions!");
 
-        if (type.equalsIgnoreCase("MYSQL")) {
-            dataSource = new HikariDataSource();
+        dataSource = createDataSource(type);
+        if (dataSource == null) {
+            plugin.getLogger().log(Level.WARNING, "Unsupported database type! Please check your `config.yml` file! type: " + type);
+            this.enabled = false;
+            return;
+        }
 
-            String jdbcURL = "jdbc:mysql://"+serverName+":"+port+"/"+databaseName;
+        this.activeBackendType = DataUpgradeHandler.Backend.parse(type);
+        this.enabled = true;
+    }
+
+    /**
+     * Builds a connection pool for the given backend type from the cached logging settings.
+     *
+     * @param type the configured backend type (FILE, MYSQL, or MARIADB)
+     * @return a new data source, or null when the type is unsupported
+     */
+    private HikariDataSource createDataSource(String type) {
+        if (type.equalsIgnoreCase("MYSQL")) {
+            HikariDataSource ds = new HikariDataSource();
+
+            String jdbcURL = "jdbc:mysql://" + serverName + ":" + port + "/" + databaseName;
             boolean first = true;
-            for(String property : connectionProperties){
+            for (String property : connectionProperties) {
                 if (property == null || !isValidJdbcProperty(property)) {
                     plugin.getLogger().log(Level.WARNING,
                             "Ignoring unsafe logging.properties entry in config.yml: " + property);
@@ -134,13 +163,14 @@ public class LogHandler {
                 first = false;
             }
 
-            dataSource.setJdbcUrl(jdbcURL);
-            dataSource.setUsername(username);
-            dataSource.setPassword(password);
-            dataSource.setLeakDetectionThreshold(10000);
-            dataSource.setMaximumPoolSize(10);
-            dataSource.setMaxLifetime(600000);
-            dataSource.setPoolName("MYSQL");
+            ds.setJdbcUrl(jdbcURL);
+            ds.setUsername(username);
+            ds.setPassword(password);
+            ds.setLeakDetectionThreshold(10000);
+            ds.setMaximumPoolSize(10);
+            ds.setMaxLifetime(600000);
+            ds.setPoolName("MYSQL");
+            return ds;
         }
         else if (type.equalsIgnoreCase("MARIADB")) {
             HikariConfig config = new HikariConfig();
@@ -155,13 +185,12 @@ public class LogHandler {
             config.setMaxLifetime(600000);
             config.setPoolName("MARIADB");
 
-            dataSource = new HikariDataSource(config);
+            return new HikariDataSource(config);
         }
         else if (type.equalsIgnoreCase("FILE")) {
             HikariConfig config = new HikariConfig();
             config.setDriverClassName("org.h2.Driver");
-            String jdbcURL = "jdbc:h2:" + plugin.getDataFolder().getAbsolutePath() + "/data/" + databaseName + ";MODE=MySQL";
-            config.setJdbcUrl(jdbcURL);
+            config.setJdbcUrl(buildFileJdbcUrl());
             config.setUsername(username != null ? username : "sa");
             config.setPassword(password != null ? password : "");
             config.setLeakDetectionThreshold(10000);
@@ -169,15 +198,18 @@ public class LogHandler {
             config.setMaxLifetime(600000);
             config.setPoolName("FILE");
 
-            dataSource = new HikariDataSource(config);
+            return new HikariDataSource(config);
         }
-        else {
-            plugin.getLogger().log(Level.WARNING, "Unsupported database type! Please check your `config.yml` file! type: " + type);
-            this.enabled = false;
-            return;
-        }
+        return null;
+    }
 
-        this.enabled = true;
+    /**
+     * Builds the JDBC URL of the embedded H2 log database.
+     *
+     * @return the FILE backend JDBC URL
+     */
+    private String buildFileJdbcUrl() {
+        return "jdbc:h2:" + plugin.getDataFolder().getAbsolutePath() + "/data/" + databaseName + ";MODE=MySQL";
     }
 
     /**
@@ -645,40 +677,134 @@ public class LogHandler {
     }
 
     /**
-     * Initializes database tables from setup file.
+     * Initializes and upgrades the database schema.
      *
-     * @throws SQLException If database initialization fails
+     * <p>The baseline tables come from the {@code dbsetup.sql} resource. {@link DataUpgradeHandler}
+     * versions the layout in a {@code shop_schema_version} table and applies migrations on every
+     * startup, baselining legacy databases that predate version tracking without touching their
+     * existing rows.</p>
+     *
+     * @throws SQLException If the setup resource cannot be read or a migration fails
      */
     private void initDb() throws SQLException {
         // first lets read our setup file.
         // This file contains statements to create our inital tables.
         // it is located in the resources.
         String setup;
-        try (InputStream in = plugin.getResource("dbsetup.sql")) { //TODO this is throwing an error. cannot access class jdk.xml.internal.SecuritySupport (in module java.xml) because module java.xml does not export jdk.xml.internal to unnamed module
-//            setup = new String(in.readAllBytes()); // Java 9+ way
-            setup = new BufferedReader(new InputStreamReader(in)).lines().collect(Collectors.joining("\n")); // Legacy way
+        try (InputStream in = plugin.getResource("dbsetup.sql")) {
+            if (in == null) {
+                throw new SQLException("Could not find dbsetup.sql resource.");
+            }
+            setup = new BufferedReader(new InputStreamReader(in)).lines().collect(Collectors.joining("\n"));
         } catch (IOException e) {
-            e.printStackTrace();
-            plugin.getLogger().log(Level.WARNING,"Could not read db setup file.");
+            throw new SQLException("Could not read db setup file.", e);
+        }
+
+        int schemaVersion;
+        try (Connection conn = dataSource.getConnection()) {
+            schemaVersion = DataUpgradeHandler.applyMigrations(conn, setup);
+        }
+        if (schemaVersion > DataUpgradeHandler.CURRENT_SCHEMA_VERSION) {
+            plugin.getLogger().log(Level.WARNING,
+                    "Log database schema version " + schemaVersion + " is newer than this version of ShopRevanced"
+                            + " supports (version " + DataUpgradeHandler.CURRENT_SCHEMA_VERSION + ")."
+                            + " Please update the plugin; database logging may not work correctly until then.");
+        }
+        plugin.getLogger().debug("Successfully initialized database (schema version " + schemaVersion + ").");
+    }
+
+    /**
+     * Gets the backend type the handler is currently logging to.
+     *
+     * @return the active backend, or null when database logging is disabled
+     */
+    public DataUpgradeHandler.Backend getActiveBackendType() {
+        return activeBackendType;
+    }
+
+    /**
+     * Copies the log history of a previous database backend into the currently active one.
+     *
+     * <p>The conversion runs asynchronously as pure JDBC work (no region-sensitive Bukkit API), so
+     * it is safe on Folia. The callback is invoked exactly once: either with a result and a null
+     * error, or with a null result and an error message. On failure the target database is left
+     * unchanged.</p>
+     *
+     * @param sourceType the backend to copy data from (FILE, MYSQL, or MARIADB); must differ from
+     *                   the active backend
+     * @param callback   invoked with the conversion outcome on completion
+     */
+    public void convertFrom(String sourceType, BiConsumer<DataUpgradeHandler.ConversionResult, String> callback) {
+        String error = DataUpgradeHandler.validateConversion(
+                activeBackendType == null ? null : activeBackendType.name(), sourceType);
+        if (error != null) {
+            callback.accept(null, error);
             return;
         }
-        // Mariadb can only handle a single query per statement. We need to split at ;.
-        String[] queries = setup.split(";");
-
-        // execute each query to the database.
-        for (String query : queries) {
-            // If you use the legacy way you have to check for empty queries here.
-            //if (query.isBlank())) continue;
-            if (query.isEmpty()) continue;
-            // Connect to datasource & create statement in "try" to handle automatically closing the connection!
-            try (
-                Connection conn = dataSource.getConnection();
-                PreparedStatement stmt = conn.prepareStatement(query);
-            ) {
-                stmt.execute();
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
+            HikariDataSource sourceDataSource = null;
+            try {
+                sourceDataSource = openSourceDataSource(sourceType);
+                try (Connection source = sourceDataSource.getConnection();
+                     Connection target = dataSource.getConnection()) {
+                    DataUpgradeHandler.ConversionResult result = DataUpgradeHandler.convertData(source, target);
+                    callback.accept(result, null);
+                }
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.WARNING, "Error converting log data from " + sourceType + ": " + e.getMessage(), e);
+                callback.accept(null, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+            } finally {
+                if (sourceDataSource != null) {
+                    sourceDataSource.close();
+                }
             }
+        });
+    }
+
+    /**
+     * Opens a connection pool for a conversion source backend.
+     *
+     * <p>Remote sources reuse the cached logging connection settings, which point at the same
+     * server the plugin is configured for; FILE sources open the embedded H2 log files.</p>
+     *
+     * @param sourceType the backend to open (FILE, MYSQL, or MARIADB)
+     * @return a new data source for the source backend; the caller must close it
+     */
+    private HikariDataSource openSourceDataSource(String sourceType) {
+        if (sourceType.equalsIgnoreCase("FILE")) {
+            HikariConfig config = new HikariConfig();
+            config.setDriverClassName("org.h2.Driver");
+            config.setJdbcUrl(buildFileJdbcUrl());
+            config.setUsername(username != null ? username : "sa");
+            config.setPassword(password != null ? password : "");
+            config.setLeakDetectionThreshold(10000);
+            config.setMaximumPoolSize(10);
+            config.setMaxLifetime(600000);
+            config.setPoolName("CONVERT-SOURCE");
+            return new HikariDataSource(config);
         }
-        plugin.getLogger().debug("Successfully initialized database.");
+        return createDataSource(sourceType);
+    }
+
+    /**
+     * Reads the current state of the active log database asynchronously.
+     *
+     * @param callback invoked with the status, or null when logging is disabled or the database
+     *                 could not be read
+     */
+    public void getDataStatus(Consumer<DataUpgradeHandler.DbStatus> callback) {
+        if (!enabled || activeBackendType == null) {
+            callback.accept(null);
+            return;
+        }
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
+            try (Connection conn = dataSource.getConnection()) {
+                callback.accept(DataUpgradeHandler.readStatus(conn, activeBackendType.name()));
+            } catch (SQLException e) {
+                plugin.getLogger().log(Level.WARNING, "Error reading log database status.", e);
+                callback.accept(null);
+            }
+        });
     }
 
     /**

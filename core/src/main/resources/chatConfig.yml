@@ -307,3 +307,6 @@ command:
    notify_stock: "&7Your notifications for your shops running out of stock are now [notify stock]"
    notify_on: "&aON"
    notify_off: "&cOFF"
+   data: "&b/[plugin] data <status/convert> &7- view or convert the log database"
+   data_convert: "&c/[plugin] data convert <FILE/MYSQL/MARIADB> &7- copy log data from another database into the current one"
+   data_convert_started: "&7Log data conversion started. The result will be shown when it finishes."
