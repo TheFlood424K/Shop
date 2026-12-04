@@ -28,7 +28,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
-                <version>3.6.2</version>
+                <version>${shade.plugin.version}</version>
                 <executions>
                     <execution>
                         <phase>package</phase>
@@ -38,6 +38,14 @@
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
+                            <artifactSet>
+                                <includes>
+                                    <!-- shop-core already shades its relocated HikariCP/MariaDB/FoliaLib/H2
+                                         copies; including the raw artifacts again would bundle duplicates. -->
+                                    <include>com.theflood424k.shoprevanced:shop-core</include>
+                                    <include>com.theflood424k.shoprevanced:shop-compat-folia</include>
+                                </includes>
+                            </artifactSet>
                         </configuration>
                     </execution>
                 </executions>
