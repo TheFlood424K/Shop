@@ -16,13 +16,6 @@
         distribution (dist-debug); the production Shop jar never contains its classes.
     -->
 
-    <repositories>
-        <repository>
-            <id>papermc</id>
-            <url>https://repo.papermc.io/repository/maven-public/</url>
-        </repository>
-    </repositories>
-
     <dependencies>
         <dependency>
             <groupId>com.theflood424k.shoprevanced</groupId>
@@ -63,7 +56,6 @@
                     </execution>
                 </executions>
                 <configuration>
-                    <failOnMissingToolchain>false</failOnMissingToolchain>
                     <toolchains>
                         <jdk>
                             <version>25</version>
