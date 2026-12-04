@@ -422,7 +422,7 @@ public class ShopRevanced extends JavaPlugin {
         shopRevancedHandler = new ShopRevancedHandler(plugin);
         guiHandler.loadIconsAndTitles();
         logHandler = new LogHandler(plugin, config);
-        runStartupLogConversion(configFile);
+        runStartupLogConversion();
 
         getServer().getPluginManager().registerEvents(displayListener, this);
         getServer().getPluginManager().registerEvents(shopRevancedListener, this);
@@ -610,28 +610,17 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     /**
-     * Runs the automatic or one-shot log data conversion at startup.
+     * Runs the automatic log data conversion at startup.
      *
      * <p>The backend used at the last successful startup is recorded in {@code logging-state.yml}.
      * When {@code logging.type} differs from it, the previous backend's log history is copied into
      * the new backend automatically; the copy is verified against the source row counts before it
-     * commits. An explicit {@code logging.convertFrom} key takes precedence for one run and is
-     * cleared from config.yml on success. The recorded backend is only updated once the conversion
-     * is verified, so a failed conversion is retried on the next startup.</p>
-     *
-     * @param configFile the plugin's config.yml file
+     * commits. The recorded backend is only updated once the conversion is verified, so a failed
+     * conversion is retried on the next startup. Manual conversions use
+     * {@code /shop data convert}.</p>
      */
-    private void runStartupLogConversion(File configFile) {
-        String explicitSource = YamlConfiguration.loadConfiguration(configFile).getString("logging.convertFrom", "");
-        if (explicitSource == null) {
-            explicitSource = "";
-        }
-        explicitSource = explicitSource.trim();
-
+    private void runStartupLogConversion() {
         if (logHandler == null || !logHandler.isEnabled() || logHandler.getActiveBackendType() == null) {
-            if (!explicitSource.isBlank()) {
-                getLogger().warning("logging.convertFrom is set to '" + explicitSource + "' but database logging is not enabled; conversion was skipped and will be retried on the next startup.");
-            }
             // Leave the recorded backend untouched so a later switch can still convert automatically.
             return;
         }
@@ -639,34 +628,19 @@ public class ShopRevanced extends JavaPlugin {
         DataUpgradeHandler.Backend currentBackend = logHandler.getActiveBackendType();
         DataUpgradeHandler.Backend lastBackend = readLastBackend();
 
-        String sourceType;
-        boolean explicitKey;
-        if (!explicitSource.isBlank()) {
-            sourceType = explicitSource;
-            explicitKey = true;
-            getLogger().info("Converting log data from " + sourceType + " into the active " + currentBackend.name() + " log database...");
-        }
-        else if (lastBackend != null && lastBackend != currentBackend) {
-            sourceType = lastBackend.name();
-            explicitKey = false;
-            getLogger().info("Log database backend changed from " + lastBackend.name() + " to " + currentBackend.name() + " since the last startup; converting log data automatically...");
-        }
-        else {
+        if (lastBackend == null || lastBackend == currentBackend) {
             recordLastBackend(currentBackend);
             return;
         }
 
-        String conversionSource = sourceType;
-        logHandler.convertFrom(sourceType, (result, error) -> {
+        getLogger().info("Log database backend changed from " + lastBackend.name() + " to " + currentBackend.name() + " since the last startup; converting log data automatically...");
+        logHandler.convertFrom(lastBackend.name(), (result, error) -> {
             if (error != null) {
-                getLogger().warning("Log data conversion from " + conversionSource + " failed: " + error + " The target database was left unchanged; conversion will be retried on the next startup.");
+                getLogger().warning("Log data conversion from " + lastBackend.name() + " failed: " + error + " The target database was left unchanged; conversion will be retried on the next startup.");
                 return;
             }
-            getLogger().info("Log data conversion finished: copied " + result.transactionsCopied() + " transactions and " + result.actionsCopied() + " actions from " + conversionSource + " to " + currentBackend.name() + "; row counts verified, no data loss.");
+            getLogger().info("Log data conversion finished: copied " + result.transactionsCopied() + " transactions and " + result.actionsCopied() + " actions from " + lastBackend.name() + " to " + currentBackend.name() + "; row counts verified, no data loss.");
             recordLastBackend(currentBackend);
-            if (explicitKey) {
-                clearConvertFromKey(configFile);
-            }
         });
     }
 
@@ -707,16 +681,6 @@ public class ShopRevanced extends JavaPlugin {
             state.save(stateFile);
         } catch (IOException e) {
             getLogger().warning("Could not record the log database backend in logging-state.yml; the next backend change may not be detected for automatic conversion. " + e.getMessage());
-        }
-    }
-
-    private void clearConvertFromKey(File configFile) {
-        try {
-            YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
-            config.set("logging.convertFrom", "");
-            config.save(configFile);
-        } catch (IOException e) {
-            getLogger().warning("Could not clear logging.convertFrom in config.yml; the conversion may run again on the next startup. " + e.getMessage());
         }
     }
 

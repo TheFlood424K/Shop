@@ -265,14 +265,12 @@ logging:
    # properties are only used on a 'MYSQL' type for now, you shouldn't need to touch this normally
    properties:
       - "useSSL=false"
-   # Log data conversion. When `type` differs from the backend recorded at the previous startup
-   # (logging-state.yml), the previous backend's log data is copied into the new one automatically
-   # and verified against the source row counts before it commits. Set `convertFrom` to override
-   # the source backend for one run (FILE, MYSQL, or MARIADB); on success this key is cleared
-   # automatically, on failure it is kept and retried on the next startup. The target database
+   # Log data is converted automatically: when `type` differs from the backend recorded at the
+   # previous startup (logging-state.yml), the previous backend's log data is copied into the new
+   # one and verified against the source row counts before it commits. Use
+   # /shop data convert <FILE/MYSQL/MARIADB> in-game to convert manually. The target database
    # must be empty. Converting between two remote databases (MYSQL/MARIADB) is not supported -
-   # convert through FILE instead. Leave empty for normal operation.
-   convertFrom: ""
+   # convert through FILE instead.
 
 # Logging must be enabled for purchase notifications to appear!
 # Check chatConfig.yml to customize the offline purchase notification message #
