@@ -16,6 +16,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.stream.Collectors;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -157,6 +158,13 @@ class DataUpgradeHandlerTest {
             assertEquals(0, countRows(target, "shop_transaction"));
             assertEquals(0, countRows(target, "shop_action"));
         }
+    }
+
+    @Test
+    void dataLossVerificationFailsClosedOnCountMismatch() {
+        assertThrows(SQLException.class, () -> DataUpgradeHandler.verifyNoDataLoss(3, 5, 2, 5));
+        assertThrows(SQLException.class, () -> DataUpgradeHandler.verifyNoDataLoss(3, 5, 3, 4));
+        assertDoesNotThrow(() -> DataUpgradeHandler.verifyNoDataLoss(3, 5, 3, 5));
     }
 
     @Test

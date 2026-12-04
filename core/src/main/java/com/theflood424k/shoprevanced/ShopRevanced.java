@@ -610,33 +610,104 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     /**
-     * Runs the one-shot log data conversion requested through `logging.convertFrom`.
+     * Runs the automatic or one-shot log data conversion at startup.
      *
-     * <p>Set `logging.convertFrom` to the backend to copy data from (FILE, MYSQL, or MARIADB)
-     * while `logging.type` names the target backend. The conversion runs once at startup; on
-     * success the key is cleared from config.yml so it does not run again. On failure the key
-     * stays set and the conversion is retried on the next startup.</p>
+     * <p>The backend used at the last successful startup is recorded in {@code logging-state.yml}.
+     * When {@code logging.type} differs from it, the previous backend's log history is copied into
+     * the new backend automatically; the copy is verified against the source row counts before it
+     * commits. An explicit {@code logging.convertFrom} key takes precedence for one run and is
+     * cleared from config.yml on success. The recorded backend is only updated once the conversion
+     * is verified, so a failed conversion is retried on the next startup.</p>
      *
      * @param configFile the plugin's config.yml file
      */
     private void runStartupLogConversion(File configFile) {
-        String sourceType = YamlConfiguration.loadConfiguration(configFile).getString("logging.convertFrom", "");
-        if (sourceType == null || sourceType.isBlank()) {
-            return;
+        String explicitSource = YamlConfiguration.loadConfiguration(configFile).getString("logging.convertFrom", "");
+        if (explicitSource == null) {
+            explicitSource = "";
         }
+        explicitSource = explicitSource.trim();
+
         if (logHandler == null || !logHandler.isEnabled() || logHandler.getActiveBackendType() == null) {
-            getLogger().warning("logging.convertFrom is set to '" + sourceType + "' but database logging is not enabled; conversion was skipped and will be retried on the next startup.");
+            if (!explicitSource.isBlank()) {
+                getLogger().warning("logging.convertFrom is set to '" + explicitSource + "' but database logging is not enabled; conversion was skipped and will be retried on the next startup.");
+            }
+            // Leave the recorded backend untouched so a later switch can still convert automatically.
             return;
         }
-        getLogger().info("Converting log data from " + sourceType + " into the active " + logHandler.getActiveBackendType().name() + " log database...");
+
+        DataUpgradeHandler.Backend currentBackend = logHandler.getActiveBackendType();
+        DataUpgradeHandler.Backend lastBackend = readLastBackend();
+
+        String sourceType;
+        boolean explicitKey;
+        if (!explicitSource.isBlank()) {
+            sourceType = explicitSource;
+            explicitKey = true;
+            getLogger().info("Converting log data from " + sourceType + " into the active " + currentBackend.name() + " log database...");
+        }
+        else if (lastBackend != null && lastBackend != currentBackend) {
+            sourceType = lastBackend.name();
+            explicitKey = false;
+            getLogger().info("Log database backend changed from " + lastBackend.name() + " to " + currentBackend.name() + " since the last startup; converting log data automatically...");
+        }
+        else {
+            recordLastBackend(currentBackend);
+            return;
+        }
+
+        String conversionSource = sourceType;
         logHandler.convertFrom(sourceType, (result, error) -> {
             if (error != null) {
-                getLogger().warning("Log data conversion from " + sourceType + " failed: " + error + " The target database was left unchanged; conversion will be retried on the next startup.");
+                getLogger().warning("Log data conversion from " + conversionSource + " failed: " + error + " The target database was left unchanged; conversion will be retried on the next startup.");
                 return;
             }
-            getLogger().info("Log data conversion finished: copied " + result.transactionsCopied() + " transactions and " + result.actionsCopied() + " actions from " + sourceType + " to " + logHandler.getActiveBackendType().name() + ".");
-            clearConvertFromKey(configFile);
+            getLogger().info("Log data conversion finished: copied " + result.transactionsCopied() + " transactions and " + result.actionsCopied() + " actions from " + conversionSource + " to " + currentBackend.name() + "; row counts verified, no data loss.");
+            recordLastBackend(currentBackend);
+            if (explicitKey) {
+                clearConvertFromKey(configFile);
+            }
         });
+    }
+
+    /**
+     * Reads the log database backend recorded at the last successful startup.
+     *
+     * @return the recorded backend, or null when no state is recorded or the value is unreadable
+     */
+    private DataUpgradeHandler.Backend readLastBackend() {
+        File stateFile = new File(getDataFolder(), "logging-state.yml");
+        if (!stateFile.exists()) {
+            return null;
+        }
+        String value = YamlConfiguration.loadConfiguration(stateFile).getString("lastBackend", "");
+        return DataUpgradeHandler.Backend.parse(value);
+    }
+
+    /**
+     * Records the log database backend of a successful startup in {@code logging-state.yml}.
+     *
+     * @param backend the backend this startup is logging to
+     */
+    private void recordLastBackend(DataUpgradeHandler.Backend backend) {
+        if (backend == null) {
+            return;
+        }
+        File stateFile = new File(getDataFolder(), "logging-state.yml");
+        if (stateFile.exists()) {
+            String existing = YamlConfiguration.loadConfiguration(stateFile).getString("lastBackend", "");
+            if (existing != null && backend.name().equalsIgnoreCase(existing.trim())) {
+                return;
+            }
+        }
+        try {
+            YamlConfiguration state = new YamlConfiguration();
+            state.options().header("Backend (FILE, MYSQL, or MARIADB) the log database used at the last\nsuccessful startup. Managed by ShopRevanced; it drives the automatic log\ndata conversion when logging.type changes.");
+            state.set("lastBackend", backend.name());
+            state.save(stateFile);
+        } catch (IOException e) {
+            getLogger().warning("Could not record the log database backend in logging-state.yml; the next backend change may not be detected for automatic conversion. " + e.getMessage());
+        }
     }
 
     private void clearConvertFromKey(File configFile) {

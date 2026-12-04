@@ -153,7 +153,9 @@ public final class DataUpgradeHandler {
      *
      * <p>Transactions are copied first (preserving ids) so the foreign keys of copied actions stay
      * valid, then actions. The copy runs in a single transaction on the target: on any failure the
-     * target is rolled back and left empty.</p>
+     * target is rolled back and left empty. Before committing, the copied transaction and action
+     * counts are verified against the source database, so a mid-copy loss also rolls the target
+     * back to empty instead of keeping partial history.</p>
      *
      * @param source connection to read history from
      * @param target connection to write history into; must already be migrated and empty
@@ -168,6 +170,9 @@ public final class DataUpgradeHandler {
             throw new ConversionConflictException(targetTransactions, targetActions);
         }
 
+        long sourceTransactions = countRows(source, TRANSACTIONS_TABLE);
+        long sourceActions = countRows(source, ACTIONS_TABLE);
+
         boolean previousAutoCommit = target.getAutoCommit();
         target.setAutoCommit(false);
         long transactionsCopied;
@@ -175,6 +180,7 @@ public final class DataUpgradeHandler {
         try {
             transactionsCopied = copyTransactions(source, target);
             actionsCopied = copyActions(source, target);
+            verifyNoDataLoss(sourceTransactions, sourceActions, transactionsCopied, actionsCopied);
             target.commit();
         } catch (SQLException e) {
             target.rollback();
@@ -183,6 +189,23 @@ public final class DataUpgradeHandler {
             target.setAutoCommit(previousAutoCommit);
         }
         return new ConversionResult(transactionsCopied, actionsCopied);
+    }
+
+    /**
+     * Verifies that every row read from the source was written to the target before the copy is
+     * committed. A mismatch means rows were lost or appeared mid-copy; the caller rolls the
+     * target transaction back so no partial history is kept.
+     *
+     * @throws SQLException if the copied counts do not match the source counts
+     */
+    static void verifyNoDataLoss(long sourceTransactions, long sourceActions,
+                                 long copiedTransactions, long copiedActions) throws SQLException {
+        if (copiedTransactions != sourceTransactions || copiedActions != sourceActions) {
+            throw new SQLException("Data loss verification failed: the source database contained "
+                    + sourceTransactions + " transactions and " + sourceActions + " actions, but "
+                    + copiedTransactions + " transactions and " + copiedActions + " actions were copied."
+                    + " The target database was rolled back and left empty.");
+        }
     }
 
     /**
