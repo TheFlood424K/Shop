@@ -6,5 +6,10 @@ message: "Do not import org.spigotmc.*; use Paper-supported APIs instead. See ha
 # Regex on the import node is robust for any package depth (scoped_identifier
 # nesting), including static imports; plain-pattern metas cannot span subpackages.
 rule:
-  kind: import_declaration
-  regex: ^import\s+(static\s+)?org\.spigotmc\.
+  any:
+    - kind: import_declaration
+      regex: ^import\s+(static\s+)?org\.spigotmc\.
+    # Fully-qualified usage (org.spigotmc.SpigotConfig in code, not just
+    # imports) uses NMS-adjacent internals too.
+    - kind: scoped_type_identifier
+      regex: ^org\.spigotmc\.

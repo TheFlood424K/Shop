@@ -19,3 +19,8 @@ invalid:
   - |
     import static net.md_5.bungee.api.ChatColor.of;
     class T {}
+  # Fully-qualified usage, not just imports, violates the Adventure-only rule.
+  - |
+    class T {
+      net.md_5.bungee.api.chat.TextComponent component;
+    }
