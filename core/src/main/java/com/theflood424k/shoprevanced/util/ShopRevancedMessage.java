@@ -580,6 +580,7 @@ public class ShopRevancedMessage {
         });
         registerPlaceholder("[ShopRevanced types]", ShopRevancedMessage::getShopTypesPlaceholder);
         registerPlaceholder("[total shops]", context -> Component.text(String.valueOf(plugin.getShopRevancedHandler().getNumberOfShops())));
+        registerPlaceholder("[count]", context -> Component.text(String.valueOf(context.getCount())));
 
         // Player Info Placeholders
         registerPlaceholder("[owner]", context -> {
@@ -1420,6 +1421,12 @@ public class ShopRevancedMessage {
         messageMap.put("command_itemlist_remove", chatConfig.getString("command.itemlist_remove"));
         messageMap.put("command_reload", chatConfig.getString("command.reload"));
         messageMap.put("command_reload_output", chatConfig.getString("command.reload_output"));
+        messageMap.put("command_search_usage", chatConfig.getString("command.search_usage"));
+        messageMap.put("command_search_invalid_price", chatConfig.getString("command.search_invalid_price"));
+        messageMap.put("command_search_results", chatConfig.getString("command.search_results"));
+        messageMap.put("command_search_no_results", chatConfig.getString("command.search_no_results"));
+        messageMap.put("command_search_no_shops", chatConfig.getString("command.search_no_shops"));
+        messageMap.put("command_search_service_not_available", chatConfig.getString("command.search_service_not_available"));
         messageMap.put("command_error_novault", chatConfig.getString("command.error_novault"));
         messageMap.put("command_error_nohand", chatConfig.getString("command.error_nohand"));
         messageMap.put("command_not_authorized", chatConfig.getString("command.not_authorized"));

@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.config;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
@@ -120,12 +121,6 @@ public class ConfigManager {
     private int displayBatchSize;
     private int displayBatchDelay;
 
-    // Debug settings
-    private boolean debug_allowUseOwnShop;
-    private boolean debug_transactionDebugLogs;
-    private int debug_shopCreateCooldown;
-    private boolean debug_forceResaveAll;
-
     // Integration enable flags
     private boolean worldGuardIntegrationEnabled;
     private boolean lwcIntegrationEnabled;
@@ -230,6 +225,13 @@ public class ConfigManager {
         usePerms = config.getBoolean("usePermissions");
         checkUpdates = config.getBoolean("checkUpdates");
         enableGUI = config.getBoolean("enableGUI");
+
+        // The base command is registered with this alias; a null or blank value would
+        // make CommandHandler's registration fail silently and drop every /shop command.
+        commandAlias = config.getString("commandAlias", "shop");
+        if (commandAlias == null || commandAlias.isBlank()) {
+            commandAlias = "shop";
+        }
 
         worldGuardIntegrationEnabled = config.getBoolean(CONFIG_PATH_WORLD_GUARD_ENABLED, true);
         lwcIntegrationEnabled = config.getBoolean(CONFIG_PATH_LWC_ENABLED, true);
@@ -415,12 +417,6 @@ public class ConfigManager {
         shopSearchRadius = config.getInt("shopSearchRadius");
         displayBatchSize = config.getInt("displayBatchSize", 10);
         displayBatchDelay = config.getInt("displayBatchDelay", 2);
-
-        // Debug settings
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
     }
 
     /**
@@ -783,20 +779,44 @@ public class ConfigManager {
         return displayBatchDelay;
     }
 
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether players may use their own shops
+     */
+    @Deprecated
     public boolean getDebug_allowUseOwnShop() {
-        return debug_allowUseOwnShop;
+        return DebugBridge.get().allowUseOwnShop();
     }
 
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether verbose transaction diagnostics are enabled
+     */
+    @Deprecated
     public boolean getDebug_transactionDebugLogs() {
-        return debug_transactionDebugLogs;
+        return DebugBridge.get().transactionDebugLogs();
     }
 
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return the shop creation cooldown in milliseconds
+     */
+    @Deprecated
     public int getDebug_shopCreateCooldown() {
-        return debug_shopCreateCooldown;
+        return DebugBridge.get().shopCreateCooldown();
     }
 
+    /**
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
+     * @return whether every shop is force-resaved after loading
+     */
+    @Deprecated
     public boolean getDebug_forceResaveAll() {
-        return debug_forceResaveAll;
+        return DebugBridge.get().forceResaveAll();
     }
 
     public boolean arclightExists() {

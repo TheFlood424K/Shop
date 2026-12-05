@@ -21,6 +21,7 @@ import java.io.InputStreamReader;
 import java.sql.*;
 import java.util.*;
 import java.util.Date;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.stream.Collectors;
 
@@ -387,6 +388,196 @@ public class LogHandler {
                 e.printStackTrace();
             }
         });
+    }
+
+    /**
+     * Looks up past shop transactions for a given shop owner, optionally filtered by time range,
+     * customer name, action type, and result limit. Results are returned newest-first via the
+     * supplied callback (invoked on the async database thread).
+     *
+     * @param ownerUUID The shop owner to look up transactions for (null = all owners)
+     * @param startTime Earliest timestamp (epoch ms) to include; 0 = no lower bound
+     * @param endTime   Latest timestamp (epoch ms) to include; 0 = no upper bound
+     * @param filter    Additional filter criteria (customer name, action type, limit)
+     * @param callback  Invoked with the list of matching transaction records
+     */
+    public void getShopTransactions(UUID ownerUUID, long startTime, long endTime,
+                                    TransactionLookupFilter filter,
+                                    Consumer<List<PlayerTransactionRecord>> callback) {
+        if (!enabled) {
+            callback.accept(Collections.emptyList());
+            return;
+        }
+
+        plugin.getFoliaLib().getScheduler().runAsync(task -> {
+            StringBuilder sql = new StringBuilder(
+                    "SELECT sa.transaction_id AS action_id, sa.ts, sa.player_uuid, sa.owner_uuid, " +
+                            "sa.player_action, sa.transaction_id, " +
+                            "st.t_type, st.price, st.amount, st.item, st.barter_item " +
+                            "FROM shop_action sa " +
+                            "INNER JOIN shop_transaction st ON sa.transaction_id = st.id ");
+            List<Object> params = new ArrayList<>();
+
+            boolean hasWhere = false;
+
+            String ownerStr = null;
+            if (ownerUUID != null) {
+                // Admin shops store the literal "admin" in the owner_uuid column, so the
+                // bound value must use the same representation as logAction/logTransaction.
+                ownerStr = ownerUUID.equals(plugin.getShopRevancedHandler().getAdminUUID()) ? "admin" : ownerUUID.toString();
+                sql.append(hasWhere ? "AND " : "WHERE ");
+                sql.append("sa.owner_uuid = ? ");
+                params.add(ownerStr);
+                hasWhere = true;
+            }
+            if (startTime > 0) {
+                sql.append(hasWhere ? "AND " : "WHERE ");
+                sql.append("sa.ts >= ? ");
+                params.add(new Timestamp(startTime));
+                hasWhere = true;
+            }
+            if (endTime > 0) {
+                sql.append(hasWhere ? "AND " : "WHERE ");
+                sql.append("sa.ts <= ? ");
+                params.add(new Timestamp(endTime));
+                hasWhere = true;
+            }
+
+            if (filter != null) {
+                String customerName = filter.getCustomerName();
+                if (customerName != null && !customerName.isEmpty()) {
+                    // The shop_action table stores customer UUIDs, so the name must be
+                    // resolved before it can be bound to the query.
+                    UUID customerUUID = resolvePlayerUuid(plugin.getServer(), customerName);
+                    if (customerUUID == null) {
+                        // No player matches the given name, so no rows can match.
+                        callback.accept(Collections.emptyList());
+                        return;
+                    }
+                    sql.append(hasWhere ? "AND " : "WHERE ");
+                    sql.append("sa.player_uuid = ? ");
+                    params.add(customerUUID.toString());
+                    hasWhere = true;
+                }
+                if (filter.getActionType() != null) {
+                    sql.append(hasWhere ? "AND " : "WHERE ");
+                    sql.append("sa.player_action = ? ");
+                    params.add(filter.getActionType().toString());
+                    hasWhere = true;
+                }
+            }
+
+            sql.append("ORDER BY sa.ts DESC ");
+
+            if (filter != null && filter.getLimit() > 0) {
+                sql.append("LIMIT ").append(filter.getLimit()).append(" ");
+            }
+
+            List<PlayerTransactionRecord> records = new ArrayList<>();
+            try {
+                try (Connection conn = dataSource.getConnection();
+                     PreparedStatement stmt = conn.prepareStatement(sql.toString())) {
+                    for (int i = 0; i < params.size(); i++) {
+                        Object param = params.get(i);
+                        if (param instanceof Integer) {
+                            stmt.setInt(i + 1, (Integer) param);
+                        } else {
+                            stmt.setObject(i + 1, param);
+                        }
+                    }
+                    ResultSet resultSet = stmt.executeQuery();
+                    int count = 0;
+                    while (resultSet.next()) {
+                        count++;
+                        String customerName = resultSet.getString("player_uuid");
+                        String actionStr = resultSet.getString("player_action");
+                        ShopActionType actionType = ShopActionType.TRANSACT;
+                        try {
+                            actionType = ShopActionType.valueOf(actionStr);
+                        } catch (IllegalArgumentException ignored) {
+                        }
+                        double price = resultSet.getDouble("price");
+                        int amount = resultSet.getInt("amount");
+                        String itemBase64 = resultSet.getString("item");
+                        String barterItemBase64 = resultSet.getString("barter_item");
+                        long timestamp = resultSet.getTimestamp("ts").getTime();
+
+                        // Resolve stored UUIDs to display names when the server knows the player.
+                        // owner_uuid must be read per row: all-owner queries span multiple owners,
+                        // and admin shops store the literal "admin" instead of a UUID.
+                        String ownerUuidStr = resultSet.getString("owner_uuid");
+                        String resolvedCustomer = resolveDisplayName(customerName);
+                        String ownerName = "admin".equals(ownerUuidStr) ? "admin" : resolveDisplayName(ownerUuidStr);
+
+                        records.add(new PlayerTransactionRecord(
+                                resultSet.getInt("action_id"),
+                                timestamp,
+                                resolvedCustomer,
+                                ownerName,
+                                actionType,
+                                price,
+                                amount,
+                                itemBase64,
+                                barterItemBase64
+                        ));
+                    }
+                }
+            } catch (Throwable e) {
+                plugin.getLogger().log(Level.WARNING, "Error looking up shop transactions.", e);
+            }
+
+            callback.accept(records);
+        });
+    }
+
+    /**
+     * Resolves a stored player UUID string to a display name when the player is known
+     * to the server. Safe to call from the async database thread: it only reads the
+     * server's player data, never region-sensitive state.
+     *
+     * @param uuidOrName stored UUID string, returned unchanged when it cannot be resolved
+     * @return display name for the player, or the raw value when it cannot be resolved
+     */
+    private String resolveDisplayName(String uuidOrName) {
+        if (uuidOrName == null || uuidOrName.isEmpty()) {
+            return uuidOrName;
+        }
+        try {
+            org.bukkit.OfflinePlayer offlinePlayer = plugin.getServer().getOfflinePlayer(
+                    java.util.UUID.fromString(uuidOrName));
+            String name = offlinePlayer.getName();
+            if (name != null && !name.isEmpty()) {
+                return name;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Not a valid UUID, keep raw value
+        }
+        return uuidOrName;
+    }
+
+    /**
+     * Resolves a player name or UUID string to a UUID. Must be called off the region
+     * thread because the offline-player lookup may block while loading player data.
+     *
+     * @param server     server used for the lookup
+     * @param nameOrUuid raw player name or UUID string
+     * @return resolved UUID, or null when the name cannot be resolved
+     */
+    public static UUID resolvePlayerUuid(org.bukkit.Server server, String nameOrUuid) {
+        try {
+            return UUID.fromString(nameOrUuid);
+        } catch (IllegalArgumentException ignored) {
+            // Fall through to name lookup
+        }
+        try {
+            org.bukkit.OfflinePlayer offlinePlayer = server.getOfflinePlayer(nameOrUuid);
+            if (offlinePlayer != null) {
+                return offlinePlayer.getUniqueId();
+            }
+        } catch (RuntimeException e) {
+            Bukkit.getLogger().warning("Failed to resolve player name '" + nameOrUuid + "': " + e.getMessage());
+        }
+        return null;
     }
 
     /**

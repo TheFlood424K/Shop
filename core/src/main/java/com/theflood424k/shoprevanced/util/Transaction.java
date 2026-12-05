@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.util;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.event.PlayerExchangeShopEvent;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ComboShop;
@@ -14,8 +15,6 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class Transaction {
-    boolean TX_DEBUG_LOGGING = false;
-
     private Player player;
     private AbstractShop shop;
     private ShopType transactionType;
@@ -45,7 +44,6 @@ public class Transaction {
 
     public Transaction(Player player, AbstractShop shop, ShopType transactionType) {
         this.error = null;
-        if (!TX_DEBUG_LOGGING) { TX_DEBUG_LOGGING = ShopRevanced.getPlugin().getDebug_transactionDebugLogs(); }
 
         this.player = player;
         this.shop = shop;
@@ -119,7 +117,6 @@ public class Transaction {
         }
 
         PriceNegotiator negotiator = new PriceNegotiator(
-            TX_DEBUG_LOGGING, 
             this.originalPrice, 
             this.originalAmountBeingSold, 
             ShopRevanced.getPlugin().getAllowFractionalCurrency()
@@ -135,12 +132,8 @@ public class Transaction {
         this.amountBeingSold = negotiator.getAmountBeingSold();
         this.price = negotiator.getPrice();
 
-        if (TX_DEBUG_LOGGING) {
-            System.out.println("-* amountBeingSold: " + this.amountBeingSold);
-            System.out.println("-* price: " + this.price);
-            System.out.println("-* originalAmountBeingSold: " + this.originalAmountBeingSold);
-            System.out.println("-* originalPrice: " + this.originalPrice);
-        }
+        DebugBridge.get().transactionDiagnostics().onNegotiationComplete(
+                this.amountBeingSold, this.price, this.originalAmountBeingSold, this.originalPrice);
     }
 
     // Mark this transaction as the owner of the shop's reentrancy guard. Set to true by
@@ -215,12 +208,12 @@ public class Transaction {
         PlayerExchangeShopEvent e = new PlayerExchangeShopEvent(player, shop);
         Bukkit.getPluginManager().callEvent(e);
         if(e.isCancelled()) {
-            if (TX_DEBUG_LOGGING) { System.out.println("!!! CANCELLED because of plugin hooking into ShopRevanced!"); }
+            DebugBridge.get().transactionDiagnostics().onCancelledByPluginHook();
             return this.setError(TransactionError.CANCELLED);
         }
 
         // There were no errors, so we are good to proceed!
-        if (TX_DEBUG_LOGGING) { System.out.println("Transaction Verified Successfully!"); }
+        DebugBridge.get().transactionDiagnostics().onVerified();
         return this.setError(TransactionError.NONE);
     }
 
@@ -341,7 +334,7 @@ public class Transaction {
     }
 
     public TransactionError setError(TransactionError error){
-        if (TX_DEBUG_LOGGING) { System.out.println("TX setError: TransactionError." + error.toString().toUpperCase()); }
+        DebugBridge.get().transactionDiagnostics().onError(error);
         this.error = error;
         return this.error;
     }

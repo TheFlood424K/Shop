@@ -1945,6 +1945,14 @@ When set to `false` (default):
 
 ## debug
 Advanced debug settings for troubleshooting or special use cases.
+
+> **Note:** These settings are only active in the Shop-Debug jar (`Shop-Debug-<version>.jar`).
+> The standard production jar ignores the `debug` section entirely. The Shop-Debug jar supports
+> the same platforms as the regular distributions — PaperMC 26.2+, Folia, and DivineMC 26.2–26.3 —
+> because it bundles the Folia and DivineMC compatibility providers. Obtain it from the
+> [GitHub Releases page](https://github.com/TheFlood424K/Shop/releases), where it is published
+> alongside the regular jar, or build it yourself with `.\mvnw.cmd clean package`; the local build
+> writes it to `target/debug/Shop-Debug-<version>.jar`.
 ```yaml
 debug:
    allowUseOwnShop: false
