@@ -282,10 +282,10 @@ public class CommandHandler extends BukkitCommand {
         }
         logHandler.convertFrom(sourceType, (result, conversionError) -> {
             if (conversionError != null) {
-                sender.sendMessage(Component.text("[ShopRevanced] Log data conversion failed: " + conversionError, NamedTextColor.RED));
+                sendResultFromAsync(sender, Component.text("[ShopRevanced] Log data conversion failed: " + conversionError, NamedTextColor.RED));
                 return;
             }
-            sender.sendMessage(Component.text("[ShopRevanced] Log data conversion finished: copied ", NamedTextColor.GREEN)
+            sendResultFromAsync(sender, Component.text("[ShopRevanced] Log data conversion finished: copied ", NamedTextColor.GREEN)
                     .append(Component.text(String.valueOf(result.transactionsCopied())))
                     .append(Component.text(" transactions and "))
                     .append(Component.text(String.valueOf(result.actionsCopied())))
@@ -301,18 +301,27 @@ public class CommandHandler extends BukkitCommand {
         }
         logHandler.getDataStatus(status -> {
             if (status == null) {
-                sender.sendMessage(Component.text("[ShopRevanced] Could not read the log database status. See the server log for details.", NamedTextColor.RED));
+                sendResultFromAsync(sender, Component.text("[ShopRevanced] Could not read the log database status. See the server log for details.", NamedTextColor.RED));
                 return;
             }
-            sender.sendMessage(Component.text("[ShopRevanced] Log database: ", NamedTextColor.GOLD)
+            sendResultFromAsync(sender, Component.text("[ShopRevanced] Log database: ", NamedTextColor.GOLD)
                     .append(Component.text(status.backend(), NamedTextColor.AQUA))
                     .append(Component.text(" | schema version: ", NamedTextColor.GOLD))
                     .append(Component.text(String.valueOf(status.schemaVersion()), NamedTextColor.AQUA)));
-            sender.sendMessage(Component.text("[ShopRevanced] Transactions stored: ", NamedTextColor.GOLD)
+            sendResultFromAsync(sender, Component.text("[ShopRevanced] Transactions stored: ", NamedTextColor.GOLD)
                     .append(Component.text(String.valueOf(status.transactions()), NamedTextColor.AQUA)));
-            sender.sendMessage(Component.text("[ShopRevanced] Actions stored: ", NamedTextColor.GOLD)
+            sendResultFromAsync(sender, Component.text("[ShopRevanced] Actions stored: ", NamedTextColor.GOLD)
                     .append(Component.text(String.valueOf(status.actions()), NamedTextColor.AQUA)));
         });
+    }
+
+    // Async result callbacks must not message players from an unowned thread; hand off to the owner scheduler like the rest of the plugin.
+    private void sendResultFromAsync(CommandSender sender, Component message) {
+        if (sender instanceof Player player) {
+            plugin.getFoliaLib().getScheduler().runAtEntity(player, task -> player.sendMessage(message));
+        } else {
+            sender.sendMessage(message);
+        }
     }
 
     @Override
