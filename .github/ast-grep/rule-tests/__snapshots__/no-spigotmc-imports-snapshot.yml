@@ -1,5 +1,11 @@
 id: no-spigotmc-imports
 snapshots:
+  "class T {\n  org.spigotmc.SpigotConfig config;\n}\n":
+    labels:
+    - source: org.spigotmc.SpigotConfig
+      style: primary
+      start: 12
+      end: 37
   "import org.spigotmc.SpigotConfig;\nclass T {}\n":
     labels:
     - source: import org.spigotmc.SpigotConfig;
