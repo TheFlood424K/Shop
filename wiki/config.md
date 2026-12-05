@@ -33,6 +33,7 @@
     * [destroyShopRequiresSneak](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#destroyShopRequiresSneak)
     * [playSounds](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#playSounds)
     * [playEffects](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#playEffects)
+    * [shopCreationTimeout](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#shopcreationtimeout)
     * [inverseComboShops](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#inverseComboShops)
     * [itemList](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#itemList)
     * [worldBlacklist](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#worldBlacklist)
@@ -48,6 +49,12 @@
     * [plotSquared](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#plotsquared)
     * [bolt.trustIntegration](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#bolt-trustintegration)
     * [blockProt.trustIntegration](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#blockprot-trustintegration)
+    * [cashierLock.trustIntegration](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#cashierlock-trustintegration)
+    * [griefprevention](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#griefprevention)
+    * [geyser](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#geyser)
+    * [land](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#land)
+    * [arclight](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#arclight)
+    * [residence](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#residence)
     * [hookTowny](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#hookTowny)
     * [dynmap-marker](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#dynmap-marker)
     * [bluemap-marker](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#bluemap-marker)
@@ -56,6 +63,8 @@
     * [displayMovementThreshold](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayMovementThreshold)
     * [maxShopDisplayDistance](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#maxShopDisplayDistance)
     * [shopSearchRadius](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#shopSearchRadius)
+    * [displayBatchSize](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayBatchSize)
+    * [displayBatchDelay](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayBatchDelay)
 * **Debug Tools**
     * [logLevel](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#logLevel)
     * [enableLogColor](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#enableLogColor)
@@ -901,6 +910,27 @@ When set to `false`:
 
 Visual effects help players quickly understand if their shop interaction was successful or not, especially in busy areas where chat messages might be missed. For servers running Minecraft versions before 1.9, this setting should be set to `false` as the particle API changed significantly in that version.
 
+## shopCreationTimeout
+This setting controls how many seconds a player has to complete shop creation before the process times out.
+```yaml
+shopCreationTimeout: 120
+```
+
+This setting defines the time limit for completing the shop creation process. It applies to both sign-based and chat-based creation methods.
+
+When set to a positive value:
+- Players have the specified number of seconds to complete all steps of shop creation
+- If the process is not completed within the timeout, it is automatically canceled
+- Players must start the creation process over from the beginning
+- The timeout prevents abandoned creation processes from lingering indefinitely
+
+Default is `120` seconds (2 minutes).
+
+### Recommendations
+- For beginner-friendly servers: Consider `180` or `300` seconds to give new players more time
+- For busy servers: `60-120` seconds prevents creation processes from clogging the system
+- The default of `120` seconds works well for most server configurations
+
 ## inverseComboShops
 This setting controls the layout of combo shop signs.
 ```yaml
@@ -1377,6 +1407,132 @@ If a player tries to create a shop on a container that is already protected by *
 - **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **Shop did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
 - **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
 
+## cashierLock.trustIntegration
+Controls the **CashierLock Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
+
+- **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If CashierLock considers the player allowed to open that protected container, Shop switches into **open-container mode**:
+  - The container opens normally.
+  - **No Shop click action / transaction is executed for that chest click.**
+  - The player is sent the "trusted open" message (`interaction.openTrusted`).
+- **When it triggers**:
+  - Only when **CashierLock is installed** (detected at startup), and this integration toggle is enabled.
+  - Only for **shop container clicks** (the shop chest/barrel/etc. click flow).
+  - Only when the container is **protected by CashierLock** and CashierLock reports the player can access it.
+
+For a full player/admin explanation (including troubleshooting), see: **[Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)**.
+
+```yaml
+cashierLock:
+  trustIntegration:
+    enabled: true
+```
+
+### Requirements
+- **CashierLock installed**: If CashierLock is not present, this setting has no effect.
+
+### How to disable (exact YAML)
+
+```yaml
+cashierLock:
+  trustIntegration:
+    enabled: false
+```
+
+Disabling this restores the "normal Shop behavior" for non-owners clicking shop containers (Shop will no longer use CashierLock trust to allow container opens).
+
+### Player-facing message (customizable)
+- **Message key**: `interaction.openTrusted` (in `chatConfig.yml`)
+- **Default text**:
+
+```yaml
+interaction:
+  openTrusted: "&7You have been trusted to open this shop by [owner]."
+```
+
+### Shop creation impact (protected chests)
+If a player tries to create a shop on a container that is already protected by **another** player (per CashierLock), Shop can deny creation and send:
+- **Message key**: `interaction_issue.createOtherPlayer` (in `chatConfig.yml`)
+- **Default text**: `&cYou are not allowed to create a shop on this chest.`
+
+### Troubleshooting quick notes
+- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **Shop did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
+- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
+
+## griefprevention
+Controls whether the Shop plugin integrates with **GriefPrevention3D** for claim-based shop protection and restrictions.
+
+```yaml
+griefprevention:
+  enabled: true
+```
+
+- When `true` (default): Shop will integrate with GriefPrevention3D when it is installed, respecting claims for shop creation and usage restrictions.
+- When `false`: Shop will not apply any GriefPrevention-based restrictions even if GriefPrevention is installed.
+
+### Requirements
+- GriefPrevention3D plugin must be installed on your server
+- The setting has no effect if GriefPrevention is not present
+
+## geyser
+Controls whether the Shop plugin integrates with **GeyserMC/Floodgate** for Bedrock Edition player support.
+
+```yaml
+geyser:
+  enabled: true
+```
+
+- When `true` (default): Shop will detect Geyser/Floodgate and apply Bedrock-specific compatibility handling (e.g., sign text rendering, Bedrock client quirks).
+- When `false`: Shop will not apply any Geyser-specific behavior even if Geyser is installed.
+
+### Requirements
+- GeyserMC/Floodgate plugin must be installed on your server
+- The setting has no effect if Geyser is not present
+
+## land
+Controls whether the Shop plugin integrates with **Lands** for land-based shop protection and restrictions.
+
+```yaml
+land:
+  enabled: true
+```
+
+- When `true` (default): Shop will integrate with Lands when it is installed, respecting land claims for shop creation and usage restrictions.
+- When `false`: Shop will not apply any Lands-based restrictions even if Lands is installed.
+
+### Requirements
+- Lands plugin must be installed on your server
+- The setting has no effect if Lands is not present
+
+## arclight
+Controls whether the Shop plugin integrates with **Arclight** for region-based shop protection.
+
+```yaml
+arclight:
+  enabled: true
+```
+
+- When `true` (default): Shop will integrate with Arclight when it is installed, respecting Arclight regions for shop creation and usage restrictions.
+- When `false`: Shop will not apply any Arclight-based restrictions even if Arclight is installed.
+
+### Requirements
+- Arclight plugin must be installed on your server
+- The setting has no effect if Arclight is not present
+
+## residence
+Controls whether the Shop plugin integrates with **Residence** for residence-based shop protection and restrictions.
+
+```yaml
+residence:
+  enabled: true
+```
+
+- When `true` (default): Shop will integrate with Residence when it is installed, respecting residences for shop creation and usage restrictions.
+- When `false`: Shop will not apply any Residence-based restrictions even if Residence is installed.
+
+### Requirements
+- Residence plugin must be installed on your server
+- The setting has no effect if Residence is not present
+
 ## hookTowny
 Controls whether the Shop plugin integrates with Towny for town-based shop protection.
 ```yaml
@@ -1497,6 +1653,13 @@ Shop automatically detects supported plugins, but each integration can be explic
 - `plotSquared.enabled` (default `true`)
 - `bolt.trustIntegration.enabled` (default `true`)
 - `blockProt.trustIntegration.enabled` (default `true`)
+- `cashierLock.trustIntegration.enabled` (default `true`)
+- `griefprevention.enabled` (default `true`)
+- `geyser.enabled` (default `true`)
+- `land.enabled` (default `true`)
+- `arclight.enabled` (default `true`)
+- `residence.enabled` (default `true`)
+- `hookTowny` (default `false`)
 
 # Shop Performance Optimizations
 
@@ -1653,6 +1816,55 @@ When set to `3` or higher:
 The shop search process is one of the most resource-intensive operations in the plugin, particularly on servers with thousands of shops. Each increment in radius exponentially increases the number of chunks that must be searched, which can significantly impact performance during shop interactions.
 
 The plugin uses highly optimized data structures to minimize this impact, but setting an appropriate `shopSearchRadius` is still crucial for maintaining server performance.
+
+## displayBatchSize
+Number of shop displays to process in a single batch when sending to a player.
+```yaml
+displayBatchSize: 10
+```
+
+This setting helps make shop displays appear more smoothly by sending them in smaller groups to each player. Lower values create a smoother experience but take longer to fully load all displays, while higher values load displays faster but may cause momentary client lag.
+
+When set to a lower value (like `5`):
+- Shop displays appear more gradually, creating a smoother visual experience
+- Takes longer for all shop displays to fully load for a player
+- Less likely to cause momentary client-side lag
+- Primarily affects client-side performance, not server performance
+
+When set to a higher value (like `15-20`):
+- All shop displays load faster for the player
+- May cause momentary client-side stuttering when many displays arrive at once
+- Better for players with high-end computers and fast connections
+- Primarily affects client-side performance, not server performance
+
+### Recommendations
+- For general gameplay: `10` (default) provides a good balance
+- For players with lower-end computers: `5-8` creates a smoother experience
+- For powerful gaming rigs: `15-20` loads displays faster
+
+## displayBatchDelay
+Delay between batches of shop displays in server ticks (20 ticks = 1 second).
+```yaml
+displayBatchDelay: 2
+```
+
+This setting controls how much time passes between sending each batch of displays to a player. Lower values make all displays appear faster but may cause client stuttering, while higher values create a smoother appearance but take longer to show all displays.
+
+When set to a lower value (like `1`):
+- All shop displays appear more quickly
+- May cause momentary client-side stuttering when batches arrive rapidly
+- Primarily affects client-side experience
+
+When set to a higher value (like `3`):
+- Shop displays appear more gradually with a smoother visual flow
+- Takes longer for all displays to fully load
+- Reduces the chance of client stuttering
+- Primarily affects client-side experience
+
+### Recommendations
+- For general gameplay: `2` (default) provides a good balance
+- For smoother appearance: `3` reduces stuttering at the cost of slightly slower loading
+- For faster display loading: `1` shows all displays quicker but may cause stuttering
 
 # Debug Tools
 
