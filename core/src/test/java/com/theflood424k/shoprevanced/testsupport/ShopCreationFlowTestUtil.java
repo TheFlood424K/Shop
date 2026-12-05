@@ -11,6 +11,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.Assertions;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
@@ -85,10 +86,82 @@ public final class ShopCreationFlowTestUtil {
             server.getScheduler().waitAsyncTasksFinished();
             created = plugin.getShopRevancedHandler().getShopByChest(chestBlock);
             if (created != null) {
-                return created;
+                break;
             }
         }
+        server.getScheduler().waitAsyncTasksFinished();
         return created;
+    }
+
+    /**
+     * Convenience overload matching the legacy Location-based chest-flow signature.
+     * <p>
+     * The creator is treated as an op ({@code creatorIsOp = true}), matching the
+     * behavior of the removed {@code ShopCreationChestTest.createShop} static helpers
+     * (which called {@code player.setOp(true)} internally).
+     */
+    public static AbstractShop createShop(
+            ServerMock server,
+            ShopRevanced plugin,
+            PlayerMock player,
+            World world,
+            Location chestLoc,
+            ItemStack item,
+            String type,
+            int amount,
+            String price
+    ) {
+        AbstractShop created = createShopViaChestFlow(server, plugin, player, world, chestLoc, item, type, amount, price, true);
+        drainCreationResult(player);
+        return created;
+    }
+
+    /**
+     * Convenience overload matching the legacy int-based chest-flow signature.
+     * <p>
+     * The creator is treated as an op ({@code creatorIsOp = true}), matching the
+     * behavior of the removed {@code ShopCreationChestTest.createShop} static helpers
+     * (which called {@code player.setOp(true)} internally).
+     */
+    public static AbstractShop createShop(
+            ServerMock server,
+            ShopRevanced plugin,
+            PlayerMock player,
+            World world,
+            int x,
+            int y,
+            int z,
+            ItemStack item,
+            String type,
+            int amount,
+            String price
+    ) {
+        return createShop(server, plugin, player, world, new Location(world, x, y, z), item, type, amount, price);
+    }
+
+    /**
+     * Mirrors the legacy {@code ShopCreationChestTest.createShop} post-creation protocol:
+     * drain the chat-queue leftovers (price prompt when queued, then the creation result)
+     * and assert the shop was actually created so no stale creation messages leak into
+     * the caller's assertions.
+     */
+    private static void drainCreationResult(PlayerMock player) {
+        String next = BaseMockBukkitTest.waitForNextMessage(player);
+        // The price prompt can still be queued (op players consume the admin dialog earlier
+        // during the flow); drain it before asserting the creation result.
+        if (next != null && next.contains("Enter in chat the price")) {
+            next = BaseMockBukkitTest.waitForNextMessage(player);
+        }
+        Assertions.assertNotNull(next, "Player should be sent the shop creation result");
+        Assertions.assertTrue(
+                next.contains("You have created a shop"),
+                "Expected shop creation success message, got: " + next
+        );
+        Assertions.assertEquals(
+                null,
+                player.nextMessage(),
+                "Player should not have any more messages after shop creation"
+        );
     }
 }
 

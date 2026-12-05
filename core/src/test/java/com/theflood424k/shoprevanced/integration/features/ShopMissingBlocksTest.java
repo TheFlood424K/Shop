@@ -4,6 +4,7 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import com.theflood424k.shoprevanced.util.PricePair;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -91,7 +92,7 @@ public class ShopMissingBlocksTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create a valid ShopRevanced via chest flow helper so it is registered
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 12, 65, 12, new org.bukkit.inventory.ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 12, 65, 12, new org.bukkit.inventory.ItemStack(Material.DIRT), "sell", 8, "1");
         assertNotNull(shop);
         Location signLoc = shop.getSignLocation();
         assertNotNull(getPlugin().getShopRevancedHandler().getShop(signLoc), "ShopRevanced should be registered");
@@ -115,7 +116,7 @@ public class ShopMissingBlocksTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create a valid ShopRevanced first so construction succeeds and it is registered
-        AbstractShop realShop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 44, 65, 12, new org.bukkit.inventory.ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop realShop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 44, 65, 12, new org.bukkit.inventory.ItemStack(Material.DIRT), "sell", 8, "1");
         assertNotNull(realShop);
         Location originalSignLoc = realShop.getSignLocation();
         assertNotNull(getPlugin().getShopRevancedHandler().getShop(originalSignLoc), "ShopRevanced should be registered prior to test");

@@ -3,6 +3,7 @@ package com.theflood424k.shoprevanced.integration.features;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -36,75 +37,7 @@ public class ShopCreationChestTest extends BaseMockBukkitTest {
     AbstractShop createShop(PlayerMock player, World world, int x, int y, int z, ItemStack item, String type, int amount, String price) {
         ServerMock server = getServer();
         ShopRevanced plugin = getPlugin();
-        return createShop(server, plugin, player, world, new Location(world, x, y, z), item, type, amount, price);
-    }
-    static AbstractShop createShop(ServerMock server, ShopRevanced plugin, PlayerMock player, World world, int x, int y, int z, ItemStack item, String type, int amount, String price) {
-        return createShop(server, plugin, player, world, new Location(world, x, y, z), item, type, amount, price);
-    }
-    static AbstractShop createShop(ServerMock server, ShopRevanced plugin, PlayerMock player, World world, Location chestLoc, ItemStack item, String type, int amount, String price) {
-
-        player.setOp(true);
-
-        // Enable chest creation
-        setConfig("allowCreateMethodChest", true);
-
-        // Place chest with free space to the NORTH for sign placement
-        Block chestBlock = world.getBlockAt(chestLoc);
-        chestBlock.setType(Material.CHEST);
-        // Ensure the block to the NORTH is air so sign can be placed
-        world.getBlockAt(chestLoc.clone().add(0, 0, -1)).setType(Material.AIR);
-        // Stub sign-face calculation to avoid MockBukkit material checks
-        stubCalculateBlockFaceForSign(BlockFace.NORTH);
-
-        // Start creation by sneaking and left-clicking the chest with an item in hand
-        player.setSneaking(true);
-        player.getInventory().setItemInMainHand(item);
-        PlayerInteractEvent startCreate = new PlayerInteractEvent(
-                player,
-                Action.LEFT_CLICK_BLOCK,
-                item,
-                chestBlock,
-                BlockFace.NORTH,
-                EquipmentSlot.HAND
-        );
-        server.getPluginManager().callEvent(startCreate);
-        server.getScheduler().performTicks(20);
-        String msg = waitForNextMessage(player);
-        assertEquals("§eTo set up your shop, please type your responses in chat when prompted.", msg, "Player should be sent dialog to set up ShopRevanced");
-        msg = waitForNextMessage(player);
-        assertTrue(msg.contains("§eEnter in chat what to do with"), "Player should be sent dialog for ShopRevanced type");
-        assertTrue(msg.contains("(s)§b §7("), "Player should be sent dialog for ShopRevanced type");
-        msg = player.nextMessage();
-        if (msg != null) {
-            assertEquals("§7(Adding §eadmin §7will make the shop unlimited stock.)", msg, "Player should be sent admin dialog if player is op");
-        }
-        assertEquals(null, player.nextMessage(), "Player should not have any more messages");
-
-        // Provide chat inputs to finish the creation process
-        // Step 1: ShopRevanced type (SELL). Use the localized creation word to ensure parsing works.
-        sendChatMessage(player, type);
-        // Step 2: Item amount
-        msg = waitForNextMessage(player);
-        assertTrue(msg.contains("§eEnter in chat the amount of"), "Player should be sent dialog for amount");
-        assertTrue(msg.contains("(s)§b §eyou want to sell per transaction."), "Player should be sent dialog for amount");
-        sendChatMessage(player, amount + "");
-        // Step 3: Price
-        msg = waitForNextMessage(player);
-        assertTrue(msg.contains("§eEnter in chat the price you will sell"), "Player should be sent dialog for price");
-        sendChatMessage(player, price);
-        msg = waitForNextMessage(player);
-        assertTrue(msg.contains("§eYou have created a shop that sells §6"), "Player should be sent dialog for successfully setup ShopRevanced");
-
-        // Assert: ShopRevanced created and initialized (attached to the chest)
-        AbstractShop created = plugin.getShopRevancedHandler().getShopByChest(chestBlock);
-        assertNotNull(created, "ShopRevanced should be created via chest flow");
-        assertTrue(created.isInitialized(), "ShopRevanced should be initialized after chat steps");
-        assertNotNull(created.getItemStack(), "ShopRevanced item should be set");
-        assertEquals(null, player.nextMessage(), "Player should not have any more messages");
-        assertEquals(item.getType(), created.getItemStack().getType());
-        // wait for all async tasks to complete
-        server.getScheduler().waitAsyncTasksFinished();
-        return created;
+        return ShopCreationFlowTestUtil.createShop(server, plugin, player, world, x, y, z, item, type, amount, price);
     }
 
     @Test
@@ -159,7 +92,7 @@ public class ShopCreationChestTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Arrange: an existing ShopRevanced on a chest
-        AbstractShop existing = createShop(server, getPlugin(), player, world, 50, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop existing = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 50, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
         assertNotNull(existing);
 
         // Act: attempt to start a new creation on the same chest via interact
