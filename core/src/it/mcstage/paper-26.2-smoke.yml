@@ -1,0 +1,50 @@
+# Shop Paper 26.2 smoke tier for the mcstage CLI (mcstage 0.56.0).
+#
+# Purpose: cheap real-server gate — boot the real Paper 26.2 server with the Shop distribution
+# jar installed, verify the plugin enables and answers one admin console command. Smoke only;
+# the lag/stall/recovery gates live in folia-stress.yml (run by the -Pstress profile).
+#
+# Run via: mvn -pl core -am -Pplatform-smoke integration-test
+# (one exec:exec execution per scenario, working directory = core module dir so the plugin glob
+# below resolves; report: core/target/mcstage-reports/paper-26.2-smoke.xml, instances:
+# core/target/mcstage-work-paper-26.2). -Dexec.skip=true skips the smoke executions.
+#
+# Dist-jar prerequisite: the glob points at the shaded Paper distribution jar produced by
+# `mvn -pl dist -am package` (shop-dist redirects its build directory to <root>/target and names
+# the jar Shop-<version>.jar).
+#
+# Verified CLI facts relied on (mcstage 0.56.0; see folia-stress.yml for the full list):
+# - JUnit XML is requested with `--format junit -o <path>` (there is no --junit flag on `test`);
+#   exit codes 0 = pass, 1 = scenario failure, 2 = setup error, and exec:exec fails the Maven
+#   build on any non-zero exit (no successCodes relaxation needed).
+# - The `enabled:` step only sees console output emitted after the ready line ("Done (...)!"),
+#   because the runner consumes the stream while waiting for ready; boot-time enable assertions
+#   therefore go through `file-contains`, which re-reads the whole log file on every poll.
+# - mcstage downloads and sha256-verifies the server jar itself on first run (its own cache,
+#   not the repo's shop-it pre-warm cache).
+#
+# "Enabling Shop v" is a deliberate prefix match: it survives plugin version bumps (the stress
+# scenario pins the exact version; these smoke scenarios prefer the resilient prefix).
+name: Shop Paper 26.2 enable and console smoke
+platforms: [paper]
+versions: ["26.2"]
+memory: 2G
+plugins:
+  - ../target/Shop-*.jar
+forbid:
+  - "Could not load 'plugins"
+  - re:Fatal exception ticking region
+  - re:Unsupported API version
+timeout: 1m
+steps:
+  # Shop enables during boot, before the ready line: "[Shop] Enabling Shop v<version>".
+  - file-contains: "logs/latest.log"
+    match: Enabling Shop v
+    timeout: 1m
+  # Shop copies config.yml into plugins/Shop/ on first load (ConfigManager).
+  - file-exists: "plugins/Shop/config.yml"
+  # Console admin path that works on a fresh empty install with no economy.
+  - send: "shop reload"
+  - expect: "[ShopRevanced] Reloaded plugin."
+  # Let it tick for a moment, so anything forbidden has a chance to appear.
+  - wait: 5s
