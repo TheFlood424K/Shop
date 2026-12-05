@@ -21,3 +21,5 @@ summary.md
 /.github/modernize
 job_logs.txt
 /.worktrees/
+# Testify harness server-jar cache (hardcoded 2.0.0 default under core/build, re-downloads on demand)
+core/build
