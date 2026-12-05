@@ -6,6 +6,7 @@ import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.ShopActionType;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.TestReflection;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -45,13 +46,7 @@ public class FoliaAsyncWorldAccessTest extends BaseMockBukkitTest {
         assertNotNull(logHandler);
 
         // Enable logging to exercise the async DB paths that were fixed
-        try {
-            java.lang.reflect.Field enabledField = LogHandler.class.getDeclaredField("enabled");
-            enabledField.setAccessible(true);
-            enabledField.set(logHandler, true);
-        } catch (Exception e) {
-            // If reflection fails, tests may still need to work
-        }
+        TestReflection.setField(logHandler, "enabled", true);
 
         // This should not throw "Cannot read world asynchronously"
         assertDoesNotThrow(() -> {
@@ -85,13 +80,7 @@ public class FoliaAsyncWorldAccessTest extends BaseMockBukkitTest {
         assertNotNull(logHandler);
 
         // Enable logging to exercise the async DB paths that were fixed
-        try {
-            java.lang.reflect.Field enabledField = LogHandler.class.getDeclaredField("enabled");
-            enabledField.setAccessible(true);
-            enabledField.set(logHandler, true);
-        } catch (Exception e) {
-            // If reflection fails, tests may still need to work
-        }
+        TestReflection.setField(logHandler, "enabled", true);
 
         // This should not throw "Cannot read world asynchronously" - testing DESTROY action type
         assertDoesNotThrow(() -> {
@@ -125,13 +114,7 @@ public class FoliaAsyncWorldAccessTest extends BaseMockBukkitTest {
         assertNotNull(logHandler);
 
         // Enable logging to exercise the async DB paths that were fixed
-        try {
-            java.lang.reflect.Field enabledField = LogHandler.class.getDeclaredField("enabled");
-            enabledField.setAccessible(true);
-            enabledField.set(logHandler, true);
-        } catch (Exception e) {
-            // If reflection fails, tests may still need to work
-        }
+        TestReflection.setField(logHandler, "enabled", true);
 
         // Test that logAction does not crash when shop's world becomes null
         // by temporarily setting world to null on the sign location
@@ -168,13 +151,7 @@ public class FoliaAsyncWorldAccessTest extends BaseMockBukkitTest {
         assertNotNull(logHandler);
 
         // Enable logging to exercise the async DB paths that were fixed
-        try {
-            java.lang.reflect.Field enabledField = LogHandler.class.getDeclaredField("enabled");
-            enabledField.setAccessible(true);
-            enabledField.set(logHandler, true);
-        } catch (Exception e) {
-            // If reflection fails, tests may still need to work
-        }
+        TestReflection.setField(logHandler, "enabled", true);
 
         assertDoesNotThrow(() -> {
             logHandler.logTransaction(player, shop, ShopType.SELL, 10.0, 1);
