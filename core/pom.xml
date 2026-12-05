@@ -698,6 +698,117 @@
                 </plugins>
             </build>
         </profile>
+
+        <!--
+            Real-server platform smoke tier. Inactive unless explicitly selected with
+            -Pplatform-smoke, so the default build never invokes mcstage. Each execution boots the
+            real server (Paper 26.2, Paper 26.3, Folia 26.3) with the matching Shop distribution
+            jar installed and verifies plugin enable plus one console round-trip. Cheap smoke
+            complement to the -Pstress Folia lag/stall tier and the -Pit Testify smoke tier;
+            scenarios live in src/it/mcstage/*-smoke.yml. Runs sequentially in declaration order.
+        -->
+        <profile>
+            <id>platform-smoke</id>
+            <properties>
+                <!-- Cached mcstage CLI (built from source); overridable for CI. -->
+                <shop.smoke.mcstage.jar>${user.home}/.cache/shop-it/bin/mcstage-0.56.0.jar</shop.smoke.mcstage.jar>
+                <!-- exec-maven-plugin pinned here (parent does not manage it) to keep the smoke tier self-contained.
+                     Same value as -Pstress; duplicate definitions across both opt-in profiles are harmless. -->
+                <exec.plugin.version>3.8.0</exec.plugin.version>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- exec:exec fails the Maven build on any non-zero mcstage exit
+                         (1 = scenario failure, 2 = setup error); no successCodes relaxation. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>mcstage-paper-26.2-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <!-- Core module dir: the scenarios' ../target plugin
+                                         globs resolve against the process working directory. -->
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/paper-26.2-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <!-- Separate work directory per scenario so parallel CI stages
+                                             or partial reruns cannot collide. -->
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-paper-26.2</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/paper-26.2-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>mcstage-paper-26.3-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/paper-26.3-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-paper-26.3</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/paper-26.3-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>mcstage-folia-26.3-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/folia-26.3-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-folia-26.3</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/folia-26.3-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>
