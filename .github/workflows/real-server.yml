@@ -1,0 +1,113 @@
+name: Real-Server Tiers
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-server-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # mcstage v0.56.0 has no release JAR assets; CI builds from the pinned source tag.
+  MCSTAGE_VERSION: v0.56.0
+  MCSTAGE_REPO: https://github.com/SalyyS1/mcstage.git
+  # DivineMC pins resolved via mcjars.app v2 API (bxteam.org is the publisher; SPA, no GH releases).
+  # If mcjars.app is unreachable in CI, drop the DivineMC IT from this schedule and keep it local-only.
+  DIVINEMC_262_URL: https://files.mcjars.app/divinemc/26.2/19/server.jar
+  DIVINEMC_262_SHA: b6422daaad4c8c56e46c5db579cefce369c323f5154250d9151fcf99fec8cb38
+  DIVINEMC_263_URL: https://files.mcjars.app/divinemc/26.3/12/server.jar
+  DIVINEMC_263_SHA: 57650f5427d441d1e1bc120c1cae19e9d7bc47a2bfc128804cfbcf354dfa6fdd
+
+jobs:
+  real-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21 (mcstage build toolchain)
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Build mcstage CLI from pinned source tag
+        run: |
+          git clone --depth 1 --branch "${MCSTAGE_VERSION}" "${MCSTAGE_REPO}" /tmp/mcstage-src
+          cd /tmp/mcstage-src
+          ./gradlew build -x test
+          echo "MCSTAGE_JAR=$(ls build/libs/*.jar | head -1)" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 25 (Shop build + test runtime)
+        uses: actions/setup-java@v6.3.0
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Restore Gradle + mcstage server caches
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            ~/.gradle
+            ~/.mcstage
+          key: real-server-${{ env.MCSTAGE_VERSION }}-${{ runner.os }}
+          restore-keys: |
+            real-server-${{ env.MCSTAGE_VERSION }}-${{ runner.os }}-
+
+      - name: Download + verify DivineMC 26.2 server jar
+        run: |
+          mkdir -p ~/.cache/shop-it/servers
+          curl -fsSL --retry 3 -o /tmp/divinemc-26.2.jar "${DIVINEMC_262_URL}"
+          echo "${DIVINEMC_262_SHA}  /tmp/divinemc-26.2.jar" | sha256sum -c -
+          cp /tmp/divinemc-26.2.jar ~/.cache/shop-it/servers/divinemc-26.2-ci.jar
+
+      - name: Download + verify DivineMC 26.3 server jar
+        run: |
+          curl -fsSL --retry 3 -o /tmp/divinemc-26.3.jar "${DIVINEMC_263_URL}"
+          echo "${DIVINEMC_263_SHA}  /tmp/divinemc-26.3.jar" | sha256sum -c -
+          cp /tmp/divinemc-26.3.jar ~/.cache/shop-it/servers/divinemc-26.3-ci.jar
+
+      - name: Package dist + dist-folia jars (skip tests)
+        run: ./mvnw -B -pl dist,dist-folia -am package -DskipTests
+
+      - name: Real-server smoke IT tier (-Pit: Testify Paper + DivineMC 26.3)
+        run: ./mvnw -B -pl core -am -Pit verify -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.3-ci.jar"
+
+      - name: Real-server smoke IT tier (-Pit: DivineMC 26.2 only)
+        run: ./mvnw -B -pl core -am -Pit verify -Dit.test=DivineMcSmokeIT -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.2-ci.jar"
+
+      - name: Real-server Folia stress tier (-Pstress)
+        run: ./mvnw -B -pl core -am -Pstress verify -Dshop.stress.mcstage.jar="${MCSTAGE_JAR}"
+
+      - name: Real-server platform smoke tier (-Pplatform-smoke)
+        run: ./mvnw -B -pl core -am -Pplatform-smoke verify -Dshop.smoke.mcstage.jar="${MCSTAGE_JAR}"
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: real-server-reports
+          path: |
+            core/target/mcstage-reports/*.xml
+            core/target/testify-*/**
+          retention-days: 30
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: real-server-logs
+          path: |
+            core/target/testify-*/server.log
+            core/target/testify-*/server-latest.log
+            core/target/mcstage-work-*/**
+          retention-days: 30
