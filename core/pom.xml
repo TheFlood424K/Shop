@@ -558,6 +558,89 @@
                 </plugins>
             </build>
         </profile>
+
+        <!--
+            Real-server integration tests. Inactive unless explicitly selected with -Pit,
+            so the default build resolves no integration-test toolkit and compiles no ITs.
+        -->
+        <profile>
+            <id>it</id>
+            <properties>
+                <!-- Paper server builds used by the integration-test harness. -->
+                <shop.it.paper.version>26.3.build.253-stable</shop.it.paper.version>
+                <shop.it.paper.baseline.version>26.2.build.135-stable</shop.it.paper.baseline.version>
+                <!-- Shared server JAR cache; documented hook, harmless while unused. -->
+                <shop.it.server.cache>${user.home}/.cache/shop-it/servers</shop.it.server.cache>
+                <!-- Records the orchestrator-approved EULA acceptance for managed test servers
+                     (Minecraft EULA, https://aka.ms/MinecraftEULA); flip to false to refuse booting managed servers. -->
+                <shop.it.accept.eula>true</shop.it.accept.eula>
+            </properties>
+            <dependencies>
+                <!--
+                    JUnit Platform toolkit for real-server ITs (Kotlin stdlib arrives transitively).
+                    New-test-framework manifest change; justification is documented in the PR.
+                -->
+                <dependency>
+                    <groupId>lol.simeon</groupId>
+                    <artifactId>testify-junit</artifactId>
+                    <version>2.0.0</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <!-- Adds src/it/java as a test source root only under -Pit; IT sources are
+                         isolated from the default test root so the default build never compiles
+                         or resolves them. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.9.0</version>
+                        <executions>
+                            <execution>
+                                <id>add-it-test-source</id>
+                                <phase>generate-test-sources</phase>
+                                <goals>
+                                    <goal>add-test-source</goal>
+                                </goals>
+                                <configuration>
+                                    <sources>
+                                        <source>src/it/java</source>
+                                    </sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- Failsafe rides the surefire release train; ${surefire.plugin.version} is 3.6.1 (root pom). -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <version>${surefire.plugin.version}</version>
+                        <configuration>
+                            <includes>
+                                <include>**/*IT.java</include>
+                            </includes>
+                            <parallel>none</parallel>
+                            <forkCount>1</forkCount>
+                            <reuseForks>true</reuseForks>
+                            <systemPropertyVariables>
+                                <shop.it.plugin.jar>${project.build.directory}/${project.build.finalName}.jar</shop.it.plugin.jar>
+                                <shop.it.accept.eula>${shop.it.accept.eula}</shop.it.accept.eula>
+                            </systemPropertyVariables>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>
