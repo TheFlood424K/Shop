@@ -641,6 +641,63 @@
                 </plugins>
             </build>
         </profile>
+
+        <!--
+            Real-server Folia stress tier. Inactive unless explicitly selected with -Pstress, so
+            the default build never invokes mcstage. Runs the cached mcstage CLI against a Folia
+            26.2 scenario that boots the real Folia server with the Shop Folia distribution jar
+            installed, injects synthetic multi-region lag, and asserts on stall budgets and region
+            recovery. Complements (does not replace) the -Pit Testify smoke tier.
+        -->
+        <profile>
+            <id>stress</id>
+            <properties>
+                <!-- Cached mcstage CLI (built from source); overridable for CI. -->
+                <shop.stress.mcstage.jar>${user.home}/.cache/shop-it/bin/mcstage-0.56.0.jar</shop.stress.mcstage.jar>
+                <!-- exec-maven-plugin pinned here (parent does not manage it) to keep the stress tier self-contained. -->
+                <exec.plugin.version>3.8.0</exec.plugin.version>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- exec:exec fails the Maven build on any non-zero mcstage exit
+                         (1 = scenario failure, 2 = setup error); no successCodes relaxation. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>mcstage-folia-stress</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <!-- Core module dir: the scenario's ../target/dist-folia plugin
+                                         glob resolves against the process working directory. -->
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.stress.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/folia-stress.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/folia-stress.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 
 </project>
