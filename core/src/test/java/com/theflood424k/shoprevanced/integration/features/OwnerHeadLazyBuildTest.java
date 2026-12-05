@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.integration.features;
 
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.inventory.ItemStack;
@@ -27,8 +28,8 @@ public class OwnerHeadLazyBuildTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
 
-        ShopCreationChestTest.createShop(server, getPlugin(), player, world, 40, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
-        ShopCreationChestTest.createShop(server, getPlugin(), player, world, 42, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 40, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 42, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         assertTrue(playerHeads().isEmpty(), "No owner head should be built while shops are added");
 
