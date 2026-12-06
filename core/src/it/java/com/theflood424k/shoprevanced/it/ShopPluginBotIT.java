@@ -182,6 +182,9 @@ class ShopPluginBotIT {
 
     private void sleep(Duration d) {
         try {
+            // Real-time pacing between bot protocol actions; condition waits
+            // are BotAssertions' timeout polling, not sleeps.
+            // ast-grep-ignore: test-no-thread-sleep
             Thread.sleep(d.toMillis());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
