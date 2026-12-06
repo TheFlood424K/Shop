@@ -1,11 +1,11 @@
 ---
 name: shop-plugin-development
-description: Develop, test, and review Shop v2.0 Paper/Folia plugin changes using the repository's Java 25, atomic-transaction, Adventure, Folia ownership, soft-integration, and release conventions.
+description: Develop, test, and review ShopRevanced Paper/Folia plugin changes using the repository's Java 25, atomic-transaction, Adventure, Folia ownership, soft-integration, and release conventions.
 ---
 
 # Shop plugin development
 
-Use this skill for implementation, bug fixing, integration work, focused testing, and review of Shop v2.0 code.
+Use this skill for implementation, bug fixing, integration work, focused testing, and review of ShopRevanced code.
 
 ## Load the repository guidance
 
