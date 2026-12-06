@@ -1,4 +1,4 @@
-name: CI
+name: ShopRevanced CI
 
 on:
   push:
@@ -30,6 +30,11 @@ jobs:
         with:
           fetch-depth: 0  # Full history for diff coverage against the base branch
 
+      - name: CI branding guard
+        run: |
+          chmod +x .github/scripts/ci-branding-guard.sh
+          .github/scripts/ci-branding-guard.sh
+
       - name: Set up JDK
         uses: actions/setup-java@v6.3.0
         with:
@@ -59,8 +64,8 @@ jobs:
           NEW_VERSION="${CURRENT_VERSION}-${COMMIT_HASH}"
 
           echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
-          echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
-          echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
+          echo "JAR_FILENAME=ShopRevanced-${NEW_VERSION}.jar" >> $GITHUB_ENV
+          echo "DEBUG_JAR_FILENAME=ShopRevanced-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
 
       - name: Generate Maven toolchains.xml (JDK 25)
         run: |
@@ -255,7 +260,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ env.JAR_FILENAME }}
-          path: target/Shop-*.jar
+          path: target/ShopRevanced-*.jar
 
       - name: Upload Debug Artifact
         id: upload-shop-debug-jar
@@ -263,7 +268,7 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ${{ env.DEBUG_JAR_FILENAME }}
-          path: target/debug/Shop-Debug-*.jar
+          path: target/debug/ShopRevanced-Debug-*.jar
 
       - name: Upload diff-cover HTML artifact
         id: upload-diff-cover

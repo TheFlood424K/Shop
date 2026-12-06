@@ -1,4 +1,4 @@
-name: Release
+name: ShopRevanced Release
 
 on:
   workflow_dispatch:
@@ -55,7 +55,7 @@ jobs:
           ARTIFACTS_JSON="$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
             --paginate \
-            --jq '.artifacts[] | select(.expired == false and (.name | startswith("shop-")) and (.name | endswith(".jar")))')"
+            --jq '.artifacts[] | select(.expired == false and (.name | startswith("ShopRevanced-")) and (.name | endswith(".jar")))')"
 
           ARTIFACT_COUNT="$(printf '%s' "$ARTIFACTS_JSON" | jq -s 'length')"
           if [[ "$ARTIFACT_COUNT" -ne 1 ]]; then
@@ -69,7 +69,7 @@ jobs:
           DEBUG_ARTIFACTS_JSON="$(gh api \
             "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
             --paginate \
-            --jq '.artifacts[] | select(.expired == false and (.name | startswith("Shop-Debug-")) and (.name | endswith(".jar")))')"
+            --jq '.artifacts[] | select(.expired == false and (.name | startswith("ShopRevanced-Debug-")) and (.name | endswith(".jar")))')"
 
           DEBUG_ARTIFACT_COUNT="$(printf '%s' "$DEBUG_ARTIFACTS_JSON" | jq -s 'length')"
           if [[ "$DEBUG_ARTIFACT_COUNT" -gt 1 ]]; then
@@ -125,7 +125,7 @@ jobs:
           fi
 
           SHORT_SHA="${SOURCE_SHA:0:7}"
-          EXPECTED_ARTIFACT="shop-${SOURCE_REVISION}-${SHORT_SHA}.jar"
+          EXPECTED_ARTIFACT="ShopRevanced-${SOURCE_REVISION}-${SHORT_SHA}.jar"
           if [[ "$ARTIFACT_NAME" != "$EXPECTED_ARTIFACT" ]]; then
             echo "Artifact $ARTIFACT_NAME does not match the expected build artifact $EXPECTED_ARTIFACT." >&2
             exit 1
@@ -136,8 +136,8 @@ jobs:
             echo "source_revision=$SOURCE_REVISION"
             echo "short_sha=$SHORT_SHA"
             echo "tag=$TAG"
-            echo "jar_name=Shop-${SOURCE_REVISION}-${SHORT_SHA}.jar"
-            echo "debug_jar_name=Shop-Debug-${SOURCE_REVISION}-${SHORT_SHA}.jar"
+            echo "jar_name=ShopRevanced-${SOURCE_REVISION}-${SHORT_SHA}.jar"
+            echo "debug_jar_name=ShopRevanced-Debug-${SOURCE_REVISION}-${SHORT_SHA}.jar"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download latest artifact
@@ -166,7 +166,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          mapfile -t JARS < <(find release-files -type f -name 'Shop-*.jar' -print)
+          mapfile -t JARS < <(find release-files -type f -name 'ShopRevanced-*.jar' -print)
           if [[ "${#JARS[@]}" -ne 1 ]]; then
             echo "Expected exactly one distribution JAR, found ${#JARS[@]}." >&2
             exit 1
@@ -190,7 +190,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          mapfile -t DEBUG_JARS < <(find release-debug-files -type f -name 'Shop-Debug-*.jar' -print)
+          mapfile -t DEBUG_JARS < <(find release-debug-files -type f -name 'ShopRevanced-Debug-*.jar' -print)
           if [[ "${#DEBUG_JARS[@]}" -ne 1 ]]; then
             echo "Expected exactly one debug distribution JAR, found ${#DEBUG_JARS[@]}." >&2
             exit 1
@@ -293,7 +293,7 @@ jobs:
             CHANGELOG.md \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "Shop $TAG" \
+            --title "ShopRevanced $TAG" \
             --notes-file CHANGELOG.md \
             --latest
 
