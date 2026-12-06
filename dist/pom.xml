@@ -20,7 +20,7 @@
 
     <build>
         <directory>../target</directory>
-        <finalName>Shop-${project.version}</finalName>
+        <finalName>ShopRevanced-${project.version}</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
