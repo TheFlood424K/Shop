@@ -34,35 +34,28 @@ $patterns = @{
   'Shop-<digit> JAR'    = 'Shop-[0-9]'
 }
 
-# allowlist: file path -> reason
+# allowlist: file path -> reason. Kept minimal: the docs were rebranded, so
+# only the historical wuniq records still legitimately contain legacy strings.
 $allowlist = @{
-  'README.md' = 'Credits to original Shop by SnowGears; SpigotMC #9628 link; upstream snowgears/Shop issue link; bStats plugin ID 35542; Discord link; repo name TheFlood424K/Shop; v2.0 migration docs'
-  'wiki/home.md' = 'v2.0 modernization docs; SnowGears credits; SpigotMC #9628 link; Discord link; repo name TheFlood424K/Shop'
-  'wiki/worldguard.md' = 'v2.0 integration documentation'
-  'wiki/trust-players.md' = 'v2.0 feature documentation'
-  'wiki/player-instructions.md' = 'v2.0 feature documentation'
-  'wiki/permissions.md' = 'v2.0 permissions documentation'
-  'wiki/metrics.md' = 'v2.0 metrics; bStats plugin ID 35542'
-  'wiki/languageConfigs.md' = 'v2.0 text-formatting documentation'
-  'wiki/config.md' = 'v2.0 config documentation; repo name TheFlood424K/Shop'
-  'wiki/ast-grep.md' = 'v2.0 static-analysis documentation'
-  'MIGRATION_PLAN.md' = 'v2.0 modernization migration plan'
-  'CONTRIBUTING.md' = 'v2.0 contribution guide; repo name TheFlood424K/Shop; upstream snowgears/Shop issue link'
-  '.wuniq/config.yaml' = 'v2.0 migration line; repo name TheFlood424K/Shop'
-  'Shop.wuniq' = 'v2.0 migration line; project name ShopRevanced; repo name TheFlood424K/Shop'
-  '.github/agents/shop-implementer.agent.md' = 'Shop v2.0 agent role description'
-  '.github/agents/shop-qa.agent.md' = 'Shop v2.0 agent role description'
-  '.github/agents/shop-reviewer.agent.md' = 'Shop v2.0 agent role description'
-  '.cursor/rules/shop-codequality.mdc' = 'Shop v2.0 code-quality guidelines'
-  '.github/skills/shop-plugin-development/SKILL.md' = 'Shop v2.0 skill description for the modernized codebase'
-  'PROJECT_BRIEF.md' = 'v2.0 project brief documenting the modernization release line'
+  '.wuniq/config.yaml' = 'historical wuniq migration line record (line: v2.0), kept verbatim'
+  'Shop.wuniq' = 'historical wuniq migration line record (line: v2.0), kept verbatim'
 }
+
+# The guard scripts contain the guarded strings in their own pattern
+# definitions and messages; exclude them from the scan.
+$selfScripts = @(
+  '.github/scripts/ci-branding-guard.ps1',
+  '.github/scripts/ci-branding-guard.sh'
+)
 
 $failures = 0
 
 # Tracked files only (excludes untracked build output and .git).
 $tracked = git ls-files
 foreach ($file in $tracked) {
+  if ($selfScripts -contains $file) {
+    continue
+  }
   if ($allowlist.ContainsKey($file)) {
     continue
   }
