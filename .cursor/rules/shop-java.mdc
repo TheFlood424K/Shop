@@ -1,5 +1,5 @@
 ---
-description: Shop-specific Java production and test guidance
+description: ShopRevanced-specific Java production and test guidance
 globs: "core/src/**/*.java"
 alwaysApply: false
 ---
@@ -10,7 +10,7 @@ For production Java, read and follow `.github/instructions/core-java.instruction
 For Java tests, also read and follow `.github/instructions/core-tests.instructions.md`.
 Do not duplicate those scoped rules here; update their canonical source when project-specific guidance changes.
 
-## Shop-Specific Java Rules
+## ShopRevanced-Specific Java Rules
 
 - Use Adventure `Component` for all user-facing text (no Bungee chat)
 - Use Folia-safe scheduling for world, block, sign, and region-sensitive operations

@@ -12,8 +12,8 @@
     <artifactId>shop-debug</artifactId>
 
     <!--
-        Developer debug tooling. This module is compiled only into the Shop-Debug
-        distribution (dist-debug); the production Shop jar never contains its classes.
+        Developer debug tooling. This module is compiled only into the ShopRevanced-Debug
+        distribution (dist-debug); the production ShopRevanced jar never contains its classes.
     -->
 
     <dependencies>

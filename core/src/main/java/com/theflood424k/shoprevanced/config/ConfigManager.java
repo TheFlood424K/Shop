@@ -780,7 +780,7 @@ public class ConfigManager {
     }
 
     /**
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
      * @return whether players may use their own shops
      */
@@ -790,7 +790,7 @@ public class ConfigManager {
     }
 
     /**
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
      * @return whether verbose transaction diagnostics are enabled
      */
@@ -800,7 +800,7 @@ public class ConfigManager {
     }
 
     /**
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
      * @return the shop creation cooldown in milliseconds
      */
@@ -810,7 +810,7 @@ public class ConfigManager {
     }
 
     /**
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link com.theflood424k.shoprevanced.debug.DebugBridge#get()} instead.
      * @return whether every shop is force-resaved after loading
      */

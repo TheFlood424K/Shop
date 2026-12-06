@@ -1,6 +1,6 @@
-# Shop v2.0 Permissions
+# ShopRevanced Permissions
 
-Shop permissions are unchanged in structure from earlier releases, but the v2.0 permission model is evaluated on PaperMC 26.2+, DivineMC, and Folia.
+ShopRevanced permissions are unchanged in structure from earlier releases, but the 1.12.0 permission model is evaluated on PaperMC 26.2+, DivineMC, and Folia.
 
 ## Enable Permission Checks
 
@@ -10,7 +10,7 @@ Set `usePermissions` to `true` in `config.yml`:
 usePermissions: true
 ```
 
-When permission checks are enabled, Shop grants no access by default except to operators and other players who have been given the relevant nodes. When `usePermissions` is `false`, Shop's permission restrictions are disabled.
+When permission checks are enabled, ShopRevanced grants no access by default except to operators and other players who have been given the relevant nodes. When `usePermissions` is `false`, ShopRevanced's permission restrictions are disabled.
 
 Protection plugins can impose additional restrictions. For example, WorldGuard region flags may block shop creation or use even when the player has the appropriate Shop permission.
 
@@ -124,12 +124,12 @@ Grant `shop.operator` only to trusted staff. It enables sensitive actions such a
 
 These limits supplement any world or other configuration-based restrictions.
 
-## v2.0 Compatibility Notes
+## 1.12.0 Compatibility Notes
 
 - Permission checks are independent of Folia scheduling; the same nodes apply on every supported server.
 - WorldGuard, Towny, GriefPrevention3D, LWC, and other protection plugins may require their own permissions in addition to Shop's nodes.
 - VaultUnlocked and the selected economy provider may require separate economy permissions.
-- GeyserMC/Floodgate players use the same Shop permission nodes as Java Edition players.
+- GeyserMC/Floodgate players use the same ShopRevanced permission nodes as Java Edition players.
 - Reload configuration after changing `usePermissions` so the new mode is applied consistently.
 
 For protection-related behavior, see [WorldGuard integration](worldguard.md) and [Trust Players](trust-players.md).

@@ -581,7 +581,7 @@ class TransactionHandlerTest {
 
     /**
      * Debug settings matching production defaults except the own-shop developer bypass
-     * is enabled, simulating an active Shop-Debug module.
+     * is enabled, simulating an active ShopRevanced-Debug module.
      */
     private static final class OwnShopDebugSettings implements DebugSettings {
 
