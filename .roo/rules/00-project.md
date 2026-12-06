@@ -1,4 +1,4 @@
-# Shop Project Guidance
+# ShopRevanced Project Guidance
 
 Read and follow `.github/copilot-instructions.md` for project-wide requirements, then apply any matching file under `.github/instructions/` for the paths being changed. Treat the Maven build files as the source of truth for versions and dependencies.
 
