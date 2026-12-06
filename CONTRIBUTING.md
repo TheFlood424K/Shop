@@ -65,7 +65,7 @@ java -version
 | --- | --- |
 | `pom.xml` | Parent build, dependency management, Java 25 release settings, and project revision |
 | `core/` | Plugin implementation, resources, hooks, listeners, and tests |
-| `dist/` | Distribution assembly for `Shop-{version}.jar` |
+| `dist/` | Distribution assembly for `ShopRevanced-{version}.jar` |
 | `wiki/` | User-facing documentation |
 | `.github/workflows/` | CI build, test, artifact, and release automation |
 
@@ -97,7 +97,7 @@ CI also gates Javadoc coverage: at least 60% of types, methods, and constructors
 .\mvnw.cmd clean package
 ```
 
-The installable JAR is written to `target/Shop-{version}.jar`.
+The installable JAR is written to `target/ShopRevanced-{version}.jar`.
 
 If a local Maven installation is preferred, replace `.\mvnw.cmd` with `mvn` in all commands.
 

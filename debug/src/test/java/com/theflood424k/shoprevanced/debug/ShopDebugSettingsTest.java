@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for {@link ShopDebugSettings}: config key mapping and the legacy transaction
- * diagnostic output reproduced by the Shop-Debug distribution.
+ * diagnostic output reproduced by the ShopRevanced-Debug distribution.
  *
  * <p>The diagnostics are captured by attaching a recording {@link Handler} to the logger
  * instance used by the settings under test, so no global System.out state is replaced.</p>

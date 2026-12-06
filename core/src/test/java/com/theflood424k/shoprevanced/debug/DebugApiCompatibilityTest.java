@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Regression coverage for the deprecated public debug getters that the Shop-Debug
+ * Regression coverage for the deprecated public debug getters that the ShopRevanced-Debug
  * module split removed.
  *
  * <p>External integrations may still compile against the pre-split API, so the
