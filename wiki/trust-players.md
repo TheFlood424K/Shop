@@ -1,4 +1,4 @@
-# Trust Players — Shop v2.0
+# Trust Players — ShopRevanced
 
 ## Overview
 
@@ -15,29 +15,29 @@ This is useful in shared bases where a player is trusted to inspect a friend's p
 
 ### Bolt
 
-Shop uses Bolt's `OPEN` access permission for the protected shop container.
+ShopRevanced uses Bolt's `OPEN` access permission for the protected shop container.
 
 - **Requirements:** Bolt installed and enabled; `bolt.trustIntegration.enabled` is `true`.
 - **Trust source:** Bolt's own protection, friend, and access system.
-- **Shop behavior:** a protected container that Bolt says the player may open is treated as a trusted open rather than a Shop action.
+- **ShopRevanced behavior:** a protected container that Bolt says the player may open is treated as a trusted open rather than a ShopRevanced action.
 
 ### BlockProt
 
-Shop checks the BlockProt handler for the protected shop container.
+ShopRevanced checks the BlockProt handler for the protected shop container.
 
 - **Requirements:** BlockProt installed and enabled; `blockProt.trustIntegration.enabled` is `true`.
 - **Trust source:** BlockProt's own owner, friend, and container-access records.
-- **Shop behavior:** a protected container that BlockProt says the player may access is treated as a trusted open.
+- **ShopRevanced behavior:** a protected container that BlockProt says the player may access is treated as a trusted open.
 
 ### CashierLock
 
-Shop provides a best-effort CashierLock integration for protected containers and shop creation.
+ShopRevanced provides a best-effort CashierLock integration for protected containers and shop creation.
 
 - **Requirements:** CashierLock installed and enabled; `cashierLock.trustIntegration.enabled` is `true`.
 - **Trust source:** CashierLock's own owner and access system.
-- **Shop behavior:** Shop checks whether the container is protected and whether the player has access. Shop also prevents a non-owner from creating a shop on a protected CashierLock container.
+- **ShopRevanced behavior:** ShopRevanced checks whether the container is protected and whether the player has access. ShopRevanced also prevents a non-owner from creating a shop on a protected CashierLock container.
 
-CashierLock's API is accessed reflectively to remain compatible with API variations between releases. If its expected API methods are unavailable, check the startup log; Shop cannot use the integration until a compatible API is exposed.
+CashierLock's API is accessed reflectively to remain compatible with API variations between releases. If its expected API methods are unavailable, check the startup log; ShopRevanced cannot use the integration until a compatible API is exposed.
 
 ## Player Instructions
 
@@ -74,13 +74,13 @@ cashierLock:
     enabled: true
 ```
 
-These switches matter only when the corresponding plugin is installed. Shop does not register an active integration listener for a missing plugin.
+These switches matter only when the corresponding plugin is installed. ShopRevanced does not register an active integration listener for a missing plugin.
 
 After changing `config.yml`, reload Shop or restart the server so the listener registrations are updated.
 
 ### Protected-container creation message
 
-When Shop detects that a player is trying to create a shop on another player's protected container, it uses `interaction_issue.createOtherPlayer`:
+When ShopRevanced detects that a player is trying to create a shop on another player's protected container, it uses `interaction_issue.createOtherPlayer`:
 
 ```yaml
 interaction_issue:
@@ -89,21 +89,21 @@ interaction_issue:
 
 ## Relationship to Other Protections
 
-Trust Players does not replace Shop's other integration checks:
+Trust Players does not replace ShopRevanced's other integration checks:
 
 - **WorldGuard** can restrict where shops are created or used.
 - **GriefPrevention3D** can restrict claims, building, and container access.
 - **Towny**, **LWC**, **Residence**, and other land or container-protection plugins can still deny access.
-- Shop's own [permissions](permissions.md) remain in force.
+- ShopRevanced's own [permissions](permissions.md) remain in force.
 
 A player may be trusted by Bolt, BlockProt, or CashierLock and still be denied by another plugin. Trust grants container access only; it does not grant permission to create, destroy, or administer a shop.
 
-## v2.0 Compatibility
+## 1.12.0 Compatibility
 
 - The trust listeners run on PaperMC 26.2+, DivineMC, and Folia-compatible server builds.
 - Protection plugins must themselves support the server platform and Folia when used on a Folia server.
-- Shop v2.0 uses Adventure Components for the trusted-open message, including support for legacy `&` codes and MiniMessage formatting.
-- The Bolt, BlockProt, and CashierLock integrations are optional. Shop does not require them at runtime.
+- ShopRevanced 1.12.0 uses Adventure Components for the trusted-open message, including support for legacy `&` codes and MiniMessage formatting.
+- The Bolt, BlockProt, and CashierLock integrations are optional. ShopRevanced does not require them at runtime.
 
 ## Troubleshooting
 

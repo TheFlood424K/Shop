@@ -1,6 +1,6 @@
-# Player Instructions — Shop v2.0
+# Player Instructions — ShopRevanced
 
-Shop lets you create buy, sell, barter, combo, and gamble shops using a container and sign or a guided chat flow. Your server administrator can disable either creation method and can restrict where or which shop types you may create.
+ShopRevanced lets you create buy, sell, barter, combo, and gamble shops using a container and sign or a guided chat flow. Your server administrator can disable either creation method and can restrict where or which shop types you may create.
 
 ## Before You Start
 
@@ -12,7 +12,7 @@ You will need:
 - Access to the required economy or item currency
 - Any required region or land-claim permission
 
-If Shop is installed on PaperMC 26.2+, DivineMC, or Folia, normal player instructions are the same on each platform.
+If ShopRevanced is installed on PaperMC 26.2+, DivineMC, or Folia, normal player instructions are the same on each platform.
 
 ## Shop Types
 
@@ -36,9 +36,9 @@ The exact creation words can be translated in `signConfig.yml` under `sign_creat
 4. Enter the item amount.
 5. Enter the price and complete the remaining type-specific prompts.
 
-For a barter shop, Shop also asks for the item you want in return.
+For a barter shop, ShopRevanced also asks for the item you want in return.
 
-For a combo shop, Shop asks for both the buy and sell prices. For a gamble shop, follow the prompts for the amount and price; the random result is configured by the server.
+For a combo shop, ShopRevanced asks for both the buy and sell prices. For a gamble shop, follow the prompts for the amount and price; the random result is configured by the server.
 
 Default `config.yml` settings:
 
@@ -50,7 +50,7 @@ creationMethod:
 ### Option 2: Guided Creation with Creative Selection
 
 1. Shift-punch a supported container with an empty hand.
-2. Select the item from Shop's limited creative menu and drop it outside the creative window.
+2. Select the item from ShopRevanced's limited creative menu and drop it outside the creative window.
 3. Enter the shop type in chat and send it.
 4. Enter the amount, price, and any remaining type-specific answers.
 
@@ -105,23 +105,23 @@ allowCreativeSelection: true
 
 Interact with the **shop sign** to buy, sell, barter, gamble, or choose the side of a combo shop. The server can customize the required click or interaction under `actionMappings.*` in `config.yml`.
 
-Opening the shop's container is not normally a transaction. If a protection plugin trusts you to open the container, Shop treats that click as a container open and sends the `interaction.openTrusted` message. Close the container and use the shop sign to trade.
+Opening the shop's container is not normally a transaction. If a protection plugin trusts you to open the container, ShopRevanced treats that click as a container open and sends the `interaction.openTrusted` message. Close the container and use the shop sign to trade.
 
 See [Trust Players](trust-players.md) for Bolt, BlockProt, and CashierLock details.
 
 ## Canceling a Creation
 
-While guided chest-based creation is in progress, the container is temporarily protected from being broken. If you started by mistake and want to remove it, break it again after Shop's warning; the second break cancels creation and breaks the container.
+While guided chest-based creation is in progress, the container is temporarily protected from being broken. If you started by mistake and want to remove it, break it again after ShopRevanced's warning; the second break cancels creation and breaks the container.
 
 You can also finish the chat prompts or ask an administrator to cancel/reset an incomplete shop if your server provides a command for that.
 
 ## Bedrock Players
 
-Shop v2.0 detects Floodgate players connected through GeyserMC. Bedrock players can use supported Shop features when the server, GeyserMC, and Floodgate are configured correctly.
+ShopRevanced 1.12.0 detects Floodgate players connected through GeyserMC. Bedrock players can use supported ShopRevanced features when the server, GeyserMC, and Floodgate are configured correctly.
 
 - Use the sign interaction that matches your client and the server's `actionMappings` configuration.
 - If your Bedrock client cannot perform a punch action in the same way as Java Edition, use the other enabled creation method or ask an administrator for help.
-- Shop does not change the transaction rules based on whether a player joined through Floodgate.
+- ShopRevanced does not change the transaction rules based on whether a player joined through Floodgate.
 
 ## Troubleshooting
 
@@ -141,12 +141,12 @@ Shop v2.0 detects Floodgate players connected through GeyserMC. Bedrock players 
 
 ### Clicking the container does not buy or sell
 
-Use the shop sign instead. If the container opened normally, the click was treated as a trusted open rather than a Shop action.
+Use the shop sign instead. If the container opened normally, the click was treated as a trusted open rather than a ShopRevanced action.
 
 ### The shop is not initialized
 
-Shop removes an incomplete shop after the configured shop-creation timeout. Recreate it and complete every prompt before the timer expires.
+ShopRevanced removes an incomplete shop after the configured shop-creation timeout. Recreate it and complete every prompt before the timer expires.
 
 ### A message is missing or incorrectly formatted
 
-Ask the server administrator to check `chatConfig.yml` and `signConfig.yml`. Shop v2.0 supports Adventure Components with legacy `&` codes and MiniMessage formatting.
+Ask the server administrator to check `chatConfig.yml` and `signConfig.yml`. ShopRevanced 1.12.0 supports Adventure Components with legacy `&` codes and MiniMessage formatting.

@@ -1,6 +1,6 @@
-# bStats Metrics — Shop v2.0
+# bStats Metrics — ShopRevanced 1.12.0
 
-Shop v2.0 reports anonymous usage statistics to [bStats.org](https://bstats.org) so the maintainers can understand how the plugin is used across servers. Data is collected per-server and is fully anonymous — no player names, IP addresses, or server identifiers are transmitted.
+ShopRevanced 1.12.0 reports anonymous usage statistics to [bStats.org](https://bstats.org) so the maintainers can understand how the plugin is used across servers. Data is collected per-server and is fully anonymous — no player names, IP addresses, or server identifiers are transmitted.
 
 ## What Is Collected
 
@@ -65,12 +65,12 @@ bStats is enabled by default. To disable metrics collection:
 
 4. Save the file and restart the server.
 
-Shop will no longer send data to bStats. No other plugin behavior is affected.
+ShopRevanced will no longer send data to bStats. No other plugin behavior is affected.
 
 ## Viewing Metrics
 
-Public metrics for Shop are available at:
+Public metrics for ShopRevanced are available at:
 
 [https://bstats.org/plugin/bukkit/Shop/NEW_PLUGIN_ID](https://bstats.org/plugin/bukkit/Shop/NEW_PLUGIN_ID)
 
-Replace `NEW_PLUGIN_ID` with the plugin ID assigned when Shop is registered on bStats. Server and player count badges are also shown in the [README](../README.md).
+Replace `NEW_PLUGIN_ID` with the plugin ID assigned when ShopRevanced is registered on bStats. Server and player count badges are also shown in the [README](../README.md).

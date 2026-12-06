@@ -78,7 +78,7 @@ This setting determines whether the plugin uses the permission system to control
 usePermissions: true
 ```
 
-This setting governs how Shop handles player permissions throughout the plugin, affecting almost every aspect of shop creation, management, and usage.
+This setting governs how ShopRevanced handles player permissions throughout the plugin, affecting almost every aspect of shop creation, management, and usage.
 
 When set to `true`:
 - The plugin will check for specific permissions before allowing players to perform actions
@@ -103,7 +103,7 @@ This setting enables or disables update notifications for server operators when 
 checkUpdates: true
 ```
 
-This setting controls whether the plugin checks for and notifies about available updates. When enabled, Shop will connect to SpigotMC.org to check if a newer version is available.
+This setting controls whether the plugin checks for and notifies about available updates. When enabled, ShopRevanced will connect to SpigotMC.org to check if a newer version is available.
 
 When set to `true`:
 - The plugin will check SpigotMC.org for updates at regular intervals
@@ -143,7 +143,7 @@ This is the command alias that will be used as the base for all shop commands.
 commandAlias: shop
 ```
 
-This setting determines the primary command that players will use to interact with the Shop plugin. It defines the base command that all other subcommands will extend from.
+This setting determines the primary command that players will use to interact with the ShopRevanced plugin. It defines the base command that all other subcommands will extend from.
 
 When you set this value:
 - Players will use `/<your_alias>` as the main command (e.g., `/shop list`, `/shop currency`)
@@ -200,7 +200,7 @@ currency:
   format: '[price] [name]'
 ```
 
-This is one of the most important configurations in the Shop plugin as it determines how players will pay for transactions. The currency system has three components that work together:
+This is one of the most important configurations in the ShopRevanced plugin as it determines how players will pay for transactions. The currency system has three components that work together:
 
 ### type
 Defines which currency system the plugin will use:
@@ -1167,10 +1167,10 @@ This feature is particularly valuable for players who run shops on your server, 
 
 # Integrations
 
-The Shop plugin offers several powerful integrations with popular Minecraft plugins to enhance functionality, improve protection, and provide visual representation of shops on map plugins.
+The ShopRevanced plugin offers several powerful integrations with popular Minecraft plugins to enhance functionality, improve protection, and provide visual representation of shops on map plugins.
 
 ## worldGuard
-Controls whether the Shop plugin integrates with WorldGuard for region-based shop protection and restrictions.
+Controls whether the ShopRevanced plugin integrates with WorldGuard for region-based shop protection and restrictions.
 
 ```yaml
 worldGuard:
@@ -1180,10 +1180,10 @@ worldGuard:
 ```
 
 ### worldGuard.enabled
-Master toggle for **all** WorldGuard behavior in Shop (creation restrictions, use restrictions, allow-shop flag registration, and region-owner checks).
+Master toggle for **all** WorldGuard behavior in ShopRevanced (creation restrictions, use restrictions, allow-shop flag registration, and region-owner checks).
 
-- When `true` (default): Shop will apply WorldGuard restrictions (based on `worldGuard.createShopFlagChecks`, `worldGuard.useShopFlagChecks`, and optionally `worldGuard.requireAllowShopFlag`).
-- When `false`: Shop will **not** apply any WorldGuard-based restrictions and will **not** register or enforce the `allow-shop` flag.
+- When `true` (default): ShopRevanced will apply WorldGuard restrictions (based on `worldGuard.createShopFlagChecks`, `worldGuard.useShopFlagChecks`, and optionally `worldGuard.requireAllowShopFlag`).
+- When `false`: ShopRevanced will **not** apply any WorldGuard-based restrictions and will **not** register or enforce the `allow-shop` flag.
 
 ### worldGuard.requireAllowShopFlag
 If enabled, requires WorldGuard regions to have the custom `allow-shop` flag set to allow shop creation.
@@ -1252,18 +1252,18 @@ Here are practical examples of WorldGuard commands for configuring regions with 
 ```
 
 ## lwc
-Controls Shop's integration with **LWC** (protection cleanup + shop creation restrictions on protected chests).
+Controls ShopRevanced's integration with **LWC** (protection cleanup + shop creation restrictions on protected chests).
 
 ```yaml
 lwc:
   enabled: true
 ```
 
-- When `true` (default): Shop will integrate with LWC when LWC is installed.
-- When `false`: Shop will not apply any LWC-specific behavior even if LWC is installed.
+- When `true` (default): ShopRevanced will integrate with LWC when LWC is installed.
+- When `false`: ShopRevanced will not apply any LWC-specific behavior even if LWC is installed.
 
 ## bentoBox
-Controls Shop's integration with **BentoBox** (shop deletion on island delete/reset events).
+Controls ShopRevanced's integration with **BentoBox** (shop deletion on island delete/reset events).
 
 ```yaml
 bentoBox:
@@ -1271,7 +1271,7 @@ bentoBox:
 ```
 
 ## advancedRegionMarket
-Controls Shop's integration with **AdvancedRegionMarket (ARM)** (shop deletion on region restore events).
+Controls ShopRevanced's integration with **AdvancedRegionMarket (ARM)** (shop deletion on region restore events).
 
 ```yaml
 advancedRegionMarket:
@@ -1279,7 +1279,7 @@ advancedRegionMarket:
 ```
 
 ## plotSquared
-Controls Shop's integration with **PlotSquared** (shop deletion on plot clear/delete events).
+Controls ShopRevanced's integration with **PlotSquared** (shop deletion on plot clear/delete events).
 
 ```yaml
 plotSquared:
@@ -1287,11 +1287,11 @@ plotSquared:
 ```
 
 ## bolt.trustIntegration
-Controls the **Bolt Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
+Controls the **Bolt Trust Players** integration (ShopRevanced 1.12.0 feature) that allows *trusted* players to open a shop's container normally.
 
-- **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If Bolt considers the player allowed to open that protected container, Shop switches into **open-container mode**:
+- **What it does**: When a **non-owner** right-clicks a shop container, ShopRevanced fires a pre-open event (`PlayerOpenShopEvent`). If Bolt considers the player allowed to open that protected container, ShopRevanced switches into **open-container mode**:
   - The container opens normally.
-  - **No Shop click action / transaction is executed for that chest click.**
+  - **No ShopRevanced click action / transaction is executed for that chest click.**
   - The player is sent the "trusted open" message (`interaction.openTrusted`).
 - **When it triggers**:
   - Only when **Bolt is installed** (detected at startup), and this integration toggle is enabled.
@@ -1317,7 +1317,7 @@ bolt:
     enabled: false
 ```
 
-Disabling this restores the "normal Shop behavior" for non-owners clicking shop containers (Shop will no longer use Bolt trust to allow container opens).
+Disabling this restores the "normal ShopRevanced behavior" for non-owners clicking shop containers (ShopRevanced will no longer use Bolt trust to allow container opens).
 
 ### Player-facing message (customizable)
 - **Message key**: `interaction.openTrusted` (in `chatConfig.yml`)
@@ -1329,20 +1329,20 @@ interaction:
 ```
 
 ### Shop creation impact (protected chests)
-If a player tries to create a shop on a container that is already protected by **another** player (per Bolt), Shop can deny creation and send:
+If a player tries to create a shop on a container that is already protected by **another** player (per Bolt), ShopRevanced can deny creation and send:
 - **Message key**: `interaction_issue.createOtherPlayer` (in `chatConfig.yml`)
 - **Default text**: `&cYou are not allowed to create a shop on this chest.`
 
 ### Troubleshooting quick notes
-- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **Shop did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
-- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
+- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **ShopRevanced did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
+- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded ShopRevanced after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, ShopRevanced may allow operators to open other players’ shop containers via ShopRevanced’s own logic.)
 
 ## blockProt.trustIntegration
-Controls the **BlockProt Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
+Controls the **BlockProt Trust Players** integration (ShopRevanced 1.12.0 feature) that allows *trusted* players to open a shop's container normally.
 
-- **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If BlockProt considers the player allowed (owner/friend access) on that protected container, Shop switches into **open-container mode**:
+- **What it does**: When a **non-owner** right-clicks a shop container, ShopRevanced fires a pre-open event (`PlayerOpenShopEvent`). If BlockProt considers the player allowed (owner/friend access) on that protected container, ShopRevanced switches into **open-container mode**:
   - The container opens normally.
-  - **No Shop click action / transaction is executed for that chest click.**
+  - **No ShopRevanced click action / transaction is executed for that chest click.**
   - The player is sent the "trusted open" message (`interaction.openTrusted`).
 - **When it triggers**:
   - Only when **BlockProt is installed** (detected at startup), and this integration toggle is enabled.
@@ -1368,7 +1368,7 @@ blockProt:
     enabled: false
 ```
 
-Disabling this restores the "normal Shop behavior" for non-owners clicking shop containers (Shop will no longer use BlockProt trust to allow container opens).
+Disabling this restores the "normal ShopRevanced behavior" for non-owners clicking shop containers (ShopRevanced will no longer use BlockProt trust to allow container opens).
 
 ### Player-facing message (customizable)
 - **Message key**: `interaction.openTrusted` (in `chatConfig.yml`)
@@ -1380,20 +1380,20 @@ interaction:
 ```
 
 ### Shop creation impact (protected chests)
-If a player tries to create a shop on a container that is already protected by **another** player (per BlockProt), Shop can deny creation and send:
+If a player tries to create a shop on a container that is already protected by **another** player (per BlockProt), ShopRevanced can deny creation and send:
 - **Message key**: `interaction_issue.createOtherPlayer` (in `chatConfig.yml`)
 - **Default text**: `&cYou are not allowed to create a shop on this chest.`
 
 ### Troubleshooting quick notes
-- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **Shop did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
-- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
+- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **ShopRevanced did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
+- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded ShopRevanced after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, ShopRevanced may allow operators to open other players’ shop containers via ShopRevanced’s own logic.)
 
 ## cashierLock.trustIntegration
-Controls the **CashierLock Trust Players** integration (Shop v2.0 feature) that allows *trusted* players to open a shop's container normally.
+Controls the **CashierLock Trust Players** integration (ShopRevanced 1.12.0 feature) that allows *trusted* players to open a shop's container normally.
 
-- **What it does**: When a **non-owner** right-clicks a shop container, Shop fires a pre-open event (`PlayerOpenShopEvent`). If CashierLock considers the player allowed to open that protected container, Shop switches into **open-container mode**:
+- **What it does**: When a **non-owner** right-clicks a shop container, ShopRevanced fires a pre-open event (`PlayerOpenShopEvent`). If CashierLock considers the player allowed to open that protected container, ShopRevanced switches into **open-container mode**:
   - The container opens normally.
-  - **No Shop click action / transaction is executed for that chest click.**
+  - **No ShopRevanced click action / transaction is executed for that chest click.**
   - The player is sent the "trusted open" message (`interaction.openTrusted`).
 - **When it triggers**:
   - Only when **CashierLock is installed** (detected at startup), and this integration toggle is enabled.
@@ -1419,7 +1419,7 @@ cashierLock:
     enabled: false
 ```
 
-Disabling this restores the "normal Shop behavior" for non-owners clicking shop containers (Shop will no longer use CashierLock trust to allow container opens).
+Disabling this restores the "normal ShopRevanced behavior" for non-owners clicking shop containers (ShopRevanced will no longer use CashierLock trust to allow container opens).
 
 ### Player-facing message (customizable)
 - **Message key**: `interaction.openTrusted` (in `chatConfig.yml`)
@@ -1431,91 +1431,91 @@ interaction:
 ```
 
 ### Shop creation impact (protected chests)
-If a player tries to create a shop on a container that is already protected by **another** player (per CashierLock), Shop can deny creation and send:
+If a player tries to create a shop on a container that is already protected by **another** player (per CashierLock), ShopRevanced can deny creation and send:
 - **Message key**: `interaction_issue.createOtherPlayer` (in `chatConfig.yml`)
 - **Default text**: `&cYou are not allowed to create a shop on this chest.`
 
 ### Troubleshooting quick notes
-- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **Shop did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
-- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded Shop after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, Shop may allow operators to open other players’ shop containers via Shop’s own logic.)
+- **“I clicked the chest and it opened instead of buying/selling”**: If you see the `interaction.openTrusted` message, that click was treated as a trusted open, so **ShopRevanced did not transact**. Close the container and interact with the **shop sign** to buy/sell (see [Trust Players](https://github.com/snowgears/shop/wiki/Trust-Players)).
+- **“I disabled this but the chest still opens”**: Confirm you restarted/reloaded ShopRevanced after changing `config.yml`, and double-check the player is not the **shop owner** or a **Shop operator**. (Depending on the shop type, ShopRevanced may allow operators to open other players’ shop containers via ShopRevanced’s own logic.)
 
 ## griefprevention
-Controls whether the Shop plugin integrates with **GriefPrevention3D** for claim-based shop protection and restrictions.
+Controls whether the ShopRevanced plugin integrates with **GriefPrevention3D** for claim-based shop protection and restrictions.
 
 ```yaml
 griefprevention:
   enabled: true
 ```
 
-- When `true` (default): Shop will integrate with GriefPrevention3D when it is installed, respecting claims for shop creation and usage restrictions.
-- When `false`: Shop will not apply any GriefPrevention-based restrictions even if GriefPrevention is installed.
+- When `true` (default): ShopRevanced will integrate with GriefPrevention3D when it is installed, respecting claims for shop creation and usage restrictions.
+- When `false`: ShopRevanced will not apply any GriefPrevention-based restrictions even if GriefPrevention is installed.
 
 ### Requirements
 - GriefPrevention3D plugin must be installed on your server
 - The setting has no effect if GriefPrevention is not present
 
 ## geyser
-Controls whether the Shop plugin integrates with **GeyserMC/Floodgate** for Bedrock Edition player support.
+Controls whether the ShopRevanced plugin integrates with **GeyserMC/Floodgate** for Bedrock Edition player support.
 
 ```yaml
 geyser:
   enabled: true
 ```
 
-- When `true` (default): Shop will detect Geyser/Floodgate and apply Bedrock-specific compatibility handling (e.g., sign text rendering, Bedrock client quirks).
-- When `false`: Shop will not apply any Geyser-specific behavior even if Geyser is installed.
+- When `true` (default): ShopRevanced will detect Geyser/Floodgate and apply Bedrock-specific compatibility handling (e.g., sign text rendering, Bedrock client quirks).
+- When `false`: ShopRevanced will not apply any Geyser-specific behavior even if Geyser is installed.
 
 ### Requirements
 - GeyserMC/Floodgate plugin must be installed on your server
 - The setting has no effect if Geyser is not present
 
 ## land
-Controls whether the Shop plugin integrates with **Lands** for land-based shop protection and restrictions.
+Controls whether the ShopRevanced plugin integrates with **Lands** for land-based shop protection and restrictions.
 
 ```yaml
 land:
   enabled: true
 ```
 
-- When `true` (default): Shop will integrate with Lands when it is installed, respecting land claims for shop creation and usage restrictions.
-- When `false`: Shop will not apply any Lands-based restrictions even if Lands is installed.
+- When `true` (default): ShopRevanced will integrate with Lands when it is installed, respecting land claims for shop creation and usage restrictions.
+- When `false`: ShopRevanced will not apply any Lands-based restrictions even if Lands is installed.
 
 ### Requirements
 - Lands plugin must be installed on your server
 - The setting has no effect if Lands is not present
 
 ## arclight
-Controls whether the Shop plugin integrates with **Arclight** for region-based shop protection.
+Controls whether the ShopRevanced plugin integrates with **Arclight** for region-based shop protection.
 
 ```yaml
 arclight:
   enabled: true
 ```
 
-- When `true` (default): Shop will integrate with Arclight when it is installed, respecting Arclight regions for shop creation and usage restrictions.
-- When `false`: Shop will not apply any Arclight-based restrictions even if Arclight is installed.
+- When `true` (default): ShopRevanced will integrate with Arclight when it is installed, respecting Arclight regions for shop creation and usage restrictions.
+- When `false`: ShopRevanced will not apply any Arclight-based restrictions even if Arclight is installed.
 
 ### Requirements
 - Arclight plugin must be installed on your server
 - The setting has no effect if Arclight is not present
 
 ## residence
-Controls whether the Shop plugin integrates with **Residence** for residence-based shop protection and restrictions.
+Controls whether the ShopRevanced plugin integrates with **Residence** for residence-based shop protection and restrictions.
 
 ```yaml
 residence:
   enabled: true
 ```
 
-- When `true` (default): Shop will integrate with Residence when it is installed, respecting residences for shop creation and usage restrictions.
-- When `false`: Shop will not apply any Residence-based restrictions even if Residence is installed.
+- When `true` (default): ShopRevanced will integrate with Residence when it is installed, respecting residences for shop creation and usage restrictions.
+- When `false`: ShopRevanced will not apply any Residence-based restrictions even if Residence is installed.
 
 ### Requirements
 - Residence plugin must be installed on your server
 - The setting has no effect if Residence is not present
 
 ## hookTowny
-Controls whether the Shop plugin integrates with Towny for town-based shop protection.
+Controls whether the ShopRevanced plugin integrates with Towny for town-based shop protection.
 ```yaml
 hookTowny: false
 ```
@@ -1625,7 +1625,7 @@ The `label` field supports the same placeholder variables as the dynmap integrat
 
 ## Integration toggles (summary)
 
-Shop automatically detects supported plugins, but each integration can be explicitly disabled via config:
+ShopRevanced automatically detects supported plugins, but each integration can be explicitly disabled via config:
 
 - `worldGuard.enabled` (default `true`)
 - `lwc.enabled` (default `true`)
@@ -1946,13 +1946,13 @@ When set to `false` (default):
 ## debug
 Advanced debug settings for troubleshooting or special use cases.
 
-> **Note:** These settings are only active in the Shop-Debug jar (`Shop-Debug-<version>.jar`).
-> The standard production jar ignores the `debug` section entirely. The Shop-Debug jar supports
+> **Note:** These settings are only active in the ShopRevanced-Debug jar (`ShopRevanced-Debug-<version>.jar`).
+> The standard production jar ignores the `debug` section entirely. The ShopRevanced-Debug jar supports
 > the same platforms as the regular distributions — PaperMC 26.2+, Folia, and DivineMC 26.2–26.3 —
 > because it bundles the Folia and DivineMC compatibility providers. Obtain it from the
 > [GitHub Releases page](https://github.com/TheFlood424K/Shop/releases), where it is published
 > alongside the regular jar, or build it yourself with `.\mvnw.cmd clean package`; the local build
-> writes it to `target/debug/Shop-Debug-<version>.jar`.
+> writes it to `target/debug/ShopRevanced-Debug-<version>.jar`.
 ```yaml
 debug:
    allowUseOwnShop: false
