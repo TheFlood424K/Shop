@@ -39,7 +39,7 @@ The 1.12.0 release is the project's first deliberate breaking overhaul. It prese
 
 ## 3. Stack and Architecture
 
-| Area | v2.0 choice |
+| Area | Choice |
 | --- | --- |
 | Server API | PaperMC API `26.2.build.135-stable` |
 | Supported servers | PaperMC 26.2+, DivineMC 26.2–26.3, Folia |
