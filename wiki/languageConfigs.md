@@ -238,7 +238,7 @@ Controls floating labels displayed above shop containers.
 
 The legacy `[lshift]` and `[rshift]` markers can still be used to position side-by-side content.
 
-## Adventure Components in v2.0
+## Adventure Components
 
 - Chat output is represented internally as an Adventure `Component`.
 - Legacy `&` and hex colors remain supported for existing configurations.
