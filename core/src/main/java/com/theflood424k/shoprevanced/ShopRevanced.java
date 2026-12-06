@@ -380,7 +380,7 @@ public class ShopRevanced extends JavaPlugin {
         displayBatchSize = configManager.getDisplayBatchSize();
         displayBatchDelay = configManager.getDisplayBatchDelay();
         // Developer `debug` tools live behind the debug seam: production keeps defaults,
-        // the Shop-Debug jar contributes its implementation.
+        // the ShopRevanced-Debug jar contributes its implementation.
         DebugBridge.initialize(this);
         checkItemDurability = configManager.checkItemDurability();
         displayLightLevel = configManager.getDisplayLightLevel();
@@ -1093,7 +1093,7 @@ public class ShopRevanced extends JavaPlugin {
      * Gets whether players are allowed to use their own shops.
      *
      * @return {@code true} when own-shop usage is enabled
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link DebugBridge#get()} instead.
      */
     @Deprecated
@@ -1105,7 +1105,7 @@ public class ShopRevanced extends JavaPlugin {
      * Gets whether verbose transaction diagnostics are enabled.
      *
      * @return {@code true} when transaction debug logging is enabled
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link DebugBridge#get()} instead.
      */
     @Deprecated
@@ -1117,7 +1117,7 @@ public class ShopRevanced extends JavaPlugin {
      * Gets the shop creation cooldown.
      *
      * @return The cooldown in milliseconds
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link DebugBridge#get()} instead.
      */
     @Deprecated
@@ -1129,7 +1129,7 @@ public class ShopRevanced extends JavaPlugin {
      * Gets whether every shop is force-resaved after loading.
      *
      * @return {@code true} when force-resave is enabled
-     * @deprecated debug settings moved to the Shop-Debug module; use
+     * @deprecated debug settings moved to the ShopRevanced-Debug module; use
      *             {@link DebugBridge#get()} instead.
      */
     @Deprecated

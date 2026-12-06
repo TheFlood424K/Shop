@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for {@link ShopDebugSettings}: config key mapping and the legacy transaction
- * diagnostic console output reproduced by the Shop-Debug distribution.
+ * diagnostic console output reproduced by the ShopRevanced-Debug distribution.
  *
  * <p>The diagnostics are captured by temporarily replacing the global {@link System#out}
  * stream, so the class is locked on the {@link Resources#SYSTEM_OUT} resource to keep the

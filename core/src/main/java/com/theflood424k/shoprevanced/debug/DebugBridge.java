@@ -7,7 +7,7 @@ import java.util.function.Consumer;
 /**
  * Resolves the active {@link DebugSettings} at runtime.
  *
- * <p>Production builds ship only {@link ProductionDebugSettings}. The Shop-Debug
+ * <p>Production builds ship only {@link ProductionDebugSettings}. The ShopRevanced-Debug
  * distribution additionally contains {@code ShopDebugSettings}, which is detected
  * reflectively (the same soft-detection convention used for optional integrations) so
  * debug tooling is never compiled into the production jar.</p>

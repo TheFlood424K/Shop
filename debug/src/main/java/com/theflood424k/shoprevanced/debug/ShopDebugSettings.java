@@ -7,7 +7,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 /**
  * Debug-distribution implementation of {@link DebugSettings}.
  *
- * <p>This class is compiled only into the Shop-Debug jar. {@link DebugBridge} detects
+ * <p>This class is compiled only into the ShopRevanced-Debug jar. {@link DebugBridge} detects
  * it reflectively at plugin startup; production distributions never contain it, so all
  * developer tooling silently falls back to {@link ProductionDebugSettings}.</p>
  *

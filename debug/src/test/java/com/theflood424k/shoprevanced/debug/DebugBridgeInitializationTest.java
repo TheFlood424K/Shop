@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests the Shop-Debug detection lifecycle in {@link DebugBridge}.
+ * Tests the ShopRevanced-Debug detection lifecycle in {@link DebugBridge}.
  */
 @Isolated
 class DebugBridgeInitializationTest {
