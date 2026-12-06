@@ -1,14 +1,14 @@
-![GitHub Release](https://img.shields.io/github/v/release/TheFlood424K/Shop) [![CI](https://github.com/TheFlood424K/Shop/actions/workflows/build.yml/badge.svg)](https://github.com/TheFlood424K/Shop/actions/workflows/build.yml) ![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white) ![Paper 26.2](https://img.shields.io/badge/Paper-26.2-16A085?logo=papermc&logoColor=white) ![Folia](https://img.shields.io/badge/Folia-supported-4CAF50) ![DivineMC](https://img.shields.io/badge/DivineMC-compatible-7E57C2) ![GeyserMC/Floodgate](https://img.shields.io/badge/GeyserMC%2FFloodgate-compatible-00A8E8) ![bStats Servers](https://img.shields.io/bstats/servers/35542) ![bStats Players](https://img.shields.io/bstats/players/35542)
+![GitHub Release](https://img.shields.io/github/v/release/TheFlood424K/Shop) [![CI](https://github.com/TheFlood424K/Shop/actions/workflows/build.yml/badge.svg)](https://github.com/TheFlood424K/Shop/actions/workflows/build.yml) ![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white) ![Paper 26.3](https://img.shields.io/badge/Paper-26.3-16A085?logo=papermc&logoColor=white) ![Folia](https://img.shields.io/badge/Folia-supported-4CAF50) ![DivineMC](https://img.shields.io/badge/DivineMC-compatible-7E57C2) ![GeyserMC/Floodgate](https://img.shields.io/badge/GeyserMC%2FFloodgate-compatible-00A8E8) ![bStats Servers](https://img.shields.io/bstats/servers/35542) ![bStats Players](https://img.shields.io/bstats/players/35542)
 
 [![520ef725efdc8caad836d0370a17d58ce8ee99b2](https://github.com/user-attachments/assets/075aaff3-2328-4672-89af-32bc86ec3fcd)](https://www.spigotmc.org/resources/shop-the-intuitive-shop-plugin.9628/)
 
-## Shop v2.0
+## ShopRevanced
 
-**Chest-based shop plugin for Minecraft Java Edition 26.2. Compatible with PaperMC, DivineMC, Folia, and GeyserMC/Floodgate.**
+**ShopRevanced is a chest-based shop plugin for Minecraft Java Edition 26.2. Compatible with PaperMC, DivineMC, Folia, and GeyserMC/Floodgate.**
 
-Shop lets players create in-game buy, sell, barter, combo, and gamble shops without learning a complex command system. Shops can be made from a container and sign or through a guided chat flow, while server owners retain detailed control over permissions, economy, protection integrations, displays, logging, and localization.
+ShopRevanced lets players create in-game buy, sell, barter, combo, and gamble shops without learning a complex command system. Shops can be made from a container and sign or through a guided chat flow, while server owners retain detailed control over permissions, economy, protection integrations, displays, logging, and localization.
 
-Version **v2.0** is a complete modernization of the original plugin: PaperMC 26.2 APIs, Java 25, Folia-safe scheduling, Adventure Components, and refreshed integration dependencies.
+Version **1.12.0** is a complete modernization of the original plugin: PaperMC 26.2 APIs, Java 25, Folia-safe scheduling, Adventure Components, and refreshed integration dependencies.
 
 [![Server Metrics](https://bstats.org/signatures/bukkit/shop-the-intuitive-shop-plugin.svg)](https://bstats.org/plugin/bukkit/shop-the-intuitive-shop-plugin/35542)
 
@@ -29,7 +29,7 @@ Version **v2.0** is a complete modernization of the original plugin: PaperMC 26.
 - **Bedrock compatibility:** GeyserMC and Floodgate players are detected and supported
 - **Modern server support:** PaperMC 26.2+ (base distribution), DivineMC 26.2–26.3, and Folia through separate compatibility distributions
 - **Platform compatibility modules:** `shop-compat-api` is shared by the Paper base, while `shop-compat-folia` and `shop-compat-divinemc` are packaged only by their respective distributions
-- **No NMS modules:** Version-specific server internals and `org.spigotmc.*` imports were removed in v2.0
+- **No NMS modules:** Version-specific server internals and `org.spigotmc.*` imports were removed in 1.12.0
 
 ## Shop Types
 
@@ -73,11 +73,11 @@ Both methods are configurable. See the [player instructions](wiki/player-instruc
 - Folia distribution (declares `folia-supported: true` and uses region-aware scheduling)
 - Java **25** on the server runtime
 
-Optional integrations are detected at runtime and are not required to run Shop.
+Optional integrations are detected at runtime and are not required to run ShopRevanced.
 
 ### Metrics (bStats)
 
-Shop reports anonymous usage statistics to [bStats.org](https://bstats.org) so maintainers can understand how the plugin is used across servers. No player names, IP addresses, or server identifiers are transmitted. See the [bStats metrics documentation](wiki/metrics.md) for what is collected and how to opt out.
+ShopRevanced reports anonymous usage statistics to [bStats.org](https://bstats.org) so maintainers can understand how the plugin is used across servers. No player names, IP addresses, or server identifiers are transmitted. See the [bStats metrics documentation](wiki/metrics.md) for what is collected and how to opt out.
 
 ### Build
 
@@ -86,13 +86,13 @@ Shop reports anonymous usage statistics to [bStats.org](https://bstats.org) so m
 
 ## Installation
 
-1. Back up your existing Shop data and configuration.
-2. Download the v2.0 JAR from [GitHub Releases](https://github.com/TheFlood424K/Shop/releases).
-3. Stop the server and replace the old Shop JAR in `plugins/`.
+1. Back up your existing ShopRevanced data and configuration.
+2. Download the ShopRevanced JAR from [GitHub Releases](https://github.com/TheFlood424K/Shop/releases).
+3. Stop the server and replace the old ShopRevanced JAR in `plugins/`.
 4. Start PaperMC, DivineMC, or Folia and review the generated configuration.
 5. Install VaultUnlocked plus an economy provider if `currency.type` is `VAULT`.
 
-> **Upgrading:** v2.0 is a breaking overhaul. Review the [migration plan](MIGRATION_PLAN.md) and back up shop data before upgrading from an earlier release line.
+> **Upgrading:** 1.12.0 is a breaking overhaul. Review the [migration plan](MIGRATION_PLAN.md) and back up shop data before upgrading from an earlier release line.
 
 ## Building from Source
 
@@ -108,7 +108,7 @@ Or use a local Maven installation:
 mvn clean package
 ```
 
-The distributable JAR is written to `target/Shop-{version}.jar`. An optional developer distribution that enables the `debug` configuration section is written to `target/debug/Shop-Debug-{version}.jar`; release builds publish it alongside the regular JAR on [GitHub Releases](https://github.com/TheFlood424K/Shop/releases). The Shop-Debug JAR runs on the same platforms as the regular distributions — PaperMC 26.2+, Folia, and DivineMC 26.2–26.3.
+The distributable JAR is written to `target/ShopRevanced-{version}.jar`. An optional developer distribution that enables the `debug` configuration section is written to `target/debug/ShopRevanced-Debug-{version}.jar`; release builds publish it alongside the regular JAR on [GitHub Releases](https://github.com/TheFlood424K/Shop/releases). The ShopRevanced-Debug JAR runs on the same platforms as the regular distributions — PaperMC 26.2+, Folia, and DivineMC 26.2–26.3.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for test and coverage commands.
 
@@ -128,28 +128,28 @@ Issues, fixes, documentation improvements, and integrations are welcome. Read [C
 
 ## Versioning
 
-Shop follows [semantic versioning](https://semver.org/) with release tags in the form `vMAJOR.MINOR.PATCH`.
+ShopRevanced follows [semantic versioning](https://semver.org/) with release tags in the form `vMAJOR.MINOR.PATCH`.
 
 - **MAJOR:** Breaking changes or a complete overhaul
 - **MINOR:** Backwards-compatible features or significant enhancements
 - **PATCH:** Backwards-compatible bug fixes
 
-**v2.0** marks the breaking PaperMC/Folia modernization overhaul. Later v2 releases retain the v2.0 configuration and API baseline unless the major version changes again.
+**1.12.0** marks the breaking PaperMC/Folia modernization overhaul. Later releases retain the 1.12.0 configuration and API baseline unless the major version changes again.
 
 Maintainers publish each release through the **Release** GitHub Actions workflow. It creates the annotated version tag, attaches the matching distribution JAR, and publishes a generated changelog with the release notes.
 
 ## Support
 
-- Report v2.0 bugs and feature requests in [TheFlood424K/Shop issues](https://github.com/TheFlood424K/Shop/issues).
+- Report ShopRevanced bugs and feature requests in [TheFlood424K/Shop issues](https://github.com/TheFlood424K/Shop/issues).
 - Use the [upstream Shop issue tracker](https://github.com/snowgears/Shop/issues) for issues that affect the original plugin as well.
 - Join the [Shop Discord](https://discord.gg/GpSwEWS) for support and discussions.
 - Include your server software, Java version, Shop version, relevant configuration, and a complete error log when reporting a problem.
 
 ## Credits and Acknowledgements
 
-Shop began as the original **Shop** plugin by **SnowGears / Tanner Embry** ([SpigotMC resource #9628](https://www.spigotmc.org/resources/shop-the-intuitive-shop-plugin.9628/)). The v2.0 modernization preserves that foundation and the work of earlier contributors.
+Shop began as the original **Shop** plugin by **SnowGears / Tanner Embry** ([SpigotMC resource #9628](https://www.spigotmc.org/resources/shop-the-intuitive-shop-plugin.9628/)). The 1.12.0 modernization preserves that foundation and the work of earlier contributors.
 
-Original authors and contributors acknowledged in the v2.0 modernization:
+Original authors and contributors acknowledged in the 1.12.0 modernization:
 
 - **SnowGears / Tanner Embry** — original plugin author and upstream foundation
 - **TonyJamesStark**
@@ -161,4 +161,4 @@ Original authors and contributors acknowledged in the v2.0 modernization:
 - **TheFlood424K** — fork maintainer and principal modernization contributor
 - **Roman-Emperor-42** — concurrent collection patterns used in the thread-safety fixes
 
-The v2.0 fork contributors and automation retain authorship of the new modernization, dependency, CI, documentation, and test work.
+The 1.12.0 fork contributors and automation retain authorship of the new modernization, dependency, CI, documentation, and test work.

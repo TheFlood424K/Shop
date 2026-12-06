@@ -1,18 +1,18 @@
-# WorldGuard Integration — Shop v2.0
+# WorldGuard Integration — ShopRevanced 1.12.0
 
-Shop integrates with WorldGuard to control where players can create and use shops. The integration is active when WorldGuard is installed, Shop's `worldGuard.enabled` option is `true`, and the relevant WorldGuard flags are available.
+ShopRevanced integrates with WorldGuard to control where players can create and use shops. The integration is active when WorldGuard is installed, ShopRevanced's `worldGuard.enabled` option is `true`, and the relevant WorldGuard flags are available.
 
-The v2.0 integration runs on PaperMC 26.2+, DivineMC, and Folia. On Folia, use a WorldGuard build compatible with your server software.
+The 1.12.0 integration runs on PaperMC 26.2+, DivineMC, and Folia. On Folia, use a WorldGuard build compatible with your server software.
 
 ## Default Behavior
 
-With the default v2.0 configuration:
+With the default 1.12.0 configuration:
 
 - Players must pass the configured creation flags before they can create a shop.
 - The default creation rules require `BUILD` and `CHEST_ACCESS` to be allowed, or permit creation through `PASSTHROUGH`.
 - Players can use a shop unless the `USE` flag denies them.
-- Server operators and players with `shop.operator` bypass WorldGuard checks when Shop permissions are enabled.
-- Shop's own [permissions](permissions.md) can still restrict a player independently of WorldGuard.
+- Server operators and players with `shop.operator` bypass WorldGuard checks when ShopRevanced permissions are enabled.
+- ShopRevanced's own [permissions](permissions.md) can still restrict a player independently of WorldGuard.
 
 ## The `allow-shop` Flag
 
@@ -26,7 +26,7 @@ worldGuard:
 
 When enabled:
 
-1. Shop registers the `allow-shop` state flag with WorldGuard during startup.
+1. ShopRevanced registers the `allow-shop` state flag with WorldGuard during startup.
 2. A player can create a shop only where the region grants `allow-shop: allow`.
 3. The normal creation flag checks still apply; `allow-shop` does not replace them.
 
@@ -36,16 +36,16 @@ Set the flag in a region:
 /rg flag <region> allow-shop allow
 ```
 
-Shop also recognizes an existing `allow-shop` flag registered by another plugin. If that flag uses the older boolean form, Shop logs a compatibility warning; migrate the region to the `allow`/`deny` state flag when possible.
+ShopRevanced also recognizes an existing `allow-shop` flag registered by another plugin. If that flag uses the older boolean form, ShopRevanced logs a compatibility warning; migrate the region to the `allow`/`deny` state flag when possible.
 
 ## How Flag Checks Work
 
-Shop evaluates each configured list in priority order:
+ShopRevanced evaluates each configured list in priority order:
 
 1. **Hard allow flags** — if any listed state flag is `ALLOW`, the action is immediately allowed.
 2. **Deny flags** — if any listed state flag is `DENY`, the action is blocked.
 3. **Allow flags** — if any listed state flag is `ALLOW`, the action is allowed.
-4. **Default action** — if no previous rule matched, Shop uses `ALLOW` or `DENY` from the configuration.
+4. **Default action** — if no previous rule matched, ShopRevanced uses `ALLOW` or `DENY` from the configuration.
 
 Creation and shop use have separate rule sets.
 
@@ -152,18 +152,18 @@ Grant `allow-shop` only in the intended regions and use `SHOP_ZONE` or another s
 
 - Confirm the spelling and capitalization match the registered WorldGuard flag.
 - Confirm the flag is a state flag rather than a boolean flag.
-- Confirm the plugin that registers the flag loaded before Shop registered its own `allow-shop` flag.
-- Restart after changing the flag list so Shop can rebuild its flag cache.
+- Confirm the plugin that registers the flag loaded before ShopRevanced registered its own `allow-shop` flag.
+- Restart after changing the flag list so ShopRevanced can rebuild its flag cache.
 
 ### The `allow-shop` flag conflicts with another plugin
 
-Shop reuses an existing `allow-shop` state flag when one is already registered. If another plugin registered an incompatible flag type, Shop cannot enforce the flag and logs an error. Rename or replace the conflicting flag in the other plugin.
+ShopRevanced reuses an existing `allow-shop` state flag when one is already registered. If another plugin registered an incompatible flag type, ShopRevanced cannot enforce the flag and logs an error. Rename or replace the conflicting flag in the other plugin.
 
-## v2.0 Compatibility Notes
+## 1.12.0 Compatibility Notes
 
 - WorldGuard checks are based on the player's location and region membership, so behavior is consistent on PaperMC, DivineMC, and Folia.
-- Operator and `shop.operator` bypass behavior is part of Shop's integration, not a WorldGuard region setting.
-- The integration is separate from Shop's general world blacklist and item restrictions.
+- Operator and `shop.operator` bypass behavior is part of ShopRevanced's integration, not a WorldGuard region setting.
+- The integration is separate from ShopRevanced's general world blacklist and item restrictions.
 - GriefPrevention3D can add claim-based creation, build, and access checks; having a valid WorldGuard region does not override a GriefPrevention3D denial.
 - The Trust Players feature for Bolt, BlockProt, and CashierLock handles protected container access separately from WorldGuard shop use.
 

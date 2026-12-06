@@ -1,6 +1,6 @@
-# ast-grep — Static Analysis for Shop v2.0
+# ast-grep — Static Analysis for ShopRevanced 1.12.0
 
-Shop uses [ast-grep](https://ast-grep.github.io/) for static analysis of Java source code. Rules enforce the project's hard constraints and catch common quality issues before they reach CI.
+ShopRevanced uses [ast-grep](https://ast-grep.github.io/) for static analysis of Java source code. Rules enforce the project's hard constraints and catch common quality issues before they reach CI.
 
 ## Scan scope
 

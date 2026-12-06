@@ -2,7 +2,7 @@
 
 ## Project
 
-**Shop** is a chest-based shop plugin for Minecraft Java Edition 26.2. The current project version and dependency versions are defined by the root `pom.xml` and `core/pom.xml`; do not duplicate version numbers in guidance.
+**ShopRevanced** is a chest-based shop plugin for Minecraft Java Edition 26.2. The current project version and dependency versions are defined by the root `pom.xml` and `core/pom.xml`; do not duplicate version numbers in guidance.
 
 Repository: `TheFlood424K/Shop`
 
