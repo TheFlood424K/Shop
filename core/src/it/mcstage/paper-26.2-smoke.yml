@@ -11,7 +11,7 @@
 #
 # Dist-jar prerequisite: the glob points at the shaded Paper distribution jar produced by
 # `mvn -pl dist -am package` (shop-dist redirects its build directory to <root>/target and names
-# the jar Shop-<version>.jar).
+# the jar ShopRevanced-<version>.jar).
 #
 # Verified CLI facts relied on (mcstage 0.56.0; see folia-stress.yml for the full list):
 # - JUnit XML is requested with `--format junit -o <path>` (there is no --junit flag on `test`);
@@ -30,7 +30,7 @@ platforms: [paper]
 versions: ["26.2"]
 memory: 2G
 plugins:
-  - ../target/Shop-*.jar
+  - ../target/ShopRevanced-*.jar
 forbid:
   - "Could not load 'plugins"
   - re:Fatal exception ticking region
