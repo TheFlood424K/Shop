@@ -13,7 +13,7 @@
     <!--
         Debug distribution: the Shop plugin plus the developer debug tooling module.
         Output lands in target/debug/ so the release pipeline (which picks up
-        target/Shop-*.jar) keeps seeing exactly one production jar.
+        target/ShopRevanced-*.jar) keeps seeing exactly one production jar.
     -->
 
     <dependencies>
@@ -42,7 +42,7 @@
 
     <build>
         <directory>../target/debug</directory>
-        <finalName>Shop-Debug-${project.version}</finalName>
+        <finalName>ShopRevanced-Debug-${project.version}</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
