@@ -59,7 +59,7 @@ public class PriceNegotiator {
      * Creates a new PriceNegotiator.
      *
      * @param debugLogging             ignored; transaction diagnostics are now controlled by the
-     *                                Shop-Debug module through {@code DebugBridge}
+     *                                ShopRevanced-Debug module through {@code DebugBridge}
      * @param originalPrice             The original price for the items
      * @param originalAmountBeingSold   The original quantity of items
      * @param supportsFractionalPayments Whether to enable fractional payments (prices with decimal places)

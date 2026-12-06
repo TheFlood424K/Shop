@@ -67,7 +67,7 @@ Apply SOLID, DRY, KISS, YAGNI, OWASP, DOP, FP, and DDD. Prefer immutability, com
 
 - `pom.xml` — parent build, dependency management, Java settings, and current project revision
 - `core/` — plugin implementation, resources, integrations, listeners, and tests
-- `dist/` — distribution assembly for `Shop-{version}.jar`
+- `dist/` — distribution assembly for `ShopRevanced-{version}.jar`
 - `wiki/` — user-facing documentation
 - `.github/workflows/` — CI build, test, artifact, and release automation
 
