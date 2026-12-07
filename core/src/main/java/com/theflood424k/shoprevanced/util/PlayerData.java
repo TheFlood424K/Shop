@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public class PlayerData {
 
@@ -64,7 +65,7 @@ public class PlayerData {
             config.set("player.guiSearch", guiSearch);
             config.save(playerDataFile);
         } catch(Exception e){
-            e.printStackTrace();
+            ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Failed to save limited creative player data", e);
         }
     }
 

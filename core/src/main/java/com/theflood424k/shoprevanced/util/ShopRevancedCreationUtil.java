@@ -18,6 +18,8 @@ import org.bukkit.block.data.type.WallSign;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.logging.Level;
+
 public class ShopRevancedCreationUtil {
 
     private ShopRevanced plugin;
@@ -86,7 +88,7 @@ public class ShopRevancedCreationUtil {
             }
         } catch (NoClassDefFoundError e) {
             //tried to hook world guard but it was not registered
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to check WorldGuard region restrictions for shop creation", e);
         }
 
         //do a check for the Towny region (optional hook)
@@ -96,7 +98,7 @@ public class ShopRevancedCreationUtil {
             }
         } catch (NoClassDefFoundError e) {
             //tried to hook towny but it was not registered
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to check Towny region restrictions for shop creation", e);
         }
 
         if (!canCreateShopInRegion) {

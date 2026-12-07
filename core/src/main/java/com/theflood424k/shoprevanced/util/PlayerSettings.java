@@ -9,6 +9,7 @@ import java.io.File;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public class PlayerSettings {
 
@@ -104,7 +105,7 @@ public class PlayerSettings {
 
             config.save(playerSettingsFile);
         } catch(Exception e){
-            e.printStackTrace();
+            ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Failed to save player settings", e);
         }
     }
 

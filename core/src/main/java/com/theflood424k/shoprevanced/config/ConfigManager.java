@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 /**
@@ -181,25 +182,25 @@ public class ConfigManager {
         try {
             runConfigMigrations(configFile);
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error running config file migrations for: " + configFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "chatConfig.yml", chatConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + chatConfigFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "signConfig.yml", signConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + signConfigFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "displayConfig.yml", displayConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + displayConfigFile.getAbsolutePath(), e);
         }
     }
 
@@ -920,7 +921,7 @@ public class ConfigManager {
             currencyConfig.set("itemHeadOwner", pendingOwner == null ? null : pendingOwner.toString());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error saving item currency to file: Data/itemCurrency.yml", e);
         }
     }
 
@@ -958,7 +959,7 @@ public class ConfigManager {
 
             plugin.reload();
         } catch (Exception e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error saving gamble display item to file: Data/gambleDisplayItem.yml", e);
         }
     }
 

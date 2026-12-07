@@ -461,7 +461,7 @@ public class ShopRevancedHandler {
                 
             } catch (Exception e) {
                 plugin.getLogger().warning("Error processing ShopRevanced displays for player " + player.getName());
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING, "Error processing ShopRevanced displays for player " + player.getName(), e);
             } finally {
                 // Always ensure player is removed from processing list
                 playersProcessingShopDisplays.remove(player.getUniqueId());
