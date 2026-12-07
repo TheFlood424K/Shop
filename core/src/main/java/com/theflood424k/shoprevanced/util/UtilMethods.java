@@ -33,6 +33,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.logging.Level;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
@@ -1104,7 +1105,7 @@ public class UtilMethods {
             out.close();
             in.close();
         } catch (Exception e) {
-            e.printStackTrace();
+            ShopRevanced.getPlugin().getLogger().log(Level.WARNING, "Failed to copy stream to file " + file, e);
         }
     }
 

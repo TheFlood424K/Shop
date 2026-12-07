@@ -97,8 +97,9 @@ import org.bukkit.ChatColor;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
-import java.io.StringWriter;
-import java.io.PrintWriter;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -228,9 +229,18 @@ public class ShopRevancedLogger extends Logger {
 
     // Get the stack trace of a Throwable as a string
     public String getStackTrace(Throwable t) {
-        StringWriter sw = new StringWriter();
-        t.printStackTrace(new PrintWriter(sw));
-        return sw.toString();
+        StringBuilder sb = new StringBuilder();
+        Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Throwable current = t; current != null && seen.add(current); current = current.getCause()) {
+            if (current != t) {
+                sb.append("Caused by: ");
+            }
+            sb.append(current).append(System.lineSeparator());
+            for (StackTraceElement element : current.getStackTrace()) {
+                sb.append("\tat ").append(element).append(System.lineSeparator());
+            }
+        }
+        return sb.toString();
     }
 }
 

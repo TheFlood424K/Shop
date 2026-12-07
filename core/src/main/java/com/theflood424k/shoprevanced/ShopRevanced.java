@@ -37,6 +37,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.logging.Level;
 
 public class ShopRevanced extends JavaPlugin {
 
@@ -227,25 +228,25 @@ public class ShopRevanced extends JavaPlugin {
 
             ConfigUpdater.update(plugin, "config.yml", configFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: config.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "chatConfig.yml", chatConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: chatConfig.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "signConfig.yml", signConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: signConfig.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "displayConfig.yml", displayConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: displayConfig.yml", e);
         }
 
         configManager.reloadConfig();
@@ -869,7 +870,7 @@ public class ShopRevanced extends JavaPlugin {
             currencyConfig.set("item", plugin.getItemCurrency());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error saving item currency to file: Data/itemCurrency.yml", e);
         }
     }
 
@@ -890,7 +891,7 @@ public class ShopRevanced extends JavaPlugin {
 
             plugin.reload();
         } catch (Exception e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error saving gamble display item to file: Data/gambleDisplayItem.yml", e);
         }
     }
 

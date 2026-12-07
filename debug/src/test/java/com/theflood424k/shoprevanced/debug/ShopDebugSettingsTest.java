@@ -3,14 +3,13 @@ package com.theflood424k.shoprevanced.debug;
 import com.theflood424k.shoprevanced.util.TransactionError;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.parallel.Isolated;
-import org.junit.jupiter.api.parallel.ResourceLock;
-import org.junit.jupiter.api.parallel.Resources;
 
-import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -18,14 +17,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests for {@link ShopDebugSettings}: config key mapping and the legacy transaction
- * diagnostic console output reproduced by the Shop-Debug distribution.
+ * diagnostic output reproduced by the Shop-Debug distribution.
  *
- * <p>The diagnostics are captured by temporarily replacing the global {@link System#out}
- * stream, so the class is locked on the {@link Resources#SYSTEM_OUT} resource to keep the
- * capture deterministic even if parallel test execution is enabled.</p>
+ * <p>The diagnostics are captured by attaching a recording {@link Handler} to the logger
+ * instance used by the settings under test, so no global System.out state is replaced.</p>
  */
-@ResourceLock(Resources.SYSTEM_OUT)
-@Isolated
 class ShopDebugSettingsTest {
 
     @Test
@@ -75,7 +71,7 @@ class ShopDebugSettingsTest {
     void diagnosticsAreSilentWhenTransactionDebugLogsDisabled() {
         ShopDebugSettings settings = ShopDebugSettings.fromConfig(new YamlConfiguration());
 
-        String out = captureConsole(settings);
+        String out = captureLogs(settings);
 
         assertTrue(out.isEmpty(), "expected no diagnostic output when disabled, got: " + out);
     }
@@ -83,7 +79,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyPriceRatioLines() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> s.onPriceRatios(1.5, 2.0));
+        String out = captureLogs(settings, s -> s.onPriceRatios(1.5, 2.0));
 
         assertTrue(out.contains("* pricePerItem: 1.5"), out);
         assertTrue(out.contains("* itemsPerPrice: 2.0"), out);
@@ -92,7 +88,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyPurchaseDetailLines() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> {
+        String out = captureLogs(settings, s -> {
             s.onItemsPreRound(2.0, 16.0);
             s.onPurchaseDetails(2.0, 0.5, 200.0, 100, 200.0, 100.0, 64);
         });
@@ -110,7 +106,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyPartialSaleRoundingLines() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> s.onPartialSaleRounding(4, 0.25, 4, 1.0));
+        String out = captureLogs(settings, s -> s.onPartialSaleRounding(4, 0.25, 4, 1.0));
 
         assertTrue(out.contains("*** roundedQuantity: 4"), out);
         assertTrue(out.contains("*** quantityPerOriginalAmount: 0.25"), out);
@@ -121,7 +117,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyMaxPurchaseLimitLine() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> s.onMaxPurchaseLimitExceeded(100, 10));
+        String out = captureLogs(settings, s -> s.onMaxPurchaseLimitExceeded(100, 10));
 
         assertTrue(out.contains("itemsBeingBought > maxPurchaseAmount: 100 > 10"), out);
     }
@@ -129,7 +125,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyNegotiationCompleteLines() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> s.onNegotiationComplete(32, 512.0, 64, 1024.0));
+        String out = captureLogs(settings, s -> s.onNegotiationComplete(32, 512.0, 64, 1024.0));
 
         assertTrue(out.contains("-* amountBeingSold: 32"), out);
         assertTrue(out.contains("-* price: 512.0"), out);
@@ -140,7 +136,7 @@ class ShopDebugSettingsTest {
     @Test
     void diagnosticsReproduceLegacyVerificationAndCancellationLines() {
         ShopDebugSettings settings = enabledSettings();
-        String out = captureConsole(settings, s -> {
+        String out = captureLogs(settings, s -> {
             s.onCancelledByPluginHook();
             s.onVerified();
             s.onError(TransactionError.INSUFFICIENT_FUNDS_SHOP);
@@ -157,8 +153,8 @@ class ShopDebugSettingsTest {
         return ShopDebugSettings.fromConfig(config);
     }
 
-    private static String captureConsole(ShopDebugSettings settings) {
-        return captureConsole(settings, s -> {
+    private static String captureLogs(ShopDebugSettings settings) {
+        return captureLogs(settings, s -> {
             s.onPriceRatios(1.0, 1.0);
             s.onItemsPreRound(1.0, 1.0);
             s.onPurchaseDetails(1.0, 1.0, 1.0, 1, 1.0, 1.0, 1);
@@ -171,18 +167,38 @@ class ShopDebugSettingsTest {
         });
     }
 
-    private static String captureConsole(ShopDebugSettings settings, Consumer<ShopDebugSettings> action) {
-        PrintStream original = System.out;
-        ByteArrayOutputStream captured = new ByteArrayOutputStream();
-        PrintStream replacement = new PrintStream(captured, true, StandardCharsets.UTF_8);
-        System.setOut(replacement);
+    private static String captureLogs(ShopDebugSettings settings, Consumer<ShopDebugSettings> action) {
+        Logger logger = settings.logger();
+        List<LogRecord> records = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                records.add(record);
+            }
+
+            @Override
+            public void flush() {
+                // no-op
+            }
+
+            @Override
+            public void close() {
+                // no-op
+            }
+        };
+        boolean previousUseParentHandlers = logger.getUseParentHandlers();
+        logger.setUseParentHandlers(false);
+        logger.addHandler(handler);
         try {
             action.accept(settings);
         } finally {
-            replacement.flush();
-            System.setOut(original);
-            replacement.close();
+            logger.removeHandler(handler);
+            logger.setUseParentHandlers(previousUseParentHandlers);
         }
-        return captured.toString(StandardCharsets.UTF_8);
+        StringBuilder captured = new StringBuilder();
+        for (LogRecord record : records) {
+            captured.append(record.getMessage()).append(System.lineSeparator());
+        }
+        return captured.toString();
     }
 }

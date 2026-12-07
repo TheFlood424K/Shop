@@ -19,6 +19,7 @@ import org.bukkit.inventory.ItemStack;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 /**
@@ -177,25 +178,25 @@ public class ConfigManager {
         try {
             runConfigMigrations(configFile);
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error running config file migrations for: " + configFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "chatConfig.yml", chatConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + chatConfigFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "signConfig.yml", signConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + signConfigFile.getAbsolutePath(), e);
         }
 
         try {
             ConfigUpdater.update(plugin, "displayConfig.yml", displayConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error updating config file: " + displayConfigFile.getAbsolutePath(), e);
         }
     }
 
@@ -271,7 +272,7 @@ public class ConfigManager {
                 displayCycle[i] = com.theflood424k.shoprevanced.display.DisplayType.valueOf(cycle.get(i));
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Error parsing displayCycle configuration values", e);
         }
 
         checkItemDurability = config.getBoolean("checkItemDurability");
@@ -870,7 +871,7 @@ public class ConfigManager {
             currencyConfig.set("item", this.itemCurrency);
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error saving item currency to file: Data/itemCurrency.yml", e);
         }
     }
 
@@ -895,7 +896,7 @@ public class ConfigManager {
 
             plugin.reload();
         } catch (Exception e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.SEVERE, "Error saving gamble display item to file: Data/gambleDisplayItem.yml", e);
         }
     }
 }

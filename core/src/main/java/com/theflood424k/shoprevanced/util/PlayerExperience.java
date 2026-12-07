@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 
 import java.io.File;
 import java.util.UUID;
+import java.util.logging.Level;
 
 public class PlayerExperience {
 
@@ -44,7 +45,7 @@ public class PlayerExperience {
 
             config.save(playerDataFile);
         } catch(Exception e){
-            e.printStackTrace();
+            ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Failed to save offline player experience data", e);
         }
     }
 

@@ -319,8 +319,7 @@ public class ShopSaveLoad {
                         }
                     }
                 } catch (Exception e) {
-                    ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage());
-                    e.printStackTrace();
+                    ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage(), e);
                 }
             }
             if (convertLegacySaves) {
@@ -434,7 +433,7 @@ public class ShopSaveLoad {
                         numShopsLoaded++;
                         playerLoadedShops++;
                     } catch (NullPointerException e) {
-                        e.printStackTrace();
+                        plugin.getLogger().log(Level.WARNING, "Failed to load ShopRevanced #" + shopNumber + " for owner '" + shopOwner + "'", e);
                     }
                 }
             }

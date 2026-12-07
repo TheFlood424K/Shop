@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.logging.Level;
 
 /**
  * Manages the ShopRevanced item list (allow/deny list for shop items).
@@ -130,7 +131,7 @@ public class ShopItemListManager {
                 }
             }
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to load item list from itemList.yml", e);
         }
     }
 
@@ -161,7 +162,7 @@ public class ShopItemListManager {
 
             config.save(itemListFile);
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to save item list to itemList.yml", e);
         }
     }
 }
