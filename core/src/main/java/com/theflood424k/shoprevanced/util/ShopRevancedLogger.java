@@ -103,6 +103,12 @@ import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
+/**
+ * Plugin logger extending {@link Logger} with extra verbosity levels (NOTICE, HELPFUL,
+ * DEBUG, TRACE, SPAM, HYPER), ANSI console coloring, and level-filtered helpers. The
+ * active level and color toggle are applied from {@code config.yml} ({@code logLevel},
+ * {@code enableLogColor}) whenever the plugin reloads its configuration.
+ */
 public class ShopRevancedLogger extends Logger {
 
     Plugin plugin;
@@ -141,6 +147,14 @@ public class ShopRevancedLogger extends Logger {
 
     private boolean enableColor = true;
 
+    /**
+     * Creates the plugin logger named after {@code context}'s plugin (color-wrapped when
+     * colors are enabled), parented to the server's logger and initially set to
+     * {@code Level.ALL} until a level is configured.
+     *
+     * @param context the owning plugin, providing the logger name and server logger parent
+     * @param colorEnabled whether ANSI colors should be applied to logged messages
+     */
     public ShopRevancedLogger(@NotNull Plugin context, boolean colorEnabled) {
         super(!colorEnabled ? context.getDescription().getName() : INTENSE_WHITE + context.getDescription().getName() + RESET, null);
         plugin = context;
@@ -150,10 +164,24 @@ public class ShopRevancedLogger extends Logger {
         setLevel(Level.ALL);
     }
 
+    /**
+     * Tests whether messages at the given level would pass the configured verbosity.
+     *
+     * @param level the level to test
+     * @return {@code true} if {@code level} is at or above the configured log level
+     */
     public boolean isLevelEnabled(Level level) {
         return this.getLogLevel().intValue() <= level.intValue();
     }
 
+    /**
+     * Reroutes a message to the colored convenience method for its level (SEVERE through
+     * HYPER), dropping it when the configured verbosity is coarser; unrecognized custom
+     * levels fall through to the JDK logger unchanged.
+     *
+     * @param level the level to log at
+     * @param message the raw, uncolored message
+     */
     @Override
     public void log(@NotNull Level level, @NotNull String message) {
 
@@ -172,11 +200,29 @@ public class ShopRevancedLogger extends Logger {
         else super.log(level, message);
     }
 
+    /**
+     * Logs an already-colored message through the underlying JDK logger at
+     * {@code Level.INFO} (keeping custom-level output visible to standard console
+     * handlers), after dropping it when the configured verbosity is coarser than
+     * {@code level}.
+     *
+     * @param level the ShopRevanced verbosity to filter against
+     * @param message the pre-colored message
+     */
     public void logFilterLevel(Level level, String message) {
         if (this.getLogLevel().intValue() > level.intValue()) { return; }
         super.log(Level.INFO, message);
     }
 
+    /**
+     * Wraps {@code message} in the given ANSI prefix and a reset suffix, translating
+     * legacy {@code &} color codes; the message is returned untouched when coloring
+     * is disabled.
+     *
+     * @param color ANSI escape sequence prefix to prepend
+     * @param message the message to colorize
+     * @return the colored message, or {@code message} unchanged when colors are disabled
+     */
     public String addColor(String color, String message) {
         if (!enableColor) return message;
 // TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
@@ -185,29 +231,66 @@ public class ShopRevancedLogger extends Logger {
     }
 
     // Normal Logging functions
+    /** Logs {@code message} at SEVERE in bold intense red. @param message the message to log */
     public void severe(String message) { super.log(Level.SEVERE, addColor(BOLD + INTENSE_RED, message)); }
+    /** Logs {@code message} at WARNING in bold intense yellow. @param message the message to log */
     public void warning(String message) { super.log(Level.WARNING, addColor(BOLD + INTENSE_YELLOW, message)); }
+    /** Logs {@code message} at INFO in yellow. @param message the message to log */
     public void info(String message) { super.log(Level.INFO, addColor(YELLOW, message)); }
     // Additional Log Levels
+    /** Logs a {@code [Notice]}-prefixed message in blue, dropped unless the configured verbosity is NOTICE or finer. @param message the message to log */
     public void notice(String message) { logFilterLevel(NOTICE, addColor(BLUE, "[Notice] " + message)); }
+    /** Logs a {@code [Helpful]}-prefixed message in cyan for notable in-game events, dropped unless the configured verbosity is HELPFUL or finer. @param message the message to log */
     public void helpful(String message) { logFilterLevel(HELPFUL, addColor(CYAN, "[Helpful] " + message)); }
+    /** Logs a {@code [Debug]}-prefixed message in dim grey, dropped unless the configured verbosity is DEBUG or finer. @param message the message to log */
     public void debug(String message) { logFilterLevel(DEBUG, addColor(DIM_GREY, "[Debug] " + message)); }
+    /**
+     * Sends a {@code [Debug]}-prefixed message directly to the Bukkit console sender,
+     * bypassing the JDK logger entirely.
+     *
+     * @param message the message to send
+     * @param withChatColors accepted for call-site compatibility; currently unused
+     */
     public void debug(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > DEBUG.intValue()) { return; }
         Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Debug] " + message + RESET);
     }
+    /**
+     * Logs {@code message} at DEBUG, followed by the throwable's rendered cause chain
+     * and frames from {@link #getStackTrace(Throwable)}.
+     *
+     * @param message the message to log
+     * @param t the throwable whose stack trace is appended
+     */
     public void debug(String message, Throwable t) {
         debug(message);
         debug(getStackTrace(t), false);
     }
+    /** Logs a {@code [Trace]}-prefixed message in very dim grey, dropped unless the configured verbosity is TRACE or finer. @param message the message to log */
     public void trace(String message) { logFilterLevel(TRACE, addColor(VERY_DIM_GREY, "[Trace] " + message)); }
+    /** Logs a {@code [Spam]}-prefixed message in very dim grey, dropped unless the configured verbosity is SPAM or finer. @param message the message to log */
     public void spam(String message) { logFilterLevel(SPAM, addColor(VERY_VERY_DIM_GREY, "[Spam] " + message)); }
+    /**
+     * Sends a {@code [Spam]}-prefixed message directly to the Bukkit console sender,
+     * bypassing the JDK logger entirely.
+     *
+     * @param message the message to send
+     * @param withChatColors accepted for call-site compatibility; currently unused
+     */
     public void spam(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > SPAM.intValue()) { return; }
         Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Spam] " + message + RESET);
     }
+    /** Logs a {@code [Hyper]}-prefixed message in near-black; still filtered at the SPAM level, so it only appears when SPAM or finer is enabled. @param message the message to log */
     public void hyper(String message) { logFilterLevel(SPAM, addColor(ALMOST_BLACK, "[Hyper] " + message)); }
 
+    /**
+     * Applies the configured verbosity by name ({@code info}/{@code normal}, notice,
+     * helpful, debug, trace, spam, hyper), case-insensitively; {@code null} falls back
+     * to INFO and unrecognized names leave the current level unchanged.
+     *
+     * @param level level name from {@code config.yml}'s {@code logLevel} key
+     */
     public void setLogLevel(String level) {
         if (level == null) { setLevel(Level.INFO); return; }
         if (level.equalsIgnoreCase("info") || level.equalsIgnoreCase("normal")) { setLevel(Level.INFO); }
@@ -219,14 +302,34 @@ public class ShopRevancedLogger extends Logger {
         else if (level.equalsIgnoreCase("hyper")) { setLevel(HYPER); }
     }
 
+    /**
+     * Returns the currently configured verbosity level.
+     *
+     * @return the active {@link Level} of this logger
+     */
     public Level getLogLevel() {
+        /** Resolved by direct delegation to the inherited {@code getLevel()}. */
         return getLevel();
     }
 
+    /**
+     * Toggles ANSI coloring for subsequently logged messages.
+     *
+     * @param enabled {@code true} to colorize console output
+     */
     public void enableColor(boolean enabled) {
         enableColor = enabled;
     }
 
+    /**
+     * Renders {@code t} as a multi-line trace: each throwable in the cause chain followed
+     * by its frames, with causes after the first prefixed by {@code Caused by:}. The walk
+     * stops at a {@code null} cause or a repeat (identity-based cycle guard), so cyclic
+     * cause chains terminate; suppressed exceptions are not included.
+     *
+     * @param t the throwable to render
+     * @return the rendered trace, empty if {@code t} is {@code null}
+     */
     // Get the stack trace of a Throwable as a string
     public String getStackTrace(Throwable t) {
         StringBuilder sb = new StringBuilder();
