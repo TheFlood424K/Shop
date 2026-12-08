@@ -79,6 +79,13 @@ public class IntegrationManager {
     // Economy (Vault)
     private Economy econ;
 
+    /**
+     * Creates the manager bound to the given plugin instance. Integration enable flags are not
+     * read here; ShopRevanced pushes them in from the configuration before {@link #initialize()}
+     * runs.
+     *
+     * @param plugin the ShopRevanced plugin this manager belongs to
+     */
     public IntegrationManager(ShopRevanced plugin) {
         this.plugin = plugin;
     }
@@ -149,6 +156,11 @@ public class IntegrationManager {
      * WorldGuard                                                       *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Logs the WorldGuard integration status. The WorldGuardHook itself is static, so no listener
+     * is registered here; this only reports whether WorldGuard was detected and enabled, and
+     * summarizes the configured creation/use flag checks.
+     */
     private void initWorldGuard() {
         if (plugin.getServer().getPluginManager().getPlugin("WorldGuard") != null) {
             if (worldGuardExists) {
@@ -170,6 +182,7 @@ public class IntegrationManager {
      * Towny                                                            *
      * ---------------------------------------------------------------- */
 
+    /** Logs that Towny will be respected, but only when Towny is installed and {@code hookTowny} is enabled. */
     private void initTowny() {
         if (plugin.getServer().getPluginManager().getPlugin("Towny") != null && hookTowny) {
             plugin.getLogger().notice("Towny is installed, ShopRevanced will respect Towny!");
@@ -180,6 +193,10 @@ public class IntegrationManager {
      * LWC                                                              *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the LWC plugin and, when the integration is enabled in config, creates and registers
+     * its hook listener; a detected but disabled integration is only logged.
+     */
     private void initLWC() {
         if (plugin.getServer().getPluginManager().getPlugin("LWC") != null) {
             if (lwcIntegrationEnabled) {
@@ -196,6 +213,10 @@ public class IntegrationManager {
      * Dynmap                                                           *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the Dynmap plugin and, when enabled in config, creates and registers its hook
+     * listener so shop changes update Dynmap markers.
+     */
     private void initDynmap() {
         if (plugin.getServer().getPluginManager().getPlugin("dynmap") != null && dynmapEnabled) {
             dynmapHookListener = new DynmapHookListener(plugin);
@@ -208,6 +229,11 @@ public class IntegrationManager {
      * BlueMap                                                          *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the BlueMap plugin and, when enabled in config, polls {@code BlueMapAPI} on a timer
+     * until the API becomes available, then creates and registers its hook listener and reloads
+     * the existing shop markers. The timer cancels itself once the listener is registered.
+     */
     private void initBlueMap() {
         if (plugin.getServer().getPluginManager().getPlugin("BlueMap") != null && bluemapEnabled) {
             plugin.getLogger().notice("BlueMap is installed, starting BlueMap integration");
@@ -227,6 +253,10 @@ public class IntegrationManager {
      * BentoBox                                                         *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the BentoBox plugin and, when the integration is enabled in config, creates and
+     * registers its hook listener; a detected but disabled integration is only logged.
+     */
     private void initBentoBox() {
         if (plugin.getServer().getPluginManager().getPlugin("BentoBox") != null) {
             if (bentoBoxIntegrationEnabled) {
@@ -243,6 +273,10 @@ public class IntegrationManager {
      * AdvancedRegionMarket                                             *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the AdvancedRegionMarket plugin and, when the integration is enabled in config,
+     * creates and registers its hook listener so shop signs follow sold regions.
+     */
     private void initAdvancedRegionMarket() {
         if (plugin.getServer().getPluginManager().getPlugin("AdvancedRegionMarket") != null) {
             if (advancedRegionMarketIntegrationEnabled) {
@@ -259,6 +293,10 @@ public class IntegrationManager {
      * PlotSquared                                                      *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the PlotSquared plugin and, when the integration is enabled in config, creates and
+     * registers its hook listener so shop signs follow plot ownership.
+     */
     private void initPlotSquared() {
         if (plugin.getServer().getPluginManager().getPlugin("PlotSquared") != null) {
             if (plotSquaredIntegrationEnabled) {
@@ -275,6 +313,11 @@ public class IntegrationManager {
      * Bolt trust                                                       *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the Bolt plugin and, when the trust integration is enabled in config, creates and
+     * registers its listener so Bolt-locked containers can be opened by shop users. Failures to
+     * enable the integration are logged and do not disable the plugin.
+     */
     private void initBoltTrust() {
         if (plugin.getServer().getPluginManager().getPlugin("Bolt") != null) {
             if (boltTrustIntegrationEnabled) {
@@ -295,6 +338,11 @@ public class IntegrationManager {
      * BlockProt trust                                                  *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the BlockProt plugin and, when the trust integration is enabled in config, creates
+     * and registers its listener so BlockProt-protected containers can be opened by shop users.
+     * Failures to enable the integration are logged and do not disable the plugin.
+     */
     private void initBlockProtTrust() {
         if (plugin.getServer().getPluginManager().getPlugin("BlockProt") != null) {
             if (blockProtTrustIntegrationEnabled) {
@@ -315,6 +363,11 @@ public class IntegrationManager {
      * CashierLock trust                                                *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the CashierLock plugin and, when the trust integration is enabled in config, creates
+     * and registers its listener so CashierLock-protected containers can be opened by shop users.
+     * Failures to enable the integration are logged and do not disable the plugin.
+     */
     private void initCashierLockTrust() {
         if (plugin.getServer().getPluginManager().getPlugin("CashierLock") != null) {
             if (cashierLockTrustIntegrationEnabled) {
@@ -335,6 +388,10 @@ public class IntegrationManager {
      * GriefPrevention3D                                                *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the GriefPrevention3D plugin and, when the integration is enabled in config, creates
+     * and registers its hook listener so shop access respects grief-prevention claims.
+     */
     private void initGriefPrevention() {
         if (plugin.getServer().getPluginManager().getPlugin("GriefPrevention3D") != null) {
             if (griefPreventionIntegrationEnabled) {
@@ -351,6 +408,11 @@ public class IntegrationManager {
      * Arclight                                                         *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the Arclight plugin and records whether its claimed-area support should be respected
+     * during shop creation, combining plugin presence with the {@code arclight.enabled} config flag
+     * (defaulting to enabled).
+     */
     private void initArclight() {
         boolean arclightDetected = plugin.getServer().getPluginManager().getPlugin("Arclight") != null;
         boolean arclightIntegrationEnabled = plugin.getConfig().getBoolean("arclight.enabled", true);
@@ -371,6 +433,11 @@ public class IntegrationManager {
      * Geyser / Floodgate                                               *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Detects the Geyser-Spigot or Floodgate plugin and, when enabled in config, creates and
+     * registers its hook for Bedrock player compatibility. Failures to enable the hook are logged
+     * and do not disable the plugin.
+     */
     private void initGeyserFloodgate() {
         if (plugin.getServer().getPluginManager().getPlugin("Geyser-Spigot") != null
                 || plugin.getServer().getPluginManager().getPlugin("Floodgate") != null) {
@@ -392,6 +459,11 @@ public class IntegrationManager {
      * Economy (Vault)                                                  *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Wires up the configured currency. For Vault currency it resolves the VaultUnlocked economy
+     * provider, disabling the plugin when none can be found; for item currency it validates the
+     * configured {@code itemCurrencyID} and disables the plugin when it is invalid.
+     */
     private void initEconomy() {
         if (plugin.getConfigManager().getCurrencyType() == CurrencyType.VAULT) {
             if (setupEconomy()) {
@@ -415,6 +487,13 @@ public class IntegrationManager {
         }
     }
 
+    /**
+     * Resolves the VaultUnlocked economy provider from the Bukkit services registry and stores it
+     * for later use.
+     *
+     * @return {@code true} if the VaultUnlocked plugin is installed and registered an economy
+     *         provider; {@code false} otherwise, leaving the stored provider {@code null}
+     */
     private boolean setupEconomy() {
         if (plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
             return false;
@@ -432,10 +511,12 @@ public class IntegrationManager {
      * Getters                                                          *
      * ---------------------------------------------------------------- */
 
+    /** Returns whether the WorldGuard integration is active, meaning the plugin was detected and enabled in config. */
     public boolean isWorldGuardIntegrationEnabled() {
         return worldGuardExists;
     }
 
+    /** Returns whether WorldGuard was detected and enabled; used as a cheap guard before running WorldGuard flag checks. */
     public boolean worldGuardExists() {
         return worldGuardExists;
     }
@@ -444,50 +525,68 @@ public class IntegrationManager {
         return worldGuardConfig;
     }
 
+    /** Returns whether the LWC integration is enabled in {@code config.yml}, independently of whether the LWC plugin is installed. */
     public boolean isLwcIntegrationEnabled() {
         return lwcIntegrationEnabled;
     }
 
+    /** Returns whether the BentoBox integration is enabled in {@code config.yml}, independently of whether BentoBox is installed. */
     public boolean isBentoBoxIntegrationEnabled() {
         return bentoBoxIntegrationEnabled;
     }
 
+    /** Returns whether the AdvancedRegionMarket integration is enabled in {@code config.yml}, independently of whether the plugin is installed. */
     public boolean isAdvancedRegionMarketIntegrationEnabled() {
         return advancedRegionMarketIntegrationEnabled;
     }
 
+    /** Returns whether the PlotSquared integration is enabled in {@code config.yml}, independently of whether the plugin is installed. */
     public boolean isPlotSquaredIntegrationEnabled() {
         return plotSquaredIntegrationEnabled;
     }
 
+    /** Returns whether the Bolt trust integration is enabled in {@code config.yml}, independently of whether Bolt is installed. */
     public boolean isBoltTrustIntegrationEnabled() {
         return boltTrustIntegrationEnabled;
     }
 
+    /** Returns whether the BlockProt trust integration is enabled in {@code config.yml}, independently of whether BlockProt is installed. */
     public boolean isBlockProtTrustIntegrationEnabled() {
         return blockProtTrustIntegrationEnabled;
     }
 
+    /** Returns whether the CashierLock trust integration is enabled in {@code config.yml}, independently of whether CashierLock is installed. */
     public boolean isCashierLockTrustIntegrationEnabled() {
         return cashierLockTrustIntegrationEnabled;
     }
 
+    /** Returns whether the GriefPrevention3D integration is enabled in {@code config.yml}, independently of whether the plugin is installed. */
     public boolean isGriefPreventionIntegrationEnabled() {
         return griefPreventionIntegrationEnabled;
     }
 
+    /** Returns whether the Geyser/Floodgate integration is enabled in {@code config.yml}, independently of whether either plugin is installed. */
     public boolean isGeyserIntegrationEnabled() {
         return geyserIntegrationEnabled;
     }
 
+    /** Returns whether Arclight is installed and its claimed-area support is enabled for shop creation. */
     public boolean arclightExists() {
         return arclightExists;
     }
 
+    /** Returns whether Towny integration is enabled in {@code config.yml}, independently of whether Towny is installed. */
     public boolean hookTowny() {
         return hookTowny;
     }
 
+    /**
+     * Returns the Vault economy provider, resolving it lazily via {@code setupEconomy()} on first
+     * access if it was not set up during initialization.
+     *
+     * @return the registered economy provider, or {@code null} when VaultUnlocked is absent or no
+     *         provider is registered
+     */
     public Economy getEconomy() {
         if (econ == null) {
             setupEconomy();
@@ -499,106 +598,207 @@ public class IntegrationManager {
      * Setters (called by ShopRevanced during config load)              *
      * ---------------------------------------------------------------- */
 
+    /**
+     * Sets whether the WorldGuard integration is active; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param worldGuardExists whether WorldGuard was detected and its integration is enabled
+     */
     public void setWorldGuardExists(boolean worldGuardExists) {
         this.worldGuardExists = worldGuardExists;
     }
 
+    /**
+     * Sets the WorldGuard flag-check settings; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param worldGuardConfig the parsed WorldGuard settings
+     */
     public void setWorldGuardConfig(WorldGuardHook.WorldGuardConfig worldGuardConfig) {
         this.worldGuardConfig = worldGuardConfig;
     }
 
+    /**
+     * Sets whether the LWC integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param lwcIntegrationEnabled the {@code lwc.enabled} config value
+     */
     public void setLwcIntegrationEnabled(boolean lwcIntegrationEnabled) {
         this.lwcIntegrationEnabled = lwcIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the BentoBox integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param bentoBoxIntegrationEnabled the {@code bentoBox.enabled} config value
+     */
     public void setBentoBoxIntegrationEnabled(boolean bentoBoxIntegrationEnabled) {
         this.bentoBoxIntegrationEnabled = bentoBoxIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the AdvancedRegionMarket integration is enabled; called by ShopRevanced while
+     * loading {@code config.yml}.
+     *
+     * @param advancedRegionMarketIntegrationEnabled the {@code advancedRegionMarket.enabled} config value
+     */
     public void setAdvancedRegionMarketIntegrationEnabled(boolean advancedRegionMarketIntegrationEnabled) {
         this.advancedRegionMarketIntegrationEnabled = advancedRegionMarketIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the PlotSquared integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param plotSquaredIntegrationEnabled the {@code plotSquared.enabled} config value
+     */
     public void setPlotSquaredIntegrationEnabled(boolean plotSquaredIntegrationEnabled) {
         this.plotSquaredIntegrationEnabled = plotSquaredIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the Bolt trust integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param boltTrustIntegrationEnabled the {@code bolt.trustIntegration.enabled} config value
+     */
     public void setBoltTrustIntegrationEnabled(boolean boltTrustIntegrationEnabled) {
         this.boltTrustIntegrationEnabled = boltTrustIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the BlockProt trust integration is enabled; called by ShopRevanced while
+     * loading {@code config.yml}.
+     *
+     * @param blockProtTrustIntegrationEnabled the {@code blockProt.trustIntegration.enabled} config value
+     */
     public void setBlockProtTrustIntegrationEnabled(boolean blockProtTrustIntegrationEnabled) {
         this.blockProtTrustIntegrationEnabled = blockProtTrustIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the CashierLock trust integration is enabled; called by ShopRevanced while
+     * loading {@code config.yml}.
+     *
+     * @param cashierLockTrustIntegrationEnabled the {@code cashierLock.trustIntegration.enabled} config value
+     */
     public void setCashierLockTrustIntegrationEnabled(boolean cashierLockTrustIntegrationEnabled) {
         this.cashierLockTrustIntegrationEnabled = cashierLockTrustIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the GriefPrevention3D integration is enabled; called by ShopRevanced while
+     * loading {@code config.yml}.
+     *
+     * @param griefPreventionIntegrationEnabled the {@code griefprevention.enabled} config value
+     */
     public void setGriefPreventionIntegrationEnabled(boolean griefPreventionIntegrationEnabled) {
         this.griefPreventionIntegrationEnabled = griefPreventionIntegrationEnabled;
     }
 
+    /**
+     * Sets whether the Geyser/Floodgate integration is enabled; called by ShopRevanced while
+     * loading {@code config.yml}.
+     *
+     * @param geyserIntegrationEnabled the {@code geyser.enabled} config value
+     */
     public void setGeyserIntegrationEnabled(boolean geyserIntegrationEnabled) {
         this.geyserIntegrationEnabled = geyserIntegrationEnabled;
     }
 
+    /**
+     * Sets whether Towny integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param hookTowny the {@code hookTowny} config value
+     */
     public void setHookTowny(boolean hookTowny) {
         this.hookTowny = hookTowny;
     }
 
+    /**
+     * Sets whether the BlueMap integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param bluemapEnabled the {@code bluemap.enabled} config value
+     */
     public void setBluemapEnabled(boolean bluemapEnabled) {
         this.bluemapEnabled = bluemapEnabled;
     }
 
+    /**
+     * Sets whether the Dynmap integration is enabled; called by ShopRevanced while loading
+     * {@code config.yml}.
+     *
+     * @param dynmapEnabled the {@code dynmap.enabled} config value
+     */
     public void setDynmapEnabled(boolean dynmapEnabled) {
         this.dynmapEnabled = dynmapEnabled;
     }
 
+    /**
+     * Sets whether Arclight claimed-area support is active; normally set by
+     * {@code initArclight()} from plugin detection plus the {@code arclight.enabled} config flag.
+     *
+     * @param arclightExists whether Arclight is detected and its integration enabled
+     */
     public void setArclightExists(boolean arclightExists) {
         this.arclightExists = arclightExists;
     }
 
+    /** Returns the registered LWC hook listener, or {@code null} when LWC is absent or its integration is disabled. */
     public LWCHookListener getLwcHookListener() {
         return lwcHookListener;
     }
 
+    /** Returns the registered Dynmap hook listener, or {@code null} when Dynmap is absent or its integration is disabled. */
     public DynmapHookListener getDynmapHookListener() {
         return dynmapHookListener;
     }
 
+    /** Returns the registered BlueMap hook listener, or {@code null} until the BlueMap API becomes available and the listener is created. */
     public BluemapHookListener getBluemapHookListener() {
         return bluemapHookListener;
     }
 
+    /** Returns the registered BentoBox hook listener, or {@code null} when BentoBox is absent or its integration is disabled. */
     public BentoBoxHookListener getBentoBoxHookListener() {
         return bentoBoxHookListener;
     }
 
+    /** Returns the registered AdvancedRegionMarket hook listener, or {@code null} when the plugin is absent or its integration is disabled. */
     public ARMHookListener getArmHookListener() {
         return armHookListener;
     }
 
+    /** Returns the registered PlotSquared hook listener, or {@code null} when the plugin is absent or its integration is disabled. */
     public PlotSquaredHookListener getPlotSquaredHookListener() {
         return plotSquaredHookListener;
     }
 
+    /** Returns the registered Bolt trust listener, or {@code null} when Bolt is absent or its trust integration is disabled. */
     public BoltTrustListener getBoltTrustListener() {
         return boltTrustListener;
     }
 
+    /** Returns the registered BlockProt trust listener, or {@code null} when BlockProt is absent or its trust integration is disabled. */
     public BlockProtTrustListener getBlockProtTrustListener() {
         return blockProtTrustListener;
     }
 
+    /** Returns the registered CashierLock trust listener, or {@code null} when CashierLock is absent or its trust integration is disabled. */
     public CashierLockTrustListener getCashierLockTrustListener() {
         return cashierLockTrustListener;
     }
 
+    /** Returns the registered GriefPrevention3D hook listener, or {@code null} when the plugin is absent or its integration is disabled. */
     public GriefPreventionHookListener getGriefPreventionHookListener() {
         return griefPreventionHookListener;
     }
 
+    /** Returns the registered Geyser/Floodgate hook, or {@code null} when neither plugin is present or the integration is disabled. */
     public GeyserFloodgateHook getGeyserFloodgateHook() {
         return geyserFloodgateHook;
     }

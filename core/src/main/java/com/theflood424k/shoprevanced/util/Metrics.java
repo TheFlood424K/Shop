@@ -46,6 +46,11 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
+/**
+ * Bundled bStats metrics class that submits anonymous usage data for this plugin to bStats.org.
+ * Server owners can opt out at any time in the shared {@code bStats/config.yml} file; the first
+ * submission happens a few minutes after startup and repeats every 30 minutes.
+ */
 public class Metrics {
 
   private final Plugin plugin;
@@ -138,6 +143,12 @@ public class Metrics {
     metricsBase.addCustomChart(chart);
   }
 
+  /**
+   * Appends the platform section of the payload: player count, online mode, server and Java
+   * versions, OS name, architecture, version, and CPU core count.
+   *
+   * @param builder the JSON builder receiving the platform fields
+   */
   private void appendPlatformData(JsonObjectBuilder builder) {
     builder.appendField("playerAmount", getPlayerAmount());
     builder.appendField("onlineMode", Bukkit.getOnlineMode() ? 1 : 0);
@@ -150,10 +161,21 @@ public class Metrics {
     builder.appendField("coreCount", Runtime.getRuntime().availableProcessors());
   }
 
+  /**
+   * Appends the service section of the payload: the plugin's version string.
+   *
+   * @param builder the JSON builder receiving the service fields
+   */
   private void appendServiceData(JsonObjectBuilder builder) {
     builder.appendField("pluginVersion", plugin.getDescription().getVersion());
   }
 
+  /**
+   * Returns the number of online players, resolving {@code getOnlinePlayers()} reflectively so
+   * the call also works on server versions where the method returned an array.
+   *
+   * @return the number of players currently online
+   */
   private int getPlayerAmount() {
     try {
       // Around MC 1.8 the return type was changed from an array to a collection,
@@ -169,6 +191,11 @@ public class Metrics {
     }
   }
 
+  /**
+   * Platform-independent bStats engine that schedules submissions, assembles the JSON payload,
+   * and posts it to the bStats API. The platform wrapper supplies the data callbacks, logging,
+   * and an optional main-thread handoff for the submit task.
+   */
   public static class MetricsBase {
 
     /** The version of the Metrics class. */
@@ -244,6 +271,7 @@ public class Metrics {
         boolean logResponseStatusText,
         boolean skipRelocateCheck) {
       ScheduledThreadPoolExecutor scheduler =
+          /** Keeps all bStats work on a single background daemon thread named "bStats-Metrics". */
           new ScheduledThreadPoolExecutor(
               1,
               task -> {
@@ -280,14 +308,27 @@ public class Metrics {
       }
     }
 
+    /**
+     * Registers a custom chart for inclusion in the next submission.
+     *
+     * @param chart the chart to add
+     */
     public void addCustomChart(CustomChart chart) {
       this.customCharts.add(chart);
     }
 
+    /**
+     * Shuts the submission scheduler down; pending or delayed submissions are dropped.
+     */
     public void shutdown() {
       scheduler.shutdown();
     }
 
+    /**
+     * Schedules the first submission 3-6 minutes after startup (randomized to avoid request
+     * spikes when many servers restart on the hour) and then every 30 minutes; the scheduler
+     * shuts itself down if metrics or the plugin become disabled.
+     */
     private void startSubmitting() {
       final Runnable submitTask =
           () -> {
@@ -317,6 +358,10 @@ public class Metrics {
           submitTask, initialDelay + secondDelay, 1000 * 60 * 30, TimeUnit.MILLISECONDS);
     }
 
+    /**
+     * Assembles the payload (platform data, plugin version, custom charts, server UUID, and
+     * metrics version) and hands it to {@code sendData} on the scheduler.
+     */
     private void submitData() {
       final JsonObjectBuilder baseJsonBuilder = new JsonObjectBuilder();
       appendPlatformDataConsumer.accept(baseJsonBuilder);
@@ -347,6 +392,13 @@ public class Metrics {
           });
     }
 
+    /**
+     * Gzips the payload and POSTs it to the bStats API over HTTPS, optionally logging the sent
+     * data and the response text.
+     *
+     * @param data the built JSON payload
+     * @throws Exception if the connection or streaming fails
+     */
     private void sendData(JsonObjectBuilder.JsonObject data) throws Exception {
       if (logSentData) {
         infoLogger.accept("Sent bStats metrics data: " + data.toString());
@@ -368,6 +420,7 @@ public class Metrics {
       }
       StringBuilder builder = new StringBuilder();
       try (BufferedReader bufferedReader =
+          /** Reads the response body line by line so it can be logged when enabled. */
           new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
         String line;
         while ((line = bufferedReader.readLine()) != null) {
@@ -387,13 +440,16 @@ public class Metrics {
         // Maven's Relocate is clever and changes strings, too. So we have to use this
         // little "trick" ... :D
         final String defaultPackage =
+            /** Built byte-by-byte so relocation rewriters cannot change this comparison. */
             new String(new byte[] {'o', 'r', 'g', '.', 'b', 's', 't', 'a', 't', 's'});
         final String examplePackage =
+            /** Same trick for the placeholder package used by copy-pasted examples. */
             new String(new byte[] {'y', 'o', 'u', 'r', '.', 'p', 'a', 'c', 'k', 'a', 'g', 'e'});
         // We want to make sure no one just copy & pastes the example and uses the wrong
         // package names
         if (MetricsBase.class.getPackage().getName().startsWith(defaultPackage)
             || MetricsBase.class.getPackage().getName().startsWith(examplePackage)) {
+          /** Copied-but-unrelocated classes would report data under the wrong package. */
           throw new IllegalStateException("bStats Metrics class has not been relocated correctly!");
         }
       }
@@ -417,6 +473,7 @@ public class Metrics {
     }
   }
 
+  /** Custom chart drawing one bar per key, each backed by an array of values. */
   public static class AdvancedBarChart extends CustomChart {
 
     private final Callable<Map<String, int[]>> callable;
@@ -453,10 +510,12 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the collected bars under a "values" field for the payload. */
       return new JsonObjectBuilder().appendField("values", valuesBuilder.build()).build();
     }
   }
 
+  /** Custom chart reporting a single string value as one pie slice. */
   public static class SimplePie extends CustomChart {
 
     private final Callable<String> callable;
@@ -479,10 +538,12 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the value under a "value" field for the payload. */
       return new JsonObjectBuilder().appendField("value", value).build();
     }
   }
 
+  /** Custom chart with a two-level pie: top-level categories containing sub-category counts. */
   public static class DrilldownPie extends CustomChart {
 
     private final Callable<Map<String, Map<String, Integer>>> callable;
@@ -523,10 +584,12 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the nested category counts under a "values" field for the payload. */
       return new JsonObjectBuilder().appendField("values", valuesBuilder.build()).build();
     }
   }
 
+  /** Custom chart tracking a single integer value over time. */
   public static class SingleLineChart extends CustomChart {
 
     private final Callable<Integer> callable;
@@ -549,10 +612,12 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the value under a "value" field, skipping zero readings. */
       return new JsonObjectBuilder().appendField("value", value).build();
     }
   }
 
+  /** Custom chart tracking several named integer series over time. */
   public static class MultiLineChart extends CustomChart {
 
     private final Callable<Map<String, Integer>> callable;
@@ -589,10 +654,12 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the series under a "values" field for the payload. */
       return new JsonObjectBuilder().appendField("values", valuesBuilder.build()).build();
     }
   }
 
+  /** Custom chart splitting one pie across multiple keyed values. */
   public static class AdvancedPie extends CustomChart {
 
     private final Callable<Map<String, Integer>> callable;
@@ -629,16 +696,25 @@ public class Metrics {
         // Null = skip the chart
         return null;
       }
+      /** Wraps the slice values under a "values" field for the payload. */
       return new JsonObjectBuilder().appendField("values", valuesBuilder.build()).build();
     }
   }
 
+  /** Base class for opt-in custom charts; subclasses supply the chart id and data callback. */
   public abstract static class CustomChart {
 
     private final String chartId;
 
+    /**
+     * Creates a chart with its bStats chart id.
+     *
+     * @param chartId the id of the chart
+     * @throws IllegalArgumentException if the chart id is null
+     */
     protected CustomChart(String chartId) {
       if (chartId == null) {
+        /** A chart without an id cannot be keyed in the submitted payload. */
         throw new IllegalArgumentException("chartId must not be null");
       }
       this.chartId = chartId;
@@ -667,6 +743,7 @@ public class Metrics {
     protected abstract JsonObjectBuilder.JsonObject getChartData() throws Exception;
   }
 
+  /** Custom chart with one bar per key, each holding a single count. */
   public static class SimpleBarChart extends CustomChart {
 
     private final Callable<Map<String, Integer>> callable;
@@ -693,6 +770,7 @@ public class Metrics {
       for (Map.Entry<String, Integer> entry : map.entrySet()) {
         valuesBuilder.appendField(entry.getKey(), new int[] {entry.getValue()});
       }
+      /** Wraps the per-key counts under a "values" field for the payload. */
       return new JsonObjectBuilder().appendField("values", valuesBuilder.build()).build();
     }
   }
@@ -709,6 +787,9 @@ public class Metrics {
 
     private boolean hasAtLeastOneField = false;
 
+    /**
+     * Creates a builder whose JSON starts as an empty object.
+     */
     public JsonObjectBuilder() {
       builder.append("{");
     }
@@ -733,6 +814,7 @@ public class Metrics {
      */
     public JsonObjectBuilder appendField(String key, String value) {
       if (value == null) {
+        /** Null strings are rejected instead of being written as JSON null. */
         throw new IllegalArgumentException("JSON value must not be null");
       }
       appendFieldUnescaped(key, "\"" + escape(value) + "\"");
@@ -760,6 +842,7 @@ public class Metrics {
      */
     public JsonObjectBuilder appendField(String key, JsonObject object) {
       if (object == null) {
+        /** Null objects are rejected instead of being written as JSON null. */
         throw new IllegalArgumentException("JSON object must not be null");
       }
       appendFieldUnescaped(key, object.toString());
@@ -775,6 +858,7 @@ public class Metrics {
      */
     public JsonObjectBuilder appendField(String key, String[] values) {
       if (values == null) {
+        /** Null arrays are rejected instead of being written as JSON null. */
         throw new IllegalArgumentException("JSON values must not be null");
       }
       String escapedValues =
@@ -794,6 +878,7 @@ public class Metrics {
      */
     public JsonObjectBuilder appendField(String key, int[] values) {
       if (values == null) {
+        /** Null arrays are rejected instead of being written as JSON null. */
         throw new IllegalArgumentException("JSON values must not be null");
       }
       String escapedValues =
@@ -811,6 +896,7 @@ public class Metrics {
      */
     public JsonObjectBuilder appendField(String key, JsonObject[] values) {
       if (values == null) {
+        /** Null arrays are rejected instead of being written as JSON null. */
         throw new IllegalArgumentException("JSON values must not be null");
       }
       String escapedValues =
@@ -827,9 +913,11 @@ public class Metrics {
      */
     private void appendFieldUnescaped(String key, String escapedValue) {
       if (builder == null) {
+        /** The builder is invalidated by build(), so no fields can follow it. */
         throw new IllegalStateException("JSON has already been built");
       }
       if (key == null) {
+        /** Every JSON field needs a key to serialize under. */
         throw new IllegalArgumentException("JSON key must not be null");
       }
       if (hasAtLeastOneField) {
@@ -846,6 +934,7 @@ public class Metrics {
      */
     public JsonObject build() {
       if (builder == null) {
+        /** The JSON text can only be built once per builder instance. */
         throw new IllegalStateException("JSON has already been built");
       }
       JsonObject object = new JsonObject(builder.append("}").toString());
@@ -892,10 +981,20 @@ public class Metrics {
 
       private final String value;
 
+      /**
+       * Wraps finished JSON text; only the enclosing builder can create instances.
+       *
+       * @param value the raw JSON object text
+       */
       private JsonObject(String value) {
         this.value = value;
       }
 
+      /**
+       * Returns the raw JSON text of this object.
+       *
+       * @return the JSON object as a string
+       */
       @Override
       public String toString() {
         return value;
