@@ -79,10 +79,10 @@ jobs:
       - name: Package dist + dist-folia jars (skip tests)
         run: ./mvnw -B -pl dist,dist-folia -am package -DskipTests
 
-      - name: Real-server smoke IT tier (-Pit: Testify Paper + DivineMC 26.3)
+      - name: "Real-server smoke IT tier (-Pit: Testify Paper + DivineMC 26.3)"
         run: ./mvnw -B -pl core -am -Pit verify -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.3-ci.jar"
 
-      - name: Real-server smoke IT tier (-Pit: DivineMC 26.2 only)
+      - name: "Real-server smoke IT tier (-Pit: DivineMC 26.2 only)"
         run: ./mvnw -B -pl core -am -Pit verify -Dit.test=DivineMcSmokeIT -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.2-ci.jar"
 
       - name: Real-server Folia stress tier (-Pstress)
