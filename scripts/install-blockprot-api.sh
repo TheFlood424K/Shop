@@ -16,7 +16,7 @@ set -euo pipefail
 # need the de.sean.blockprot.bukkit.* API classes to compile; the runtime plugin still supplies the real impl.
 
 # The Maven coordinate version we want present locally (must match <blockprot.version> in shop-core/pom.xml).
-BLOCKPROT_VERSION="${BLOCKPROT_VERSION:-1.2.6}"
+BLOCKPROT_VERSION="${BLOCKPROT_VERSION:-1.2.7}"
 
 GROUP_ID="com.github.spnda"
 ARTIFACT_ID="BlockProt"
