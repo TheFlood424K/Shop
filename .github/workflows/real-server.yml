@@ -44,7 +44,9 @@ jobs:
           git clone --depth 1 --branch "${MCSTAGE_VERSION}" "${MCSTAGE_REPO}" /tmp/mcstage-src
           cd /tmp/mcstage-src
           ./gradlew build -x test
-          echo "MCSTAGE_JAR=$(ls build/libs/*.jar | head -1)" >> "$GITHUB_ENV"
+          # Absolute path: exec:exec runs the stress/smoke tiers with the core module dir as the
+          # process working directory, so a relative MCSTAGE_JAR would resolve against core/.
+          echo "MCSTAGE_JAR=$(realpath "$(ls build/libs/*.jar | head -1)")" >> "$GITHUB_ENV"
 
       - name: Set up JDK 25 (Shop build + test runtime)
         uses: actions/setup-java@v6.3.0
