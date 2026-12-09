@@ -30,11 +30,6 @@ DEST_DIR="${LOCAL_REPO}/${GROUP_ID//.//}/${ARTIFACT_ID}/${BLOCKPROT_VERSION}"
 DEST_JAR="${DEST_DIR}/${ARTIFACT_ID}-${BLOCKPROT_VERSION}.jar"
 DEST_POM="${DEST_DIR}/${ARTIFACT_ID}-${BLOCKPROT_VERSION}.pom"
 
-if [ -f "${DEST_JAR}" ] && [ -f "${DEST_POM}" ]; then
-  echo "BlockProt API already installed: ${DEST_JAR}"
-  exit 0
-fi
-
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "${tmp_dir}"' EXIT
 
@@ -43,6 +38,11 @@ jar_path="${tmp_dir}/blockprot-spigot-${BLOCKPROT_VERSION}-all.jar"
 echo "Downloading BlockProt from: ${DOWNLOAD_URL}"
 curl -fsSL --retry 3 --retry-delay 2 --max-time 120 -o "${jar_path}" "${DOWNLOAD_URL}"
 
+# Always reinstall from scratch. A stale cache can hold JitPack's real POM for
+# this version, whose transitive dependencies (BlockProt common, PlaceholderAPI)
+# are unresolvable in CI and would break dependency:go-offline; install-file
+# with -DgeneratePom=true does not overwrite an existing POM.
+rm -rf "${DEST_DIR}"
 mkdir -p "${DEST_DIR}"
 
 echo "Installing into Maven local repo (${LOCAL_REPO}) as ${GROUP_ID}:${ARTIFACT_ID}:${BLOCKPROT_VERSION}"
