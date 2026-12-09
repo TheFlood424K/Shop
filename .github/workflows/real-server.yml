@@ -77,6 +77,11 @@ jobs:
           chmod +x ./scripts/install-blockprot-api.sh
           ./scripts/install-blockprot-api.sh || true
 
+      - name: Install Towny API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-towny-api.sh
+          ./scripts/install-towny-api.sh || true
+
       - name: Restore Gradle + mcstage server caches
         uses: actions/cache/restore@v6.1.0
         with:
