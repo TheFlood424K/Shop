@@ -82,7 +82,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *
  * <p>The {@code version} attribute is cosmetic in {@code serverJar} mode (it feeds only
  * download resolution and report/MOTD labels), so this tier re-labels it from the staged
- * jar's file name ({@code divinemc-<version>-<build>.jar}) via the harness' only system
+ * jar's file name ({@code divinemc-<version>-<suffix>.jar}) via the harness' only system
  * property hook, {@code testify.version}, unless that property is already set. The property
  * is restored in {@code @AfterAll} because Failsafe may run other IT classes in the same
  * reused JVM ({@code forkCount=1}, {@code reuseForks=true}).</p>
@@ -148,9 +148,12 @@ class DivineMcSmokeIT {
 
     /**
      * File name pattern of the pre-warmed DivineMC cache jars, used to re-label the harness'
-     * {@code version} at runtime ({@code testify.version}).
+     * {@code version} at runtime ({@code testify.version}). The suffix after the version is
+     * free-form (a numeric build as in {@code divinemc-26.2-19.jar} or a CI tag as in
+     * {@code divinemc-26.2-ci.jar}), so CI cache names re-label the version too.
      */
-    private static final Pattern DIVINE_JAR_FILE_NAME = Pattern.compile("^divinemc-(\\d+\\.\\d+)-\\d+\\.jar$");
+    private static final Pattern DIVINE_JAR_FILE_NAME =
+            Pattern.compile("^divinemc-(\\d+\\.\\d+)-[A-Za-z0-9._-]+\\.jar$");
 
     /** Fragment of the Bukkit enable log line for this plugin ("[Shop] Enabling Shop ..."). */
     private static final String ENABLE_LOG_FRAGMENT = "Enabling Shop";
