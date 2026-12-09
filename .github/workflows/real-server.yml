@@ -53,6 +53,30 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
+      - name: Generate Maven toolchains.xml (JDK 25)
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/toolchains.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <toolchains>
+            <toolchain>
+              <type>jdk</type>
+              <provides>
+                <version>25</version>
+                <vendor>any</vendor>
+              </provides>
+              <configuration>
+                <jdkHome>${JAVA_HOME}</jdkHome>
+              </configuration>
+            </toolchain>
+          </toolchains>
+          EOF
+
+      - name: Install BlockProt API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-blockprot-api.sh
+          ./scripts/install-blockprot-api.sh || true
+
       - name: Restore Gradle + mcstage server caches
         uses: actions/cache/restore@v6.1.0
         with:
