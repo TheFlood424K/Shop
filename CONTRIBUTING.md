@@ -119,15 +119,27 @@ A final submission must still pass the normal test command.
 
 ### Static analysis with ast-grep
 
-Shop uses [ast-grep](https://ast-grep.github.io/) for static analysis. Rules enforce hard constraints (no SpigotMC imports, no Bungee chat, no `spigot().sendMessage()`) and catch quality issues (`System.out.println`, `printStackTrace`, hardcoded secrets).
+Shop uses [ast-grep](https://ast-grep.github.io/) for static analysis. Rules enforce hard constraints (no SpigotMC imports, no Bungee chat, no `spigot().sendMessage()`, no `Thread.sleep()` or JUnit 4 in tests) and catch quality issues (`System.out.println`, `printStackTrace`, hardcoded secrets).
 
 Install the CLI, then run from the repository root:
 
 ```powershell
-ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src
+# Scan all in-scope source trees (omit core/src/it/java if it does not exist)
+sg scan --config .github/ast-grep/config.yaml --min-severity warning core/src debug/src core/src/it/java
 ```
 
-See [wiki/ast-grep.md](../wiki/ast-grep.md) for the full rule list and usage.
+| Rule | Severity |
+| --- | --- |
+| `no-spigotmc-imports` | ERROR |
+| `no-bungee-chat-imports` | ERROR |
+| `no-player-spigot-sendmessage` | ERROR |
+| `security-no-hardcoded-secrets` | ERROR |
+| `test-no-thread-sleep` | ERROR |
+| `test-no-junit4` | ERROR |
+| `quality-no-system-out-println` | WARNING |
+| `quality-no-debug-code` | WARNING |
+
+Scan directories: `core/src`, `debug/src`, and `core/src/it/java` when present. CI runs `ast-grep test` to validate rules, then scans on every push and pull request; error-severity findings fail the build, warnings are advisory. See [wiki/ast-grep.md](../wiki/ast-grep.md) for the full rule catalog, example violations, known limitations, and the rule authoring process.
 
 ### Clean generated output
 

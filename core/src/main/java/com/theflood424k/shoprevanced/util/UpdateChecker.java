@@ -22,6 +22,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.URL;
+import java.util.logging.Level;
 
 //author: Benz56
 //https://github.com/Benz56/Async-Update-Checker/blob/master/UpdateChecker.java
@@ -65,7 +66,7 @@ public class UpdateChecker {
                         githubReleaseVersion = new BufferedReader(new InputStreamReader(connection.getInputStream())).readLine();
                     } catch (final IOException e) {
                         Bukkit.getServer().getConsoleSender().sendMessage(LegacyComponentSerializer.legacy('&').deserialize(ERR_MSG));
-                        e.printStackTrace();
+                        plugin.getLogger().log(Level.WARNING, "Failed to check for ShopRevanced updates", e);
                         cancelTask();
                         return;
                     }

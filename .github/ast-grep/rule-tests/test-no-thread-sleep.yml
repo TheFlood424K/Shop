@@ -1,0 +1,23 @@
+id: test-no-thread-sleep
+valid:
+  - |
+    class T {
+      void m() { java.lang.Thread.sleep(1000); }
+    }
+  - |
+    class T {
+      void m() { shop.scheduler.runLater(() -> {}, 20L); }
+    }
+  - |
+    class T {
+      void m() { java.util.concurrent.TimeUnit.SECONDS.sleep(1); }
+    }
+invalid:
+  - |
+    class T {
+      void m() { Thread.sleep(1000); }
+    }
+  - |
+    class T {
+      void m() { Thread.sleep(); }
+    }

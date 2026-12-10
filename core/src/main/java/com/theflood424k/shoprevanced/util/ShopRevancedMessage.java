@@ -71,6 +71,13 @@ public class ShopRevancedMessage {
     private static YamlConfiguration signConfig;
     private static YamlConfiguration displayConfig;
     private static int targetMaxLength;
+    /**
+     * Loads the chat, sign, and display configurations from the plugin data folder, seeds the message, sign-text,
+     * and display-text maps plus the creation words, and registers the built-in placeholders. State is static,
+     * so this runs once per plugin enable.
+     *
+     * @param plugin the ShopRevanced plugin instance
+     */
     public ShopRevancedMessage(ShopRevanced plugin) {
         ShopRevancedMessage.plugin = plugin;
 
@@ -133,6 +140,15 @@ public class ShopRevancedMessage {
         return Component.empty();
     }
 
+    /**
+     * Inlines placeholder values as plain text before a message is handed to MiniMessage: each registered
+     * [placeholder] is replaced by its value serialized with {@link PlainTextComponentSerializer}, so placeholder
+     * content is never re-parsed as MiniMessage source. Unregistered or failing placeholders are left verbatim.
+     *
+     * @param message the message containing bracketed placeholders
+     * @param context the values placeholders resolve against
+     * @return the message with placeholder values inlined as literal text, or the input when either is {@code null}
+     */
     private static String replacePlaceholdersForMiniMessage(String message, PlaceholderContext context) {
         if (message == null || context == null) {
             return message;
@@ -979,6 +995,14 @@ public class ShopRevancedMessage {
         return embedItem(itemName, item);
     }
 
+    /**
+     * Builds the multi-line component for the [offline items bought] / [offline items sold] placeholders:
+     * renders the {@code offline.itemRow} template once per item with a context carrying that item and its quantity.
+     *
+     * @param context the base context, supplying the player shown in each row
+     * @param items the offline items keyed by item stack with the traded quantity as value
+     * @return the joined rows as one component, or {@code null} when there are no items so no blank line is logged
+     */
     private static Component getOfflineItemsPlaceholder(PlaceholderContext context, Map<ItemStack, Integer> items) {
         Component itemRowsText = Component.empty();
         String itemRow = getUnformattedMessage("offline", "itemRow");
@@ -1004,6 +1028,13 @@ public class ShopRevancedMessage {
         return itemRowsText;
     }
 
+    /**
+     * Builds the [shops out of stock] placeholder: lists up to three of the player's shops that ran out of stock,
+     * then collapses the remainder into a single "and N more" line whose hover text names the rest.
+     *
+     * @param context the context supplying the player whose shops are checked
+     * @return the out-of-stock listing, or {@code null} when the player has no shops or none are out of stock
+     */
     private static Component getShopsOutOfStockPlaceholder(PlaceholderContext context) {
         Component shopsOutOfStock = Component.empty();
         List<AbstractShop> playerShops = ShopRevanced.getPlugin().getShopRevancedHandler().getShops(context.getPlayer().getUniqueId());
@@ -1273,6 +1304,13 @@ public class ShopRevancedMessage {
         return messages;
     }
 
+    /**
+     * Returns the raw, unformatted sign lines stored for a shop type and variant, as a copy so callers can format them freely.
+     *
+     * @param type the shop type whose sign text to fetch
+     * @param subtype the sign variant, e.g. {@code normal} or {@code admin}, optionally with {@code _no_display}
+     * @return a clone of the stored sign lines for that {@code type_subtype} key
+     */
     private static String[] getUnformattedShopSignLines(ShopType type, String subtype) {
         return shopSignTextMap.get(type.toString()+"_"+subtype).clone();
     }
@@ -1437,7 +1475,21 @@ public class ShopRevancedMessage {
         messageMap.put("command_notify_off", chatConfig.getString("command.notify_off"));
     }
 
+    /**
+     * Reads the numbered sign lines {@code key.1}, {@code key.2}, ... from the sign configuration until one is missing.
+     *
+     * @param key the configuration key whose numbered lines to read
+     * @return the lines found, or an empty array when the key has none
+     */
     private String[] getSignConfigLines(String key) { return getConfigLines(signConfig, key);  }
+    /**
+     * Reads the numbered lines {@code key.1}, {@code key.2}, ... from the given configuration until one is
+     * missing; config-generic so it works for any {@link YamlConfiguration}, currently only the sign config.
+     *
+     * @param config the configuration to read from
+     * @param key the configuration key whose numbered lines to read
+     * @return the lines found, or an empty array when the key has none
+     */
     private String[] getConfigLines(YamlConfiguration config, String key) {
         List<String> lines = new ArrayList<>();
         int count = 1;
@@ -1610,6 +1662,14 @@ public class ShopRevancedMessage {
         return escaped;
     }
 
+    /**
+     * Heuristically decides whether an angle-bracket token is a MiniMessage tag that MiniMessage should parse:
+     * recognizes color and decoration names (including aliases), hex colors, reset, and tags with parameters,
+     * while unknown tokens get escaped to literal text by {@link #escapeInvalidMiniMessageTags}.
+     *
+     * @param tagContent the tag text between the angle brackets, without a leading {@code <}
+     * @return {@code true} if the token is recognized as a valid MiniMessage tag
+     */
     private static boolean isValidMiniMessageTag(String tagContent) {
         if (tagContent == null || tagContent.isEmpty()) {
             return false;

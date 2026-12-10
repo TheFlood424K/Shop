@@ -1,0 +1,24 @@
+id: test-no-junit4
+valid:
+  - |
+    import org.junit.jupiter.api.Test;
+    class T {}
+  - |
+    import org.junit.jupiter.api.Assertions;
+    class T {}
+  - |
+    import net.md_5.Unrelated;
+    class T {}
+invalid:
+  - |
+    import org.junit.Test;
+    class T {}
+  - |
+    import org.junit.Assert;
+    class T {}
+  - |
+    import org.junit.runner.RunWith;
+    class T {}
+  - |
+    import static org.junit.Assert.assertEquals;
+    class T {}

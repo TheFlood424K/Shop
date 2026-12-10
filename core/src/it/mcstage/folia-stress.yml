@@ -1,0 +1,77 @@
+# Shop Folia 26.2 stress tier for the mcstage CLI (mcstage 0.56.0).
+#
+# Run via: mvn -pl core -am -Pstress integration-test
+# (exec:exec, working directory = core module dir, so the plugin glob below resolves;
+# report: core/target/mcstage-reports/folia-stress.xml, instances: core/target/mcstage-work).
+#
+# Schema facts verified against mcstage 0.56.0 itself (cached source clone docs/scenarios.md,
+# cli/ScenarioCommand.kt, cli/McstageCommand.kt, instance/Instance.kt, `mcstage versions folia`):
+# - `mcstage test` has no --junit flag: JUnit XML is requested with `--format junit -o <path>`.
+#   (--summary-markdown exists only on `mcstage aggregate`; `test` offers --sarif/--html sidecars.)
+# - Plugin globs resolve against the process working directory (Instance.matchingPluginJars runs
+#   Path.of on the directory part), hence the exec working directory is the core module dir and
+#   the glob is ../target/dist-folia/Shop-*-Folia.jar (dist-folia redirects its build directory
+#   to ../target/dist-folia and names the jar Shop-${version}-Folia).
+# - "26.2" is a valid version family for folia (mcstage versions folia lists 26.1.2, 26.2, 26.3);
+#   mcstage resolves it to the newest published 26.2.x build, verifies digests, and caches under
+#   its own ~/.mcstage/jars cache (the repo's shop-it servers pre-warm cache is not consulted).
+# - Exit codes: 0 = all cases passed, 1 = a server disagreed with the scenario, 2 = setup error
+#   (McstageCommand SETUP_FAILED = 2). exec:exec fails the Maven build on any non-zero exit.
+# - The `enabled:` step can only match plugins that enable AFTER the ready line: the runner waits
+#   for ready with server.await(ready), which consumes the whole console stream up to "Done (...)!",
+#   so a boot-time enabling line is gone by the time steps run. Shop enables pre-ready, so the
+#   enabling line is asserted through `file-contains` on logs/latest.log instead (that step
+#   re-reads the entire file on every poll, so it is not bounded by the ready point).
+# - Unrecognized scenario keys are validation errors (typo-safe), and `mcstage validate
+#   --check-plugins` checks this file, the java runtime, and the plugin glob without booting.
+# - Unrecognized scenario keys are validation errors (typo-safe), and `mcstage validate
+#   --check-plugins` checks this file, the java runtime, and the plugin glob without booting.
+name: Shop Folia 26.2 region stress and recovery gate
+platforms: [folia]
+versions: ["26.2"]
+memory: 2G
+crash-guard: true
+plugins:
+  - ../target/dist-folia/Shop-*-Folia.jar
+forbid:
+  - "Could not load 'plugins"
+  - re:Fatal exception ticking region
+  - re:Unsupported API version
+timeout: 2m
+steps:
+  # Shop enables during boot, before the ready line: "[Shop] Enabling Shop v1.12.0" (plugin.yml
+  # name: Shop). Asserted via the log file because the console stream is already consumed by the
+  # ready wait (see the header note on the `enabled:` step's pre-ready blindness).
+  - file-contains: "logs/latest.log"
+    match: Enabling Shop v1.12.0
+    timeout: 1m
+  # Shop copies config.yml into plugins/Shop/ on first load (ConfigManager).
+  - file-exists: "plugins/Shop/config.yml"
+  # Console admin path that works on a fresh empty install with no economy:
+  # CommandHandler reload -> sender.sendMessage("[ShopRevanced] Reloaded plugin.").
+  - send: "shop reload"
+  - expect: "[ShopRevanced] Reloaded plugin."
+  # Synthetic multi-region lag: 3 anchors on the Folia ThreadedRegionizer lattice at mcstage
+  # defaults (spacing 1024 blocks, merge-split bridge tickets), 2s pulses every 250ms.
+  - inject-lag:
+      regions: 3
+      mode: merge-split
+      spacing: 1024
+      duration: 2s
+      cadence: 250ms
+  # Stall budget: no chunk/region barrier stall or console round-trip above 400ms, probed with
+  # the built-in "list" command after the lag injection window.
+  - no-barrier-stall:
+      max-stall: 400ms
+      probe-command: "list"
+    timeout: 3s
+  # Regional fault isolation: a faulted 16-chunk section must not crash-loop and must confirm
+  # recovery within 1500ms.
+  - assert-region-recovery:
+      max-faults: 1
+      loop-window: 5s
+      max-recovery: 1500ms
+      window: 2s
+  # GC peak heap stays within 85% of the 2G heap across the assertion window.
+  - assert-heap:
+      max-percent: 85

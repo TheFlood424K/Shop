@@ -7,5 +7,10 @@ message: "Do not import net.md_5.bungee.api.chat.*; use Kyori Adventure Componen
 # (net.md_5.bungee.api.chat.*) and the legacy BungeeCord ChatColor both violate
 # the Adventure-only text constraint.
 rule:
-  kind: import_declaration
-  regex: ^import\s+(static\s+)?net\.md_5\.bungee\.
+  any:
+    - kind: import_declaration
+      regex: ^import\s+(static\s+)?net\.md_5\.bungee\.
+    # Fully-qualified usage (net.md_5.bungee.api.chat.TextComponent in
+    # code, not just imports) violates the Adventure-only constraint too.
+    - kind: scoped_type_identifier
+      regex: ^net\.md_5\.bungee\.

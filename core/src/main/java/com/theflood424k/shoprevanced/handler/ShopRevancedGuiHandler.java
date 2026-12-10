@@ -22,6 +22,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 public class ShopRevancedGuiHandler {
@@ -259,7 +260,7 @@ public class ShopRevancedGuiHandler {
         try {
             ConfigUpdater.update(plugin, "guiConfig.yml", configFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to update guiConfig.yml", e);
         }
 
         YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);

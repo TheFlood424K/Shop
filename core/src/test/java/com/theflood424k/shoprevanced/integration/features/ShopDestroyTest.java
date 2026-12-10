@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.integration.features;
 
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import com.theflood424k.shoprevanced.event.PlayerDestroyShopEvent;
 import com.theflood424k.shoprevanced.util.ShopRevancedCreationProcess;
 import org.bukkit.Location;
@@ -36,7 +37,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 8, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 8, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         PlayerSimulation simulation = new PlayerSimulation(player);
         simulation.simulateBlockBreak(shop.getSignLocation().getBlock());
@@ -57,7 +58,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         player.addAttachment(getPlugin(), "ShopRevanced.destroy", false);
         player.addAttachment(getPlugin(), "ShopRevanced.operator", false);
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 18, 65, 0, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 18, 65, 0, new ItemStack(Material.DIRT), "sell", 8, "1");
         PlayerSimulation simulation = new PlayerSimulation(player);
         simulation.simulateBlockBreak(shop.getSignLocation().getBlock());
         assertEquals("§cYou are not authorized to destroy your own shops.", waitForNextMessage(player), "Player should be sent dialog denying own ShopRevanced destroy without ShopRevanced.destroy permission");
@@ -76,7 +77,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 12, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 12, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         PlayerMock playerTwo = server.addPlayer();
         playerTwo.setOp(false);
@@ -93,7 +94,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
         player.setName("Steve");
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 14, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 14, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         PlayerMock playerTwo = server.addPlayer();
         playerTwo.setOp(true);
@@ -114,7 +115,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         player.setName("Toby");
         player.setOp(true);
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 16, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 16, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         PlayerMock playerTwo = server.addPlayer();
         playerTwo.setOp(false);
@@ -141,7 +142,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 20, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 20, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         Block chest = shop.getChestLocation().getBlock();
         assertEquals(Material.CHEST, chest.getType());
@@ -160,7 +161,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 22, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 22, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Place an adjacent chest to create a double chest (expansion chest)
         Location primary = shop.getChestLocation();
@@ -189,7 +190,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock owner = server.addPlayer();
 
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), owner, world, 42, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), owner, world, 42, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Place an adjacent chest to create a double chest (expansion chest)
         Location primary = shop.getChestLocation();
@@ -232,7 +233,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock owner = server.addPlayer();
 
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), owner, world, 24, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), owner, world, 24, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Place a block under the chest
         Location under = shop.getChestLocation().clone().add(0, -1, 0);
@@ -262,7 +263,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // create the ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 26, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 26, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Not sneaking: should be cancelled and ShopRevanced remains
         player.setSneaking(false);
@@ -284,7 +285,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 34, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 34, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Register a listener that cancels PlayerDestroyShopEvent
         Listener l = new Listener() {
@@ -305,7 +306,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 36, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 36, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         Block signBlock = shop.getSignLocation().getBlock();
         Block chestBlock = shop.getChestLocation().getBlock();
