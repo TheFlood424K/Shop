@@ -91,6 +91,11 @@ jobs:
           chmod +x ./scripts/install-blockprot-api.sh
           ./scripts/install-blockprot-api.sh || true
 
+      - name: Install Towny API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-towny-api.sh
+          ./scripts/install-towny-api.sh || true
+
       - name: Clean failed Maven caches
         run: |
           find ~/.m2/repository -name "*.lastUpdated" -delete
