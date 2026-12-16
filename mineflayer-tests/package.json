@@ -10,7 +10,7 @@
   "license": "UNLICENSED",
   "dependencies": {
     "ajv": "8.20.0",
-    "mineflayer": "^4.39.0",
+    "mineflayer": "^4.39.1",
     "mineflayer-pathfinder": "^2.4.5"
   },
   "overrides": {
