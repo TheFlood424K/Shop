@@ -431,10 +431,9 @@ public class LogHandler {
                 ResultSet resultSet = stmt.executeQuery();
 
                 int size = 0;
+                int unreadable = 0;
                 if (resultSet != null) {
                     while (resultSet.next()) {
-                        size++;
-
                         // Extract transaction data
                         String purchaserUUID = resultSet.getString("player_uuid");
                         String tType = resultSet.getString("t_type");
@@ -448,8 +447,18 @@ public class LogHandler {
                         int shopY = resultSet.getInt("shop_y");
                         int shopZ = resultSet.getInt("shop_z");
 
-                        ItemStack itemstack = UtilMethods.itemStackFromBase64(item);
+                        ItemStack itemstack;
                         ItemStack barterItemstack = null;
+                        try {
+                            itemstack = UtilMethods.itemStackFromBase64(item);
+                            if (barterItem != null) {
+                                // Barter Item is the "currency" item being spent in the transaction
+                                barterItemstack = UtilMethods.itemStackFromBase64(barterItem);
+                            }
+                        } catch (IOException | ClassNotFoundException | IllegalArgumentException e) {
+                            unreadable++;
+                            continue;
+                        }
 
                         // Create item stack to use for the Maps (show all identical items as the same sold row)
                         ItemStack itemCheckClone = itemstack.clone();
@@ -469,9 +478,7 @@ public class LogHandler {
                         } else if (tType.equalsIgnoreCase("BARTER")) {
                             int itemsAmt = itemsSold.getOrDefault(itemCheckClone, 0) + amount;
                             itemsSold.put(itemCheckClone, itemsAmt);
-                            if (barterItem != null) {
-                                // Barter Item is the "currency" item being spent in the transaction
-                                barterItemstack = UtilMethods.itemStackFromBase64(barterItem);
+                            if (barterItemstack != null) {
                                 ItemStack barterItemCheckClone = barterItemstack.clone();
                                 barterItemCheckClone.setAmount(1);
                                 itemsBought.put(barterItemCheckClone, itemsBought.getOrDefault(barterItemCheckClone, 0) + (int) price);
@@ -482,7 +489,13 @@ public class LogHandler {
                         // region-safe on Folia, so collect the data off-thread and build Locations
                         // on the main thread below.
                         pendingTx.add(new PendingTx(shopWorld, shopX, shopY, shopZ, tType, price, purchaserUUID, amount, itemstack, barterItemstack));
+                        size++;
                     }
+                }
+                if (unreadable > 0) {
+                    final int skipped = unreadable;
+                    plugin.getLogger().warning("Skipped " + skipped
+                            + " offline transaction(s) with unreadable item data; valid history was preserved.");
                 }
 
                 // Create Locations and record transactions on the main thread since Bukkit API is
@@ -515,14 +528,6 @@ public class LogHandler {
                 }, 0);
             } catch (SQLException e){
                 plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to get offline transactions.");
-                e.printStackTrace();
-                offlineTransactions.setIsCalculating(false);
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.WARNING,"IOException occurred while trying to get offline transactions. Unable to parse itemstack from base64!");
-                e.printStackTrace();
-                offlineTransactions.setIsCalculating(false);
-            } catch (ClassNotFoundException e) {
-                plugin.getLogger().log(Level.WARNING,"ClassNotFoundException occurred while trying to get offline transactions. Unable to parse itemstack from base64!");
                 e.printStackTrace();
                 offlineTransactions.setIsCalculating(false);
             }

@@ -47,9 +47,11 @@ public class ShopRevancedListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event){
-        plugin.getFoliaLib().getScheduler().runLater(() -> {
+        plugin.getFoliaLib().getScheduler().runAtEntityLater(event.getPlayer(), () -> {
+            if (!event.getPlayer().isOnline()) return;
             // Cache player name for performance optimization
             PlayerNameCache.cacheName(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+            PlayerHeadCache.primeFromPlayer(event.getPlayer());
         }, 5);
     }
 

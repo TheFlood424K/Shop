@@ -161,9 +161,11 @@ public class MiscListener implements Listener {
                     if (plugin.getCurrencyType() != CurrencyType.ITEM) {
                         EconomyUtils.addFunds(shop.getOwner(),player.getInventory(), plugin.getCreationCost());
                     } else {
-                        ItemStack currencyDrop = plugin.getItemCurrency().clone();
-                        currencyDrop.setAmount((int) plugin.getCreationCost());
-                        shop.getChestLocation().getWorld().dropItemNaturally(shop.getChestLocation(), currencyDrop);
+                        ItemStack currencyDrop = plugin.getResolvedItemCurrency();
+                        if (currencyDrop != null) {
+                            currencyDrop.setAmount((int) plugin.getCreationCost());
+                            shop.getChestLocation().getWorld().dropItemNaturally(shop.getChestLocation(), currencyDrop);
+                        }
                     }
                 }
 

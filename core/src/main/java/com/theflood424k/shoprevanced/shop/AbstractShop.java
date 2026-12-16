@@ -45,6 +45,9 @@ public abstract class AbstractShop {
     protected UUID owner;
     protected ItemStack item;
     protected ItemStack secondaryItem;
+    // Owners of stripped head profiles (see SkullConfigSanitizer); profiles are re-attached lazily on read.
+    protected volatile UUID pendingHeadOwner;
+    protected volatile UUID pendingBarterHeadOwner;
     protected AbstractDisplay display;
     protected double price;
     protected int amount;
@@ -416,6 +419,7 @@ public abstract class AbstractShop {
         if (item != null) {
             ItemStack is = item.clone();
             is.setAmount(this.getAmount());
+            PlayerHeadCache.attachCompleteProfile(is, pendingHeadOwner);
             return is;
         }
         return null;
@@ -430,9 +434,48 @@ public abstract class AbstractShop {
         if (secondaryItem != null) {
             ItemStack is = secondaryItem.clone();
             is.setAmount((int)this.getPrice());
+            PlayerHeadCache.attachCompleteProfile(is, pendingBarterHeadOwner);
             return is;
         }
         return null;
+    }
+
+    /**
+     * Sets the owner of the stripped head profile on the traded item, so a resolved profile can be
+     * re-attached lazily when the item is read.
+     *
+     * @param uuid the profile owner UUID, or null to clear
+     */
+    public void setPendingHeadOwner(UUID uuid) {
+        this.pendingHeadOwner = uuid;
+    }
+
+    /**
+     * Gets the owner of the stripped head profile on the traded item.
+     *
+     * @return the profile owner UUID, or null when the item carries no pending head
+     */
+    public UUID getPendingHeadOwner() {
+        return pendingHeadOwner;
+    }
+
+    /**
+     * Gets the owner of the stripped head profile on the barter item.
+     *
+     * @return the profile owner UUID, or null when the barter item carries no pending head
+     */
+    public UUID getPendingBarterHeadOwner() {
+        return pendingBarterHeadOwner;
+    }
+
+    /**
+     * Sets the owner of the stripped head profile on the barter item, so a resolved profile can be
+     * re-attached lazily when the item is read.
+     *
+     * @param uuid the profile owner UUID, or null to clear
+     */
+    public void setPendingBarterHeadOwner(UUID uuid) {
+        this.pendingBarterHeadOwner = uuid;
     }
 
     /**
@@ -557,7 +600,9 @@ public abstract class AbstractShop {
     public ItemStack getGuiIcon(){
         // Load it when it is first called
         if (guiIcon == null) { this.refreshGuiIcon(); }
-        return guiIcon;
+        ItemStack icon = guiIcon.clone();
+        PlayerHeadCache.attachCompleteProfile(icon, pendingHeadOwner);
+        return icon;
     }
 
     //setter methods
@@ -572,7 +617,10 @@ public abstract class AbstractShop {
         if (is == null) return;
 
         // Remove "0 Damage" from item meta (old config bug)
-        this.item = this.removeZeroDamageMeta(is.clone());
+        ItemStack normalized = this.removeZeroDamageMeta(is.clone());
+        UUID pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        this.item = normalized;
+        this.pendingHeadOwner = pendingOwner;
         this.calculateStock();
         this.updateSign(true);
     }
@@ -583,7 +631,10 @@ public abstract class AbstractShop {
      * @param is the secondary item stack to set
      */
     public void setSecondaryItemStack(ItemStack is) {
-        this.secondaryItem = this.removeZeroDamageMeta(is.clone());
+        ItemStack normalized = this.removeZeroDamageMeta(is.clone());
+        UUID pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        this.secondaryItem = normalized;
+        this.pendingBarterHeadOwner = pendingOwner;
         this.calculateStock();
         this.updateSign(true);
     }

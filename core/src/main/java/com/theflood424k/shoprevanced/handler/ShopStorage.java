@@ -181,9 +181,10 @@ public class ShopStorage {
         }
 
         indexShopItem(shop, shop.getItemStack());
-                indexShopItem(shop, shop.getSecondaryItemStack());
-
-        plugin.getGuiHandler().reloadPlayerHeadIcon(shop);
+        indexShopItem(shop, shop.getSecondaryItemStack());
+        if (plugin.getGuiHandler() != null) {
+            plugin.getGuiHandler().reloadPlayerHeadIcon(shop);
+        }
     }
 
             /**

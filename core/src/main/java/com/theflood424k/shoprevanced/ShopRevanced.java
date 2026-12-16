@@ -73,7 +73,8 @@ public class ShopRevanced extends JavaPlugin {
     private CurrencyType currencyType;
     private boolean allowFractionalCurrency;
     private boolean offlinePurchaseNotificationsEnabled;
-    private ItemStack itemCurrency;
+    private volatile ItemStack itemCurrency;
+    private volatile UUID itemCurrencyHeadOwner;
     private ItemStack gambleDisplayItem;
     private String currencyName;
     private String currencyFormat;
@@ -338,6 +339,7 @@ public class ShopRevanced extends JavaPlugin {
             offlinePurchaseNotificationsEnabled = false;
         }
         itemCurrency = configManager.getItemCurrency();
+        itemCurrencyHeadOwner = configManager.getItemCurrencyHeadOwner();
         gambleDisplayItem = configManager.getGambleDisplayItem();
         currencyName = configManager.getCurrencyName();
         currencyFormat = configManager.getCurrencyFormat();
@@ -840,6 +842,33 @@ public class ShopRevanced extends JavaPlugin {
         return itemCurrency;
     }
 
+    /**
+     * Returns the deferred owner of the configured player-head currency.
+     *
+     * @return the owner UUID, or {@code null} when no profile restoration is required
+     */
+    public UUID getItemCurrencyHeadOwner() {
+        return itemCurrencyHeadOwner;
+    }
+
+    /**
+     * Creates a private currency stack without discarding a deferred player-head identity.
+     * An unresolved identity fails closed and schedules at most the cache's deduplicated lookup.
+     *
+     * @return a resolved currency copy, or {@code null} when the currency cannot be used safely
+     */
+    public ItemStack getResolvedItemCurrency() {
+        ItemStack configured = itemCurrency;
+        if (configured == null) return null;
+        ItemStack resolved = configured.clone();
+        UUID owner = itemCurrencyHeadOwner;
+        if (owner != null && !PlayerHeadCache.attachCompleteProfile(resolved, owner)) {
+            PlayerHeadCache.requestResolution(owner);
+            return null;
+        }
+        return resolved;
+    }
+
     public boolean offlinePurchaseNotificationsEnabled() {
         return offlinePurchaseNotificationsEnabled;
     }
@@ -857,13 +886,17 @@ public class ShopRevanced extends JavaPlugin {
     public boolean getDebug_forceResaveAll() { return debug_forceResaveAll; }
 
     public void setItemCurrency(ItemStack itemCurrency){
-        this.itemCurrency = itemCurrency;
+        ItemStack normalized = itemCurrency == null ? null : itemCurrency.clone();
+        UUID pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        this.itemCurrency = normalized;
+        this.itemCurrencyHeadOwner = pendingOwner;
 
         try {
             File fileDirectory = new File(getDataFolder(), "Data");
             File itemCurrencyFile = new File(fileDirectory, "itemCurrency.yml");
-            YamlConfiguration currencyConfig = YamlConfiguration.loadConfiguration(itemCurrencyFile);
+            YamlConfiguration currencyConfig = SkullConfigSanitizer.load(itemCurrencyFile).config();
             currencyConfig.set("item", plugin.getItemCurrency());
+            currencyConfig.set("itemHeadOwner", itemCurrencyHeadOwner == null ? null : itemCurrencyHeadOwner.toString());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
             e.printStackTrace();
@@ -871,7 +904,20 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     public void setGambleDisplayItem(ItemStack is){
-        this.gambleDisplayItem = is;
+        ItemStack normalized = is == null ? null : is.clone();
+        UUID pendingOwner;
+        try {
+            pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        } catch (IllegalArgumentException e) {
+            getLogger().warning("Gamble display was not changed: " + e.getMessage());
+            return;
+        }
+        if (pendingOwner != null) {
+            getLogger().warning("Gamble display was not changed because its player-head profile is unresolved. "
+                    + "Use a fully textured head and try again.");
+            return;
+        }
+        this.gambleDisplayItem = normalized;
 
         try{
             File fileDirectory = new File(plugin.getDataFolder(), "Data");
@@ -880,9 +926,9 @@ public class ShopRevanced extends JavaPlugin {
                 gambleDisplayFile.getParentFile().mkdirs();
                 gambleDisplayFile.createNewFile();
             }
-            YamlConfiguration config = YamlConfiguration.loadConfiguration(gambleDisplayFile);
+            YamlConfiguration config = SkullConfigSanitizer.load(gambleDisplayFile).config();
 
-            config.set("GAMBLE_DISPLAY", is);
+            config.set("GAMBLE_DISPLAY", normalized);
             config.save(gambleDisplayFile);
 
             plugin.reload();

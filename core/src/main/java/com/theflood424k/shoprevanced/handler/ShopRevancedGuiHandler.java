@@ -4,14 +4,19 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.gui.*;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.util.ConfigUpdater;
+import com.theflood424k.shoprevanced.util.PlayerHeadCache;
 import com.theflood424k.shoprevanced.util.PlayerSettings;
 import com.theflood424k.shoprevanced.util.ShopRevancedMessage;
+import com.theflood424k.shoprevanced.util.SkullConfigSanitizer;
 import com.theflood424k.shoprevanced.util.UtilMethods;
+import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
@@ -20,6 +25,9 @@ import org.bukkit.persistence.PersistentDataType;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -97,7 +105,6 @@ public class ShopRevancedGuiHandler {
 
     private void buildPlayerHeadIcon(AbstractShop shop){
         UUID playerUUID = shop.getOwnerUUID();
-        OfflinePlayer offlinePlayer = shop.getOwner();
         ItemStack playerHead = playerHeads.get(playerUUID);
         ItemMeta itemMeta;
         ItemStack placeHolderIcon;
@@ -108,16 +115,16 @@ public class ShopRevancedGuiHandler {
                 itemMeta = playerHead.getItemMeta();
             }
             else{
+                // Never attach the owner profile here: setOwningPlayer/setPlayerProfile with a profile
+                // lacking textures queues an uncached Mojang lookup on every setItemMeta call.
                 playerHead = new ItemStack(Material.PLAYER_HEAD);
                 itemMeta = playerHead.getItemMeta();
-
-                if (offlinePlayer != null && offlinePlayer.getName() != null)
-                    ((SkullMeta)itemMeta).setOwningPlayer(offlinePlayer);
             }
 
         }
         else{
-            itemMeta =  playerHead.getItemMeta();
+            playerHead = playerHead.clone();
+            itemMeta = playerHead.getItemMeta();
         }
 
         if(playerUUID.equals(plugin.getShopRevancedHandler().getAdminUUID())) {
@@ -148,22 +155,98 @@ public class ShopRevancedGuiHandler {
 
         playerHead.setItemMeta(itemMeta);
 
+        // Decorate with a cached complete profile when one exists (no network, no lookup queued).
+        PlayerHeadCache.attachCompleteProfile(playerHead, playerUUID);
+
         playerHeads.put(playerUUID, playerHead);
     }
 
+    /**
+     * Attaches a newly resolved profile to the cached head and refreshes any open GUI that displays it.
+     * Called from async profile resolution; the per-viewer inventory update is handed off to the
+     * region thread owning each viewer.
+     */
+    public void refreshOpenPlayerHeads(UUID playerUUID){
+        if(!PlayerHeadCache.hasCompleteProfile(playerUUID)) return;
+
+        String ownerKey = playerUUID.toString();
+        for(UUID viewerId : playerGuiWindows.keySet()){
+            Player viewer = Bukkit.getPlayer(viewerId);
+            if(viewer == null) continue;
+            plugin.getFoliaLib().getScheduler().runAtEntity(viewer, task ->
+                    replaceHeadsInOpenInventory(viewer, ownerKey));
+        }
+    }
+
+    private void replaceHeadsInOpenInventory(Player viewer, String ownerKey){
+        if(!viewer.isOnline()) return;
+        UUID owner = UUID.fromString(ownerKey);
+        ItemStack updated = null;
+        Inventory top = viewer.getOpenInventory().getTopInventory();
+        for(int slot = 0; slot < top.getSize(); slot++){
+            ItemStack current = top.getItem(slot);
+            if(current == null || !current.hasItemMeta()) continue;
+            String marked = current.getItemMeta().getPersistentDataContainer()
+                    .get(plugin.getPlayerUUIDNameSpacedKey(), PersistentDataType.STRING);
+            if(!ownerKey.equals(marked)) continue;
+
+            if(updated == null){
+                ItemStack cached = playerHeads.get(owner);
+                if(cached == null) return;
+                updated = cached.clone();
+                if(!PlayerHeadCache.attachCompleteProfile(updated, owner)) return;
+                playerHeads.put(owner, updated.clone());
+            }
+            top.setItem(slot, updated.clone());
+        }
+    }
+
+    /**
+     * Resolves an owner only when a GUI displays their head.
+     *
+     * @param playerUUID owner UUID
+     */
+    public void requestPlayerHeadResolution(UUID playerUUID){
+        if(playerUUID == null || playerUUID.equals(plugin.getShopRevancedHandler().getAdminUUID())
+                || PlayerHeadCache.isBedrockUuid(playerUUID)) return;
+        PlayerHeadCache.requestResolution(playerUUID, () -> refreshOpenPlayerHeads(playerUUID));
+    }
+
     public ItemStack getPlayerHeadIcon(UUID playerUUID){
+        if(playerUUID == null) return new ItemStack(Material.AIR);
         buildStaleHead(playerUUID);
-        if(playerHeads.containsKey(playerUUID))
-            return playerHeads.get(playerUUID);
+        ItemStack head = playerHeads.get(playerUUID);
+        if(head == null) {
+            List<AbstractShop> ownerShops = plugin.getShopRevancedHandler().getShops(playerUUID);
+            if(!ownerShops.isEmpty()) {
+                buildPlayerHeadIcon(ownerShops.getFirst());
+                head = playerHeads.get(playerUUID);
+            }
+        }
+        if(head != null) {
+            ItemStack privateHead = head.clone();
+            PlayerHeadCache.attachCompleteProfile(privateHead, playerUUID);
+            requestPlayerHeadResolution(playerUUID);
+            return privateHead;
+        }
         return new ItemStack(Material.AIR);
     }
 
     public ArrayList<ItemStack> getShopOwnerHeads(){
         for(UUID playerUUID : new ArrayList<>(staleHeads.keySet()))
             buildStaleHead(playerUUID);
-        return playerHeads.values().stream().collect(
-                Collectors.toCollection(ArrayList::new)
-        );
+        for(AbstractShop shop : plugin.getShopRevancedHandler().getAllShops()) {
+            UUID owner = shop.getOwnerUUID();
+            if(owner != null && !playerHeads.containsKey(owner))
+                buildPlayerHeadIcon(shop);
+        }
+        ArrayList<ItemStack> privateHeads = new ArrayList<>();
+        for(Map.Entry<UUID, ItemStack> entry : playerHeads.entrySet()) {
+            ItemStack privateHead = entry.getValue().clone();
+            PlayerHeadCache.attachCompleteProfile(privateHead, entry.getKey());
+            privateHeads.add(privateHead);
+        }
+        return privateHeads;
     }
 
     public GuiIcon getIconFromOption(Player player, PlayerSettings.Option option){
@@ -259,10 +342,23 @@ public class ShopRevancedGuiHandler {
         try {
             ConfigUpdater.update(plugin, "guiConfig.yml", configFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            plugin.getLogger().warning("Unable to update guiConfig.yml safely: " + e.getMessage());
         }
 
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+        SkullConfigSanitizer.SanitizedYaml sanitized = SkullConfigSanitizer.load(configFile);
+        YamlConfiguration config = sanitized.config();
+        if (!sanitized.loadSucceeded()) {
+            plugin.getLogger().warning("guiConfig.yml could not be loaded safely; using the bundled GUI configuration.");
+            try (Reader reader = new InputStreamReader(plugin.getResource("guiConfig.yml"), StandardCharsets.UTF_8)) {
+                SkullConfigSanitizer.SanitizedYaml bundled = SkullConfigSanitizer.loadFromBukkit(reader);
+                if (!bundled.loadSucceeded()) {
+                    throw new IOException("Bundled GUI configuration did not pass skull profile sanitizing.");
+                }
+                config = bundled.config();
+            } catch (IOException | InvalidConfigurationException e) {
+                throw new IllegalStateException("Unable to load bundled guiConfig.yml", e);
+            }
+        }
 
         //load all titles first
         Set<String> titles = config.getConfigurationSection("titles").getKeys(false);
