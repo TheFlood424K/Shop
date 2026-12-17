@@ -103,10 +103,11 @@ This setting enables or disables update notifications for server operators when 
 checkUpdates: true
 ```
 
-This setting controls whether the plugin checks for and notifies about available updates. When enabled, Shop will connect to SpigotMC.org to check if a newer version is available.
+This setting controls whether the plugin checks for and notifies about available updates. When enabled, Shop checks the latest stable release published in the `TheFlood424K/Shop` GitHub repository.
 
 When set to `true`:
-- The plugin will check SpigotMC.org for updates at regular intervals
+- The plugin will check GitHub Releases for updates
+- If no stable release has been published, the plugin records an informational message and skips update notifications
 - If a newer version is found, a notification will be sent to the console
 - Server operators (OPs) will receive a clickable notification when they log in, with a link to download the update
 - If you're running a development or pre-release version (higher version number than the latest stable release), a different notification will indicate you're using a development build

@@ -19,6 +19,13 @@ public class PluginLoadTest extends BaseMockBukkitTest {
     }
 
     @Test
+    void configuredCommandAliasShouldRegisterBaseCommand() {
+        assertEquals("shop", getPlugin().getConfigManager().getCommandAlias());
+        assertNotNull(getServer().getCommandMap().getCommand("shop"),
+                "Plugin startup must register the configured base command");
+    }
+
+    @Test
     void namespacedKeysShouldBeAvailableBeforeShopLoading() {
         assertSame(getPlugin().getConfigManager().getSignLocationNameSpacedKey(),
                 getPlugin().getSignLocationNameSpacedKey());

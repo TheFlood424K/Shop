@@ -235,6 +235,10 @@ public class ConfigManager {
         usePerms = config.getBoolean("usePermissions");
         checkUpdates = config.getBoolean("checkUpdates");
         enableGUI = config.getBoolean("enableGUI");
+        String configuredCommandAlias = config.getString("commandAlias");
+        commandAlias = configuredCommandAlias == null || configuredCommandAlias.isBlank()
+                ? "shop"
+                : configuredCommandAlias.trim();
 
         worldGuardIntegrationEnabled = config.getBoolean(CONFIG_PATH_WORLD_GUARD_ENABLED, true);
         lwcIntegrationEnabled = config.getBoolean(CONFIG_PATH_LWC_ENABLED, true);
