@@ -142,10 +142,6 @@ public class ShopRevanced extends JavaPlugin {
     private DisplayTagOption displayTagOption;
     private DisplayType[] displayCycle;
 
-    // Namespaced keys
-    private NamespacedKey signLocationNameSpacedKey;
-    private NamespacedKey playerUUIDNameSpacedKey;
-
     public static ShopRevanced getPlugin() {
         return plugin;
     }
@@ -1067,12 +1063,22 @@ public class ShopRevanced extends JavaPlugin {
         return clickTypeActionMap.get(shopClickType);
     }
 
+    /**
+     * Returns the persistent-data key used to identify a shop GUI icon's sign location.
+     *
+     * @return the initialized sign-location key
+     */
     public NamespacedKey getSignLocationNameSpacedKey(){
-        return signLocationNameSpacedKey;
+        return configManager.getSignLocationNameSpacedKey();
     }
 
+    /**
+     * Returns the persistent-data key used to identify a player GUI head's owner.
+     *
+     * @return the initialized player-UUID key
+     */
     public NamespacedKey getPlayerUUIDNameSpacedKey(){
-        return playerUUIDNameSpacedKey;
+        return configManager.getPlayerUUIDNameSpacedKey();
     }
 
     public LogHandler getLogHandler(){
