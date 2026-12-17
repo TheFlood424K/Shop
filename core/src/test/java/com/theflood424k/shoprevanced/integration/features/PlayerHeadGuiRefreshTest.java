@@ -135,12 +135,14 @@ class PlayerHeadGuiRefreshTest extends BaseMockBukkitTest {
     }
 
     @Test
-    void onlyFirstPageOfTradedHeadsStartsResolution() {
+    void onlyFirstPageOfTradedHeadsStartsResolution() throws Exception {
         PlayerMock viewer = getServer().addPlayer();
         World world = getServer().addSimpleWorld("world");
         Set<UUID> requested = ConcurrentHashMap.newKeySet();
+        CountDownLatch visibleResolutionsStarted = new CountDownLatch(36);
         PlayerHeadCache.setProfileFetcherForTesting(uuid -> {
             requested.add(uuid);
+            visibleResolutionsStarted.countDown();
             return Optional.empty();
         });
         Set<UUID> owners = ConcurrentHashMap.newKeySet();
@@ -156,6 +158,9 @@ class PlayerHeadGuiRefreshTest extends BaseMockBukkitTest {
         }
 
         new ListShopsWindow(viewer.getUniqueId());
+        getServer().getScheduler().performTicks(1);
+        assertTrue(visibleResolutionsStarted.await(5, TimeUnit.SECONDS),
+                "All 36 visible body slots should start their lookups");
         getServer().getScheduler().waitAsyncTasksFinished();
 
         assertEquals(36, requested.size(), "Only the 36 visible body slots may initiate lookups");
