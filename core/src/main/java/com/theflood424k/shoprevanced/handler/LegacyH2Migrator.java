@@ -12,6 +12,7 @@ import java.nio.file.StandardCopyOption;
 import java.sql.Connection;
 import java.sql.Driver;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -188,8 +189,9 @@ final class LegacyH2Migrator {
                 throw new SQLException("Could not initialize the isolated legacy H2 driver.", exception);
             }
             try (Connection connection = legacyDriver.connect(jdbcUrl(databasePath, true), credentials);
-                 Statement statement = connection.createStatement()) {
-                statement.execute("SCRIPT TO '" + sqlPath(script) + "'");
+                 PreparedStatement statement = connection.prepareStatement("SCRIPT TO ?")) {
+                statement.setString(1, script.toAbsolutePath().normalize().toString());
+                statement.execute();
             }
         } finally {
             if (legacyDriverClass != null) {
@@ -205,8 +207,9 @@ final class LegacyH2Migrator {
 
     private void importCurrentDatabase(Path importedDatabase, Properties credentials, Path script) throws SQLException {
         try (Connection connection = openCurrent(importedDatabase, credentials, false);
-             Statement statement = connection.createStatement()) {
-            statement.execute("RUNSCRIPT FROM '" + sqlPath(script) + "'");
+             PreparedStatement statement = connection.prepareStatement("RUNSCRIPT FROM ?")) {
+            statement.setString(1, script.toAbsolutePath().normalize().toString());
+            statement.execute();
             if (!connection.isValid(2)) {
                 throw new SQLException("The temporary migrated H2 database did not pass connection validation.");
             }
@@ -296,10 +299,6 @@ final class LegacyH2Migrator {
 
     private static Path sibling(Path databaseFile, String suffix) {
         return databaseFile.resolveSibling(databaseFile.getFileName() + suffix);
-    }
-
-    private static String sqlPath(Path path) {
-        return path.toAbsolutePath().normalize().toString().replace("'", "''");
     }
 
     private static void move(Path source, Path destination) throws IOException {
