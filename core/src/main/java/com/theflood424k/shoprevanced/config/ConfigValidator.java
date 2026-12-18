@@ -100,10 +100,6 @@ public class ConfigValidator {
 
         validatePriceSuffixes(priceSuffixes, priceSuffixMinimumValue, problems);
 
-        if (currencyType == CurrencyType.VAULT && itemCurrency == null) {
-            problems.append("Economy provider is required when economy.type is VAULT\n");
-        }
-
         if (clickTypeActionMap == null || clickTypeActionMap.isEmpty()) {
             problems.append("actionMappings must not be null or empty\n");
         } else {
@@ -163,7 +159,7 @@ public class ConfigValidator {
         );
 
         if (currencyType == CurrencyType.VAULT && economy == null) {
-            throw new IllegalStateException("Economy provider is required when economy.type is VAULT");
+            throw new IllegalStateException("Economy provider is required when currency.type is VAULT");
         }
     }
 

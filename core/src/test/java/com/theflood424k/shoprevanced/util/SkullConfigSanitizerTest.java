@@ -63,6 +63,19 @@ class SkullConfigSanitizerTest extends BaseMockBukkitTest {
     }
 
     @Test
+    void reportedLegacyProfileIsStrippedBeforeItemDeserialization() {
+        SkullConfigSanitizer.SanitizedYaml result = SkullConfigSanitizer.parse(
+                headYaml("Id: '[I;-940982597,-1981660917,-1797831442,692841550]'"));
+
+        assertTrue(result.loadSucceeded());
+        assertEquals(UUID.fromString("c7e9bebb-89e2-410b-94d7-44ee294bec4e"),
+                result.strippedHeadOwners().get("item"));
+        assertNotNull(result.config().getItemStack("item"));
+        assertNull(((org.bukkit.inventory.meta.SkullMeta) result.config().getItemStack("item").getItemMeta())
+                .getPlayerProfile());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void preservesCompleteProfileAndSeedsCache() {
         String profile = "uniqueId: " + OWNER + "\n"

@@ -75,11 +75,11 @@ public class ShopRevancedMessage {
         ShopRevancedMessage.plugin = plugin;
 
         File chatConfigFile = new File(plugin.getDataFolder(), "chatConfig.yml");
-        chatConfig = YamlConfiguration.loadConfiguration(chatConfigFile);
+        chatConfig = SkullConfigSanitizer.load(chatConfigFile).config();
         File signConfigFile = new File(plugin.getDataFolder(), "signConfig.yml");
-        signConfig = YamlConfiguration.loadConfiguration(signConfigFile);
+        signConfig = SkullConfigSanitizer.load(signConfigFile).config();
         File displayConfigFile = new File(plugin.getDataFolder(), "displayConfig.yml");
-        displayConfig = YamlConfiguration.loadConfiguration(displayConfigFile);
+        displayConfig = SkullConfigSanitizer.load(displayConfigFile).config();
 
         loadMessagesFromConfig();
         loadSignTextFromConfig();

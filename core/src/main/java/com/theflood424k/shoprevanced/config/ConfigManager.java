@@ -214,10 +214,10 @@ public class ConfigManager {
      * Called during {@code onEnable} and {@code reload()}.
      */
     public void reloadConfig() {
-        config = YamlConfiguration.loadConfiguration(configFile);
-        chatConfig = YamlConfiguration.loadConfiguration(chatConfigFile);
-        signConfig = YamlConfiguration.loadConfiguration(signConfigFile);
-        displayConfig = YamlConfiguration.loadConfiguration(displayConfigFile);
+        config = SkullConfigSanitizer.load(configFile).config();
+        chatConfig = SkullConfigSanitizer.load(chatConfigFile).config();
+        signConfig = SkullConfigSanitizer.load(signConfigFile).config();
+        displayConfig = SkullConfigSanitizer.load(displayConfigFile).config();
 
         // Load logger values
         plugin.getLogger().setLogLevel(config.getString("logLevel"));
@@ -464,7 +464,7 @@ public class ConfigManager {
      * Runs legacy config migrations on {@code config.yml}.
      */
     private void runConfigMigrations(File configFile) throws IOException {
-        YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(configFile);
+        YamlConfiguration oldConfig = SkullConfigSanitizer.load(configFile).config();
 
         // v1.10.0
         // Check if offlinePurchaseNotifications.enabled is a new value
@@ -858,10 +858,12 @@ public class ConfigManager {
      * Sets up the VaultUnlocked economy connection.
      */
     public boolean setupEconomy() {
-        if (plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
+        // VaultUnlocked registers its Bukkit plugin as "Vault". Retain the legacy name for older installs.
+        if (plugin.getServer().getPluginManager().getPlugin("Vault") == null
+                && plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
             return false;
         }
-        plugin.getLogger().notice("VaultUnlocked is installed, creating VaultUnlocked integration for Economy support");
+        plugin.getLogger().notice("VaultUnlocked is installed, creating Vault integration for Economy support");
         org.bukkit.plugin.RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
         if (rsp == null) {
             return false;

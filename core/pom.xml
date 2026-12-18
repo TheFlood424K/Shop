@@ -22,7 +22,8 @@
         <!-- Shaded Runtime Libraries -->
         <hikari.version>7.1.0</hikari.version>
         <mariadb.version>4.0.0</mariadb.version>
-        <h2.version>2.5.252</h2.version> <!-- H2 2.5.252 in use; verify compatibility before changing version -->
+        <h2.version>2.5.252</h2.version> <!-- Current runtime; verify database compatibility before changing version -->
+        <legacy-h2.version>1.4.200</legacy-h2.version> <!-- Isolated read-only export driver for legacy files -->
         <folialib.version>0.5.2</folialib.version>
 
         <!-- Plugin Integrations -->
@@ -51,6 +52,7 @@
 
         <!-- Build Plugins -->
         <surefire.plugin.version>3.6.1</surefire.plugin.version>
+        <dependency.plugin.version>3.9.0</dependency.plugin.version>
         <toolchains.plugin.version>3.3.0</toolchains.plugin.version>
         <jacoco.plugin.version>0.8.16</jacoco.plugin.version>
         <shade.plugin.version>3.6.2</shade.plugin.version>
@@ -347,6 +349,32 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>${dependency.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>stage-legacy-h2-driver</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.h2database</groupId>
+                                    <artifactId>h2</artifactId>
+                                    <version>${legacy-h2.version}</version>
+                                    <destFileName>legacy-h2.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.outputDirectory}/com/theflood424k/shoprevanced/handler</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-toolchains-plugin</artifactId>
                 <version>${toolchains.plugin.version}</version>
                 <executions>
@@ -375,6 +403,9 @@
                     <propertyName>argLine</propertyName>
                     <append>true</append>
                     <output>file</output>
+                    <excludes>
+                        <exclude>com/theflood424k/shoprevanced/handler/legacy-h2.jar</exclude>
+                    </excludes>
                 </configuration>
                 <executions>
                     <execution>

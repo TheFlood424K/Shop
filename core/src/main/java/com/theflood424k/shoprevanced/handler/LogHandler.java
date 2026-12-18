@@ -158,6 +158,18 @@ public class LogHandler {
             dataSource = new HikariDataSource(config);
         }
         else if (type.equalsIgnoreCase("FILE")) {
+            try {
+                new LegacyH2Migrator(plugin.getLogger()).migrateIfNecessary(
+                        plugin.getDataFolder().toPath().resolve("data/" + databaseName), username, password);
+            } catch (Exception exception) {
+                this.enabled = false;
+                plugin.getLogger().log(Level.SEVERE,
+                        "The H2 transaction database could not be opened or migrated. Purchase/action database logging "
+                                + "and offline purchase notifications are disabled; normal shops remain enabled. The original "
+                                + "database was left recoverable. Back up the data directory before retrying.", exception);
+                return;
+            }
+
             HikariConfig config = new HikariConfig();
             config.setDriverClassName("org.h2.Driver");
             String jdbcURL = "jdbc:h2:" + plugin.getDataFolder().getAbsolutePath() + "/data/" + databaseName + ";MODE=MySQL";

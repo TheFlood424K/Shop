@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.UUID;
@@ -145,6 +146,31 @@ class PlayerHeadItemSafetyTest extends BaseMockBukkitTest {
         assertEquals(OWNER, getPlugin().getItemCurrencyHeadOwner());
         assertEquals(managerOriginal, manager.getItemCurrency());
         assertNull(manager.getItemCurrencyHeadOwner());
+    }
+
+    @Test
+    void legacyNbtProfileSurvivesConfigMigrationBeforeMainReload() throws Exception {
+        File config = new File(getPlugin().getDataFolder(), "config.yml");
+        assertTrue(config.getParentFile().mkdirs() || config.getParentFile().isDirectory());
+        String defaults;
+        try (var resource = getPlugin().getResource("config.yml")) {
+            defaults = new String(resource.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        defaults = defaults.replace("offlinePurchaseNotifications:", "removedOfflinePurchaseNotifications:")
+                .replace("type: \"FILE\"", "type: \"OFF\"");
+        Files.writeString(config.toPath(), defaults + "\ncurrencyHead:\n"
+                + "  ==: org.bukkit.inventory.ItemStack\n  v: 3955\n  type: PLAYER_HEAD\n"
+                + "  meta:\n    ==: ItemMeta\n    meta-type: SKULL\n    skull-owner:\n"
+                + "      ==: PlayerProfile\n      Id: '[I;-940982597,-1981660917,-1797831442,692841550]'\n");
+
+        ConfigManager manager = new ConfigManager(getPlugin());
+        manager.loadConfigs();
+        manager.reloadConfig();
+
+        assertEquals("FILE", manager.getConfig().getString("logging.type"));
+        assertNotNull(manager.getConfig().getItemStack("currencyHead"));
+        assertNull(((SkullMeta) manager.getConfig().getItemStack("currencyHead").getItemMeta())
+                .getPlayerProfile());
     }
 
     @Test

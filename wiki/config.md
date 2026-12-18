@@ -1079,7 +1079,7 @@ Defines which database system the plugin should use for logging shop activity:
   - Requires no additional setup or external database
   - Perfect for small to medium-sized servers
   - Automatically manages data with minimal performance impact
-  - Files are stored in the `plugins/Shop/database/` directory
+  - Files are stored in the `plugins/Shop/data/` directory
 
 - `MYSQL`: Uses a remote MySQL database for logging
   - Requires an existing MySQL server and database
@@ -1092,6 +1092,21 @@ Defines which database system the plugin should use for logging shop activity:
   - Configuration is identical to MySQL option
 
 For servers using the default `FILE` option, no additional configuration is needed. The plugin will automatically create and manage the necessary database files.
+
+### Legacy H2 Migration and Recovery
+
+**ShopRevanced is a breaking update that requires migration.** Stop the server and back up all of `plugins/Shop/` before upgrading. The FILE transaction database is `plugins/Shop/data/<logging.databaseName>.mv.db`.
+
+On startup, Shop detects a supported legacy H2 database, snapshots its bytes before any driver opens it, and preserves a backup named `<databaseName>.mv.db.pre-h2-migration-yyyyMMdd-HHmmss`. An isolated legacy H2 driver exports the data; the current driver imports it into a temporary database. Shop verifies the result before replacing the active file and removes temporary migration files afterward. A migration journal supports recovery and retry after interruption.
+
+If migration fails, Shop attempts to restore the exact original file and disables only database logging and offline purchase notifications. Normal shops remain available. A corrupt or unsupported database is not automatically repaired, and this process does not migrate an economy plugin's database.
+
+For manual recovery:
+
+1. Stop the server and preserve the original `.mv.db`, every `.pre-h2-migration-*` backup, and any `.h2-migration-in-progress` journal.
+2. Restore the full pre-upgrade backup when possible. Otherwise, copy the timestamped backup to the exact original `.mv.db` filename while the server is stopped.
+3. Verify the restored copy before removing a migration journal. If automatic recovery could not restore the original, leave the journal and backups intact for diagnosis.
+4. Restart, check for the migration success message and backup path, verify shops and transaction history, and test a transaction and offline notification before discarding backups.
 
 For servers using `MYSQL` or `MARIADB`, you'll need to configure the following additional settings:
 

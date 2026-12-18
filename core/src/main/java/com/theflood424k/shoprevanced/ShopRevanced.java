@@ -25,7 +25,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.HandlerList;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import com.tcoded.folialib.FoliaLib;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -196,7 +195,7 @@ public class ShopRevanced extends JavaPlugin {
 
             // v1.10.0
             // Check if offlinePurchaseNotifications.enabled is a new value
-            YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(configFile);
+            YamlConfiguration oldConfig = SkullConfigSanitizer.load(configFile).config();
             // One time update if the Offline Purchase Notifications feature is being started up for the very first time
             // Previous default OFF, new default FILE
             if (oldConfig.get("offlinePurchaseNotifications") == null && oldConfig.getString("logging.type").equals("OFF")) {
@@ -412,7 +411,7 @@ public class ShopRevanced extends JavaPlugin {
                 this.getLogger().info("Shops will use the VaultUnlocked economy (" + configManager.getCurrencyName() + ") as currency on the server.");
             } else {
                 this.getLogger().severe("Unable to connect to VaultUnlocked Economy! Are both VaultUnlocked AND an Economy plugin installed?");
-                this.getLogger().severe("Plugin Disabled: Invalid configuration value `economy.type` config.yml. If you do not wish to use Vault with ShopRevanced, make sure to set `economy.type` in the config file to `ITEM`.");
+                this.getLogger().severe("Plugin Disabled: Invalid configuration value `currency.type` in config.yml. If you do not wish to use Vault with ShopRevanced, set `currency.type` to `ITEM`.");
                 getServer().getPluginManager().disablePlugin(plugin);
                 return;
             }
@@ -662,16 +661,9 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     private boolean setupEconomy() {
-        if (getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
-            return false;
-        }
-        this.getLogger().notice("VaultUnlocked is installed, creating VaultUnlocked integration for Economy support");
-        RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
-        if (rsp == null) {
-            return false;
-        }
-        econ = rsp.getProvider();
-        return econ != null;
+        boolean connected = configManager.setupEconomy();
+        econ = connected ? configManager.getEconomy() : null;
+        return connected;
     }
 
     public ShopRevancedListener getShopRevancedListener() {

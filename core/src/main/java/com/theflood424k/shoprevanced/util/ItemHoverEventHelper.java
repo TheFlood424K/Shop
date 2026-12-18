@@ -31,8 +31,18 @@ public final class ItemHoverEventHelper {
         if (bukkitItem == null) {
             return null;
         }
-        // Bukkit ItemStack implements HoverEventSource<ShowItem>; Paper serializes it internally
-        return bukkitItem.asHoverEvent(op -> op);
+        // Hover payloads describe one item, not the transaction quantity. Paper rejects larger counts.
+        ItemStack preview = singleItemPreview(bukkitItem);
+        return preview == null ? null : preview.asHoverEvent(op -> op);
+    }
+
+    static ItemStack singleItemPreview(final ItemStack bukkitItem) {
+        if (bukkitItem == null) {
+            return null;
+        }
+        ItemStack preview = bukkitItem.clone();
+        preview.setAmount(1);
+        return preview;
     }
 
     // Legacy fallback kept for API compatibility; delegates to createFrom.
