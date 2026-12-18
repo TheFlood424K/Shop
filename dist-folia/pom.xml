@@ -23,7 +23,7 @@
     </dependencies>
     <build>
         <directory>../target/dist-folia</directory>
-        <finalName>Shop-${project.version}-Folia</finalName>
+        <finalName>ShopRevanced-${project.version}-Folia</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

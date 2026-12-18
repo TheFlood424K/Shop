@@ -23,7 +23,7 @@
     </dependencies>
     <build>
         <directory>../target/dist-divinemc</directory>
-        <finalName>Shop-${project.version}-DivineMC</finalName>
+        <finalName>ShopRevanced-${project.version}-DivineMC</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

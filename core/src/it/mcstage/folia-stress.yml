@@ -10,8 +10,8 @@
 #   (--summary-markdown exists only on `mcstage aggregate`; `test` offers --sarif/--html sidecars.)
 # - Plugin globs resolve against the process working directory (Instance.matchingPluginJars runs
 #   Path.of on the directory part), hence the exec working directory is the core module dir and
-#   the glob is ../target/dist-folia/Shop-*-Folia.jar (dist-folia redirects its build directory
-#   to ../target/dist-folia and names the jar Shop-${version}-Folia).
+#   the glob is ../target/dist-folia/ShopRevanced-*-Folia.jar (dist-folia redirects its build directory
+#   to ../target/dist-folia and names the jar ShopRevanced-${version}-Folia).
 # - "26.2" is a valid version family for folia (mcstage versions folia lists 26.1.2, 26.2, 26.3);
 #   mcstage resolves it to the newest published 26.2.x build, verifies digests, and caches under
 #   its own ~/.mcstage/jars cache (the repo's shop-it servers pre-warm cache is not consulted).
@@ -32,7 +32,7 @@ versions: ["26.2"]
 memory: 2G
 crash-guard: true
 plugins:
-  - ../target/dist-folia/Shop-*-Folia.jar
+  - ../target/dist-folia/ShopRevanced-*-Folia.jar
 forbid:
   - "Could not load 'plugins"
   - re:Fatal exception ticking region

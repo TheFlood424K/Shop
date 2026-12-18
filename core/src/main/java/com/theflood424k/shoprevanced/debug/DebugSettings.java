@@ -4,7 +4,7 @@ package com.theflood424k.shoprevanced.debug;
  * Developer debug tooling seam.
  *
  * <p>Production builds resolve to {@link ProductionDebugSettings}: debug behavior is
- * disabled and transaction diagnostics are discarded. The Shop-Debug distribution adds
+ * disabled and transaction diagnostics are discarded. The ShopRevanced-Debug distribution adds
  * a module whose implementation reads the {@code debug.*} section of config.yml and is
  * loaded reflectively by {@link DebugBridge}, so no debug tooling is compiled into the
  * production jar.</p>

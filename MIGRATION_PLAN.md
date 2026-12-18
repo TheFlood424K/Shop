@@ -1,8 +1,8 @@
-# Shop v2.0 Modernization Migration Plan
+# ShopRevanced Migration Plan
 
 ## Status
 
-**COMPLETE — v2.0 modernization shipped in commit `ea80b981`**
+**COMPLETE — 1.12.0 modernization shipped in commit `ea80b981`**
 
 - **Build:** PASSING — Maven multi-module build completes successfully
 - **Tests:** PASSING — 165 automated tests pass
@@ -10,17 +10,17 @@
 - **Java baseline:** Java 25
 - **Legacy API cleanup:** COMPLETE — no `org.spigotmc.*`, Bungee chat components, or `player.spigot().sendMessage()` usage remains
 
-This document records the completed v2.0 overhaul and the small set of release/maintenance tasks that remain outside the migration itself.
+This document records the completed 1.12.0 overhaul and the small set of release/maintenance tasks that remain outside the migration itself.
 
 ## Migration Goals
 
-1. Move Shop to a supported modern server API without NMS modules.
+1. Move ShopRevanced to a supported modern server API without NMS modules.
 2. Make plugin execution safe and predictable on Folia's regionized scheduler.
 3. Replace the legacy chat stack with Adventure Components while retaining usable formatting controls.
 4. Replace or remove obsolete integration dependencies.
 5. Add current ecosystem integrations, including Bedrock players and modern claim protection.
 6. Refresh build, dependency, CI, and test infrastructure.
-7. Publish documentation that accurately describes the v2.0 support baseline.
+7. Publish documentation that accurately describes the 1.12.0 support baseline.
 
 ## Completed Phases
 
@@ -81,7 +81,7 @@ This document records the completed v2.0 overhaul and the small set of release/m
 
 ### Phase 7: Documentation and Release Preparation — Complete
 
-- Rewrote the README for the v2.0 release line, feature set, requirements, installation, credits, and support paths.
+- Rewrote the README for the 1.12.0 release line, feature set, requirements, installation, credits, and support paths.
 - Updated the project brief to describe the completed architecture and current state.
 - Updated this plan with completed phases and checked acceptance criteria.
 - Updated the contributing guide for Java 25 and Maven.
@@ -101,33 +101,33 @@ This document records the completed v2.0 overhaul and the small set of release/m
 - [x] GriefPrevention3D replaces the legacy GriefPrevention dependency.
 - [x] GeyserMC/Floodgate support is implemented and configurable.
 - [x] Dependency and CI updates are complete.
-- [x] README, project brief, migration plan, contributing guide, and wiki reflect v2.0.
-- [x] The modernization is consolidated in the single v2.0 commit.
+- [x] README, project brief, migration plan, contributing guide, and wiki reflect 1.12.0.
+- [x] The modernization is consolidated in the single 1.12.0 commit.
 
 ## Upgrade Notes for Server Operators
 
-v2.0 is intentionally breaking. Before upgrading:
+1.12.0 is intentionally breaking. Before upgrading:
 
-1. Stop the server and back up `plugins/Shop/`, its database, and the existing Shop JAR.
+1. Stop the server and back up `plugins/ShopRevanced/`, its database, and the existing ShopRevanced JAR.
 2. Use a PaperMC 26.2+ (or supported DivineMC/Folia) server with Java 25.
-3. Replace the old JAR rather than running v1.x and v2.0 side by side.
+3. Replace the old JAR rather than running v1.x and 1.12.0 side by side.
 4. Install VaultUnlocked and a compatible economy provider if virtual currency is enabled.
 5. Start the server, review any migration or configuration messages, and test one shop of each type.
 6. Verify protection, claim, map, and trust integrations on a production-like copy of the server.
 
-The v2.0 configuration retains the existing `VAULT` currency type name, but the backing API is now VaultUnlocked. Optional integrations are detected at runtime and can be disabled in `config.yml`.
+The 1.12.0 configuration retains the existing `VAULT` currency type name, but the backing API is now VaultUnlocked. Optional integrations are detected at runtime and can be disabled in `config.yml`.
 
 ## Remaining Work
 
 The migration has no unfinished implementation phases. The following optional maintenance and release tasks remain:
 
-- Set the root Maven release revision to the published v2.0 version and merge it to the default branch.
-- Run the **Release** GitHub Actions workflow to create the matching annotated Git tag, publish the distribution JAR, and attach the generated v2.0 changelog and release notes.
+- Set the root Maven release revision to the published 1.12.0 version and merge it to the default branch.
+- Run the **Release** GitHub Actions workflow to create the matching annotated Git tag, publish the distribution JAR, and attach the generated 1.12.0 changelog and release notes.
 - Smoke-test the final release artifact on representative PaperMC, DivineMC, and Folia installations.
 - Expand CI with a live-server matrix if maintainers want automated compatibility coverage beyond the Java build and test suite.
 - Continue updating optional dependencies and test coverage in future patch releases.
-- Add new gameplay features only in a separately scoped roadmap; v2.0 is a modernization baseline, not a redesign.
+- Add new gameplay features only in a separately scoped roadmap; 1.12.0 is a modernization baseline, not a redesign.
 
 ## Success Criteria
 
-The v2.0 modernization is successful when a supported server loads Shop without legacy API errors, a server owner can configure and use all core shop types, optional integrations behave correctly, Bedrock-connected players can interact through Geyser/Floodgate, and the project can be built and validated reproducibly with Java 25 and Maven. These criteria are met by the completed implementation and test suite; the remaining release tasks above do not block modernization completion.
+The 1.12.0 modernization is successful when a supported server loads ShopRevanced without legacy API errors, a server owner can configure and use all core shop types, optional integrations behave correctly, Bedrock-connected players can interact through Geyser/Floodgate, and the project can be built and validated reproducibly with Java 25 and Maven. These criteria are met by the completed implementation and test suite; the remaining release tasks above do not block modernization completion.
