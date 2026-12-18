@@ -13,6 +13,7 @@ import java.util.Collections;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.display.DisplayType;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.ShopRevancedCreationUtil;
@@ -55,7 +56,8 @@ public abstract class BaseMockBukkitTest {
         // Disable displays to avoid NMS/NBT code paths in tests
         setConfig("displayType", DisplayType.NONE);
         // No cooldown between ShopRevanced creations to allow us to create multiple. We can change this in tests if needed.
-        setConfig("debug_shopCreateCooldown", 0);
+        // Debug tooling moved out of the production jar; tests install a lightweight seam implementation directly.
+        DebugBridge.setSettings(new TestDebugSettings(0));
 
         // Disable floating create text so creation dialogs are sent via chat (MockBukkit can't render tag entities)
         setRawConfig("displayFloatingCreateText", "false");
