@@ -1,0 +1,26 @@
+id: test-no-junit4
+snapshots:
+  "import org.junit.Assert;\nclass T {}\n":
+    labels:
+    - source: import org.junit.Assert;
+      style: primary
+      start: 0
+      end: 24
+  "import org.junit.Test;\nclass T {}\n":
+    labels:
+    - source: import org.junit.Test;
+      style: primary
+      start: 0
+      end: 22
+  "import org.junit.runner.RunWith;\nclass T {}\n":
+    labels:
+    - source: import org.junit.runner.RunWith;
+      style: primary
+      start: 0
+      end: 32
+  "import static org.junit.Assert.assertEquals;\nclass T {}\n":
+    labels:
+    - source: import static org.junit.Assert.assertEquals;
+      style: primary
+      start: 0
+      end: 44

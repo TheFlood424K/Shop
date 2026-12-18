@@ -33,6 +33,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.logging.Level;
 
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
@@ -43,10 +44,23 @@ import java.util.regex.Pattern;
 import org.bukkit.util.io.BukkitObjectOutputStream;
 import org.bukkit.util.io.BukkitObjectInputStream;
 
+/**
+ * Static helper utilities for the plugin: sign and number formatting, string and color-code
+ * handling, location and chunk keys, item display text, version checks, and file plus Base64
+ * ItemStack serialization helpers.
+ */
 public class UtilMethods {
 
     private static ArrayList<Material> nonIntrusiveMaterials = new ArrayList<Material>();
 
+    /**
+     * Trims text so it fits on a single sign line: characters are dropped once their cumulative
+     * width in the Minecraft font would exceed the sign's line budget, while color codes are kept
+     * because they add no width.
+     *
+     * @param text the raw text to trim
+     * @return the longest prefix of the text that fits one sign line
+     */
     public static String trimForSign(String text) {
         final int MAX_SIGN_WIDTH = 80; // Maximum width allowed on a sign line
         int currentWidth = 0;
@@ -117,6 +131,16 @@ public class UtilMethods {
     }
 
     //this is used for formatting numbers like 5000 to 5k
+    /**
+     * Formats a value using the configured price suffixes, e.g. {@code 5000} becomes {@code 5k}.
+     * Values below 1000 (or below the configured suffix threshold) fall back to plain decimal
+     * formatting.
+     *
+     * @param value the number to format
+     * @param formatZeros accepted for call-site compatibility; it does not change the current
+     *        output
+     * @return the formatted price string with a suffix when one applies
+     */
     public static String formatLongToKString(double value, boolean formatZeros) {
         //Long.MIN_VALUE == -Long.MIN_VALUE so we need an adjustment here
         if (value == Double.MIN_VALUE) return formatLongToKString(Double.MIN_VALUE + 1, formatZeros);
@@ -127,8 +151,10 @@ public class UtilMethods {
 
         if (value < 1000 || e == null || value < minimumValue){
             if(isDecimal(value))
+                /** Sub-threshold values with a fraction keep two forced decimals. */
                 return new DecimalFormat("0.00").format(value);
             else
+                /** Whole sub-threshold values drop trailing decimals. */
                 return new DecimalFormat("#.##").format(value);
         }
 
@@ -152,10 +178,22 @@ public class UtilMethods {
         return builtString;
     }
 
+    /**
+     * Checks whether a value has a fractional part.
+     *
+     * @param d the value to test
+     * @return true if the value is not a whole number
+     */
     public static boolean isDecimal(double d){
         return (d % 1 != 0);
     }
 
+    /**
+     * Checks whether a string parses as a double.
+     *
+     * @param s the string to test
+     * @return true if the string is a valid double, false when parsing fails
+     */
     public static boolean isNumber(String s) {
         try {
             Double.parseDouble(s);
@@ -165,6 +203,12 @@ public class UtilMethods {
         return true;
     }
 
+    /**
+     * Checks whether a string parses as a 32-bit integer.
+     *
+     * @param s the string to test
+     * @return true if the string is a valid int, false when parsing fails
+     */
     public static boolean isInteger(String s) {
         try {
             Integer.parseInt(s);
@@ -174,6 +218,12 @@ public class UtilMethods {
         return true;
     }
 
+    /**
+     * Checks whether a string parses as a double; behaviorally identical to {@link #isNumber}.
+     *
+     * @param s the string to test
+     * @return true if the string is a valid double, false when parsing fails
+     */
     public static boolean isDouble(String s) {
         try {
             Double.parseDouble(s);
@@ -183,11 +233,24 @@ public class UtilMethods {
         return true;
     }
 
+    /**
+     * Converts a yaw angle to the nearest cardinal facing.
+     *
+     * @param yaw the yaw in degrees
+     * @return the cardinal BlockFace the yaw points at
+     */
     public static BlockFace yawToFace(float yaw) {
         final BlockFace[] axis = {BlockFace.SOUTH, BlockFace.WEST, BlockFace.NORTH, BlockFace.EAST};
         return axis[Math.round(yaw / 90f) & 0x3];
     }
 
+    /**
+     * Converts a horizontal BlockFace to its yaw in degrees; non-horizontal faces fall back to
+     * north (180).
+     *
+     * @param bf the facing to convert
+     * @return the yaw in degrees for that facing
+     */
     public static float faceToYaw(BlockFace bf) {
         switch(bf){
             case NORTH:
@@ -210,6 +273,13 @@ public class UtilMethods {
         return 180;
     }
 
+    /**
+     * Capitalizes the first letter of every space-separated word (single-letter words are
+     * uppercased entirely).
+     *
+     * @param line the text to capitalize
+     * @return the text with each word starting uppercase
+     */
     public static String capitalize(String line) {
         String[] spaces = line.split("\\s+");
         String capped = "";
@@ -223,6 +293,14 @@ public class UtilMethods {
         return capped.substring(0, capped.length()-1);
     }
 
+    /**
+     * Builds a readable "(x, y, z)" string for a location, optionally prefixed with the world
+     * name; returns an empty string for a null location.
+     *
+     * @param loc the location to describe
+     * @param includeWorld whether to prefix the world name
+     * @return the readable location text
+     */
     public static String getCleanLocation(Location loc, boolean includeWorld){
         String text = "";
         if (loc == null) { return text; }
@@ -232,6 +310,14 @@ public class UtilMethods {
         return text;
     }
 
+    /**
+     * Parses text produced by {@link #getCleanLocation(Location, boolean)} back into a Location,
+     * resolving the world from the prefix or defaulting to the "world" world; returns null when
+     * the text cannot be parsed.
+     *
+     * @param cleanLocation the formatted location text
+     * @return the parsed Location, or null if parsing fails
+     */
     public static Location getLocation(String cleanLocation){
         World world = null;
 
@@ -248,6 +334,7 @@ public class UtilMethods {
         String[] sp = cleanLocation.split("\\s+");
 
         try {
+            /** Coordinates are rebuilt as block coordinates in the resolved world. */
             return new Location(world, Integer.valueOf(sp[1]), Integer.valueOf(sp[2]), Integer.valueOf(sp[3]));
         } catch (Exception e){
             return null;
@@ -268,8 +355,27 @@ public class UtilMethods {
         if (location == null || location.getWorld() == null) { return false; }
         return location.getWorld().isChunkLoaded(UtilMethods.floor(location.getBlockX()) >> 4, UtilMethods.floor(location.getBlockZ()) >> 4);
     }
+    /**
+     * Converts a block X coordinate to chunk space.
+     *
+     * @param location the location to convert
+     * @return the X index of the chunk containing the location
+     */
     public static int getChunkX(Location location){ return UtilMethods.floor(location.getBlockX()) >> 4; }
+    /**
+     * Converts a block Z coordinate to chunk space.
+     *
+     * @param location the location to convert
+     * @return the Z index of the chunk containing the location
+     */
     public static int getChunkZ(Location location){ return UtilMethods.floor(location.getBlockZ()) >> 4; }
+    /**
+     * Checks whether a location falls inside the given chunk (same world and chunk coordinates).
+     *
+     * @param location the location to test
+     * @param chunk the chunk to compare against
+     * @return true if the location is inside the chunk
+     */
     public static boolean isInChunk(Location location, Chunk chunk){
         if (location == null || location.getWorld() == null || chunk == null) { return false; }
         if (!chunk.getWorld().toString().equals(location.getWorld().toString())) { return false; }
@@ -284,21 +390,51 @@ public class UtilMethods {
         int chunkX = getChunkX(location);
         int chunkZ = getChunkZ(location);
         String worldName = location.getWorld() != null ? location.getWorld().getName() : "unknown_world";
+        /** Joins the world name and chunk coordinates into the shared key format. */
         return createChunkKey(worldName, chunkX, chunkZ);
     }
+    /**
+     * Builds the chunk key for the chunk's own world and coordinates.
+     *
+     * @param chunk the chunk to key
+     * @return the shared chunk key string
+     */
     public static String getChunkKey(Chunk chunk){
+        /** Same key format, derived directly from the chunk. */
         return createChunkKey(chunk.getWorld().getName(), chunk.getX(), chunk.getZ());
     }
+    /**
+     * Joins a world name and chunk coordinates into the "world_chunkX_chunkZ" key used by the
+     * plugin's chunk-keyed maps and sets.
+     *
+     * @param worldName the world name
+     * @param chunkX the chunk X coordinate
+     * @param chunkZ the chunk Z coordinate
+     * @return the combined chunk key
+     */
     public static String createChunkKey(String worldName, int chunkX, int chunkZ) {
         return worldName + "_" + chunkX + "_" + chunkZ;
     }
     
     // todo: dig deeper into why we need to use this method
+    /**
+     * Floors a double to an int, handling negative values correctly (plain casting truncates
+     * toward zero); used for block and chunk coordinate math.
+     *
+     * @param num the value to floor
+     * @return the largest int less than or equal to the value
+     */
     public static int floor(double num) {
         int floor = (int) num;
         return floor == num ? floor : floor - (int) (Double.doubleToRawLongBits(num) >>> 63);
     }
 
+    /**
+     * Builds a debug string of the form "EulerAngle(x, y, z)" for an armor-stand pose angle.
+     *
+     * @param angle the angle to describe
+     * @return the readable angle string
+     */
     public static String getEulerAngleString(EulerAngle angle){
         return "EulerAngle("+angle.getX() + ", " + angle.getY() + ", " + angle.getZ() + ")";
     }
@@ -307,6 +443,14 @@ public class UtilMethods {
     // 1 - LEFT SIDE
     // -1 - RIGHT SIDE
     // 0 - EXACT CENTER
+    /**
+     * Works out which half of a wall sign the player is interacting with, from the vector between
+     * the sign's attached block and the player's eyes crossed with their look direction.
+     *
+     * @param player the interacting player
+     * @param signBlock the sign block that was clicked
+     * @return 1 for the left half, -1 for the right half, 0 for center or a non-wall sign
+     */
     public static int calculateSideFromClickedSign(Player player, Block signBlock){
         if(!(signBlock.getBlockData() instanceof WallSign))
             return 0;
@@ -349,6 +493,13 @@ public class UtilMethods {
             return 0;
     }
 
+    /**
+     * Converts a tick duration into an "M:SS" display string (20 ticks per second); durations of
+     * a minute or more are truncated to whole minutes.
+     *
+     * @param duration the duration in ticks
+     * @return the formatted "M:SS" string
+     */
     public static String convertDurationToString(int duration) {
         duration = duration / 20;
         if (duration < 10)
@@ -366,6 +517,15 @@ public class UtilMethods {
             return (int) mins + ":" + (int) secs;
     }
 
+    /**
+     * Offsets a location along the given cardinal direction's axis (north and south move on Z,
+     * east and west on X), with per-direction compensation for display-entity centering.
+     *
+     * @param location the location to shift
+     * @param direction the cardinal direction to move toward
+     * @param add the distance to move
+     * @return the shifted location
+     */
     public static Location pushLocationInDirection(Location location, BlockFace direction, double add){
         switch (direction){
             case NORTH:
@@ -380,6 +540,12 @@ public class UtilMethods {
         return location;
     }
 
+    /**
+     * Computes an item's remaining durability as a percentage.
+     *
+     * @param item the item to inspect
+     * @return the remaining durability from 0 to 100, or 100 for items without durability
+     */
     public static int getDurabilityPercent(ItemStack item) {
         if (item.getType().getMaxDurability() > 0) {
             double dur = ((double)(item.getType().getMaxDurability() - item.getDurability()) / (double)item.getType().getMaxDurability());
@@ -388,15 +554,29 @@ public class UtilMethods {
         return 100;
     }
 
+    /**
+     * Returns an item's display name if it has one, otherwise the capitalized material name
+     * (underscores replaced with spaces).
+     *
+     * @param is the item to name
+     * @return the display name or the fallback material name
+     */
     public static String getItemName(ItemStack is){
         ItemMeta itemMeta = is.getItemMeta();
 
         if (itemMeta.getDisplayName() == null || itemMeta.getDisplayName().isEmpty())
+            /** Material enum names become readable words for the fallback name. */
             return capitalize(is.getType().name().replace("_", " ").toLowerCase());
         else
             return itemMeta.getDisplayName();
     }
 
+    /**
+     * Checks whether a string begins with a parseable UUID.
+     *
+     * @param name the string to test
+     * @return true if the first 36 characters form a UUID
+     */
     public static boolean stringStartsWithUUID(String name){
         if (name != null && name.length() > 35){
             try {
@@ -409,6 +589,13 @@ public class UtilMethods {
         return false;
     }
 
+    /**
+     * Checks whether a string looks like a serialized "***{x, y, z}" location placeholder, i.e.
+     * it starts with the marker, holds at least two commas, and closes with a brace.
+     *
+     * @param s the string to test
+     * @return true if the string embeds a location placeholder
+     */
     public static boolean containsLocation(String s){
         if(s == null)
             return false;
@@ -419,10 +606,26 @@ public class UtilMethods {
         return false;
     }
 
+    /**
+     * Checks whether two locations refer to the same block position (block coordinates only,
+     * ignoring world, yaw, and pitch).
+     *
+     * @param loc1 the first location
+     * @param loc2 the second location
+     * @return true if both share the same block X, Y, and Z
+     */
     public static boolean basicLocationMatch(Location loc1, Location loc2){
         return (loc1.getBlockX() == loc2.getBlockX() && loc1.getBlockY() == loc2.getBlockY() && loc1.getBlockZ() == loc2.getBlockZ());
     }
 
+    /**
+     * Checks whether a material can sit around a shop without interfering with it: non-solid
+     * blocks plus wall signs and the light block, excluding liquids, fire, portals, and heads.
+     * The material list is initialized on first use.
+     *
+     * @param material the material to test
+     * @return true if the material is non-intrusive
+     */
     public static boolean materialIsNonIntrusive(Material material){
         if(nonIntrusiveMaterials.isEmpty()){
             initializeNonIntrusiveMaterials();
@@ -431,12 +634,25 @@ public class UtilMethods {
         return (nonIntrusiveMaterials.contains(material));
     }
 
+    /**
+     * Joins an item's lore lines with newlines; returns an empty string when there is no lore.
+     *
+     * @param is the item to read
+     * @return the newline-joined lore text
+     */
     public static String getLoreString(ItemStack is){
         if(is.getItemMeta() == null || is.getItemMeta().getLore() == null || is.getItemMeta().getLore().isEmpty())
             return "";
         return String.join("\n", is.getItemMeta().getLore());
     }
 
+    /**
+     * Converts a tick count into a leading-space " H:MM:SS" or " M:SS" string (20 ticks per
+     * second) for effect durations.
+     *
+     * @param ticks the duration in ticks
+     * @return the formatted time string with a leading space
+     */
     public static String formatTickTime(int ticks){
         // Convert ticks to seconds (20 ticks = 1 second)
         int totalSeconds = ticks / 20;
@@ -454,6 +670,13 @@ public class UtilMethods {
         }
     }
 
+    /**
+     * Builds a leading-space roman numeral suffix for levels 2 through 5; level 1 gets no suffix
+     * and higher levels fall back to the plain number.
+     *
+     * @param number the level to format
+     * @return the suffix string (empty for level 1)
+     */
     public static String formatRomanNumerals(int number){
         // only format 2-5, after that just show the number
         if (number < 2) return ""; // dont return on 1
@@ -465,6 +688,13 @@ public class UtilMethods {
 
     // Remove white color codes if the message only contains white color codes
     // This can occur since we are building up TextComponents and it adds white color codes to the start of messages
+    /**
+     * Strips color codes from a message when white is the only color present, cleaning up the
+     * white codes that component serialization can prepend.
+     *
+     * @param message the message to clean
+     * @return the message without color codes, or unchanged when other colors are present
+     */
     public static String removeColorsIfOnlyWhite(String message){
         String COLOR_CODE_REGEX_NO_WHITE = "([&§][0-9A-EK-ORXa-ek-orx])";
         // Check if there are any non-white color codes in the message
@@ -476,6 +706,14 @@ public class UtilMethods {
         return msgStr;
     }
 
+    /**
+     * Builds the display component appended after an item's name in shop UIs: enchantments,
+     * armor trims, music disc and goat horn details, beehive contents, ominous bottle levels,
+     * potion effects, and firework effects.
+     *
+     * @param item the item to describe
+     * @return the component describing the item's special properties
+     */
     public static Component getEnchantmentsComponent(ItemStack item){
         Component formattedMessage = Component.empty();
 
@@ -635,6 +873,13 @@ public class UtilMethods {
         return Component.text(removeColorsIfOnlyWhite(LegacyComponentSerializer.legacy('§').serialize(formattedMessage)));
     }
 
+    /**
+     * Formats potion effects as a parenthesized component listing each effect name, level, and
+     * duration (instant effects omit the duration).
+     *
+     * @param effects the effects to format
+     * @return the formatted effects component, empty when there are no effects
+     */
     private static Component getPotionEffects(List<PotionEffect> effects){
         Component formattedEffects = Component.empty();
         int numEffects = effects.size();
@@ -674,6 +919,18 @@ public class UtilMethods {
         return formattedEffects;
     }
 
+    /**
+     * Resolves a readable name for an armor trim material or pattern from the registry, falling
+     * back to the description component's translation fallback or plain text; a trailing suffix
+     * such as " Armor Trim" is removed from the result.
+     *
+     * @param <T> the registry entry type
+     * @param description the trim's description component
+     * @param registryKey the registry holding the trim entry
+     * @param trim the trim entry to name
+     * @param suffix the trailing text to strip from fallback names
+     * @return the readable trim name
+     */
     private static <T extends Keyed> String getTrimName(Component description, RegistryKey<T> registryKey, T trim, String suffix) {
         String registryPath = ItemNameUtil.getRegistryKeyPath(registryKey, trim);
         if (registryPath != null) {
@@ -683,17 +940,27 @@ public class UtilMethods {
         if (description instanceof net.kyori.adventure.text.TranslatableComponent translatable) {
             String fallback = translatable.fallback();
             if (fallback != null && !fallback.isBlank()) {
+                /** Fallback text carries a display suffix that shop text should not repeat. */
                 return removeSuffix(fallback, suffix);
             }
             String keyPath = ItemNameUtil.translationKeyPath(translatable.key());
             if (keyPath != null) {
+                /** Names built from the translation key are cleaned the same way. */
                 return removeSuffix(ItemNameUtil.readableName(keyPath), suffix);
             }
         }
 
+        /** Plain-text descriptions get the same suffix cleanup. */
         return removeSuffix(PlainTextComponentSerializer.plainText().serialize(description), suffix);
     }
 
+    /**
+     * Resolves a goat horn instrument's readable name from the registry, the translation
+     * fallback, or the plain description, always dropping the " Goat Horn" suffix.
+     *
+     * @param instrument the instrument to name
+     * @return the readable instrument name
+     */
     private static String getMusicInstrumentName(MusicInstrument instrument) {
         String registryPath = ItemNameUtil.getRegistryKeyPath(RegistryKey.INSTRUMENT, instrument);
         if (registryPath != null) {
@@ -715,6 +982,13 @@ public class UtilMethods {
         return PlainTextComponentSerializer.plainText().serialize(description).replace(" Goat Horn", "");
     }
 
+    /**
+     * Trims the value and removes the given trailing suffix when present.
+     *
+     * @param value the text to clean
+     * @param suffix the trailing text to remove
+     * @return the trimmed text without the suffix
+     */
     private static String removeSuffix(String value, String suffix) {
         String trimmed = value.trim();
         return trimmed.endsWith(suffix) ? trimmed.substring(0, trimmed.length() - suffix.length()).trim() : trimmed;
@@ -813,6 +1087,7 @@ public class UtilMethods {
             case CREEPER:
                 return "Creeper";
             default:
+                /** Unmapped shapes fall back to their capitalized type name. */
                 return capitalize(type.toString().toLowerCase().replace("_", " "));
         }
     }
@@ -849,9 +1124,11 @@ public class UtilMethods {
         try {
             for(org.bukkit.DyeColor dyeColor : org.bukkit.DyeColor.values()) {
                 if(dyeColor.getColor().equals(color)) {
+                    /** Dye palette matches become capitalized color names. */
                     return capitalize(dyeColor.toString().toLowerCase().replace("_", " "));
                 }
                 if(dyeColor.getFireworkColor().equals(color)) {
+                    /** Firework palette matches use the same capitalized names. */
                     return capitalize(dyeColor.toString().toLowerCase().replace("_", " "));
                 }
             }
@@ -863,6 +1140,10 @@ public class UtilMethods {
         return "Custom";
     }
 
+    /**
+     * Populates the non-intrusive material list: every non-solid material except liquids, fire,
+     * portals, and mob or player heads, plus all wall signs and the light block.
+     */
     private static void initializeNonIntrusiveMaterials(){
         for(Material m : Material.values()){
             if(!m.isSolid())
@@ -889,6 +1170,12 @@ public class UtilMethods {
         nonIntrusiveMaterials.add(Material.LIGHT);
     }
 
+    /**
+     * Returns the facing direction of a directional block such as a chest.
+     *
+     * @param block the block to inspect
+     * @return the facing BlockFace, or null when the block is not directional
+     */
     public static BlockFace getDirectionOfChest(Block block){
         if(block.getBlockData() instanceof Directional){
             return ((Directional)block.getBlockData()).getFacing();
@@ -897,6 +1184,11 @@ public class UtilMethods {
     }
 
     //returns if Minecraft version 1.17 or above
+    /**
+     * Detects Minecraft 1.17 or newer by probing for the {@code LIGHT} material.
+     *
+     * @return true when the server exposes the LIGHT material
+     */
     public static boolean isMCVersion17Plus(){
         //LIGHT only available in MC 1.17+
         try {
@@ -909,6 +1201,11 @@ public class UtilMethods {
     }
 
     //returns if Minecraft version 1.14 or above
+    /**
+     * Detects Minecraft 1.14 or newer by probing for the {@code BARREL} material.
+     *
+     * @return true when the server exposes the BARREL material
+     */
     public static boolean isMCVersion14Plus(){
         //LIGHT only available in MC 1.17+
         try {
@@ -922,6 +1219,14 @@ public class UtilMethods {
 
     //this takes a dirty (pre-cleaned) string and finds how much to multiply the final by
     //this utility allows the input of numbers like 1.2k (1200)
+    /**
+     * Extracts the price suffix from a dirty string such as "1.2k" and returns the configured
+     * value for that suffix so the numeric part can be scaled (1.2k scales 1.2 by 1000), or 1
+     * when no configured suffix matches.
+     *
+     * @param text the raw user-entered number text
+     * @return the multiplier for the recognized suffix, or 1 without a match
+     */
     public static double getMultiplyValue(String text){
         // Remove color formatting, whitespace, and make sure the string is lowercase for matching our suffixes below
 // TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
@@ -948,6 +1253,13 @@ public class UtilMethods {
         return 1;
     }
 
+    /**
+     * Strips a dirty input string down to digits, decimal points, and spaces (color codes are
+     * removed first) in preparation for number parsing.
+     *
+     * @param text the raw text to clean
+     * @return the text reduced to numeric characters
+     */
     public static String cleanNumberText(String text){
         String cleaned = "";
 // TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
@@ -964,6 +1276,13 @@ public class UtilMethods {
         return cleaned;
     }
 
+    /**
+     * Maps a two-character legacy color code such as "{@code &b}" to its ChatColor, falling back
+     * to RESET for unknown codes.
+     *
+     * @param colorCode the legacy code to look up
+     * @return the matching ChatColor, or RESET when the code is unknown
+     */
     public static ChatColor getChatColorByCode(String colorCode) {
         switch (colorCode) {
             case "&b":
@@ -1063,6 +1382,13 @@ public class UtilMethods {
 
 // TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
 // See MIGRATION_PLAN.md Phase 3 for details
+    /**
+     * Returns the color of a message's leading legacy code, or null when the message does not
+     * start with a usable (non-reset) color code.
+     *
+     * @param message the message to inspect
+     * @return the leading ChatColor, or null when there is no leading code
+     */
     public static ChatColor getChatColor(String message) {
         if(message.startsWith("&") && message.length() > 1){
 // TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
@@ -1076,6 +1402,12 @@ public class UtilMethods {
         return null;
     }
 
+    /**
+     * Recursively deletes a directory and everything inside it.
+     *
+     * @param directory the directory to remove
+     * @return true if the directory itself was deleted
+     */
     public static boolean deleteDirectory(File directory) {
         if(directory.exists()){
             File[] files = directory.listFiles();
@@ -1093,6 +1425,13 @@ public class UtilMethods {
         return(directory.delete());
     }
 
+    /**
+     * Copies a stream's contents to a file, closing both streams and logging any failure as a
+     * warning instead of propagating it.
+     *
+     * @param in the source stream
+     * @param file the destination file
+     */
     public static void copy(InputStream in, File file) {
         try {
             OutputStream out = new FileOutputStream(file);
@@ -1104,10 +1443,18 @@ public class UtilMethods {
             out.close();
             in.close();
         } catch (Exception e) {
-            e.printStackTrace();
+            ShopRevanced.getPlugin().getLogger().log(Level.WARNING, "Failed to copy stream to file " + file, e);
         }
     }
 
+    /**
+     * Serializes an ItemStack to a Base64 string via Bukkit's object stream, capping oversized
+     * stacks at 64 so serialization succeeds.
+     *
+     * @param item the item to serialize (its amount is reduced to 64 when larger)
+     * @return the Base64-encoded item data
+     * @throws IOException if writing the serialized data fails
+     */
     public static String itemStackToBase64(ItemStack item) throws IOException {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         BukkitObjectOutputStream dataOutput = new BukkitObjectOutputStream(outputStream);
@@ -1124,6 +1471,14 @@ public class UtilMethods {
         return Base64.getEncoder().encodeToString(outputStream.toByteArray());
     }
 
+    /**
+     * Rebuilds an ItemStack previously stored by {@link #itemStackToBase64(ItemStack)}.
+     *
+     * @param data the Base64-encoded item data
+     * @return the deserialized ItemStack
+     * @throws IOException if reading or decoding the data fails
+     * @throws ClassNotFoundException if the serialized class cannot be resolved
+     */
     public static ItemStack itemStackFromBase64(String data) throws IOException, ClassNotFoundException {
         ByteArrayInputStream inputStream = new ByteArrayInputStream(Base64.getDecoder().decode(data));
         BukkitObjectInputStream dataInput = new BukkitObjectInputStream(inputStream);
@@ -1134,6 +1489,14 @@ public class UtilMethods {
         return item;
     }
 
+    /**
+     * Word-wraps legacy-formatted text into lines of at most the given visible length,
+     * re-applying color, hex, and format codes at each break the way the vanilla client would.
+     *
+     * @param text the legacy-formatted text to wrap
+     * @param maxLineLength the maximum visible character count per line
+     * @return the wrapped lines, including their color prefixes
+     */
     public static List<String> splitStringIntoLines(String text, int maxLineLength) {
         final String HEX_COLOR_CODE_REGEX = "(§x§.§.§.§.§.§.)"; // Hex code format using mc color codes
         final String COLOR_CODE_REGEX = "([&§][0-9A-FK-ORa-fk-or])";

@@ -25,6 +25,7 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.logging.Level;
 
 public class CommandHandler extends BukkitCommand {
 
@@ -37,7 +38,7 @@ public class CommandHandler extends BukkitCommand {
         try {
             register();
         } catch (Exception e){
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to register command " + name, e);
         }
     }
 

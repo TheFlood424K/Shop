@@ -118,7 +118,6 @@ public abstract class BaseMockBukkitTest {
                 attempts++;
             }
         }
-        System.out.println("ticks: " + attempts + ", message: `" + nextMessage + "`");
         return nextMessage;
     }
 

@@ -430,7 +430,7 @@ public class ShopRevancedHandler {
                 
             } catch (Exception e) {
                 plugin.getLogger().warning("Error processing ShopRevanced displays for player " + player.getName());
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING, "Error processing ShopRevanced displays for player " + player.getName(), e);
             } finally {
                 // Always ensure player is removed from processing list
                 playersProcessingShopDisplays.remove(player.getUniqueId());
@@ -1122,7 +1122,7 @@ public class ShopRevancedHandler {
                 }
                 catch (Exception e) {
                     ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage());
-                    e.printStackTrace();
+                    plugin.getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + ")", e);
                 }
             }
             if(convertLegacySaves)
@@ -1246,7 +1246,9 @@ public class ShopRevancedHandler {
 
                         numShopsLoaded++;
                         playerLoadedShops++;
-                    } catch (NullPointerException e) {e.printStackTrace();}
+                    } catch (NullPointerException e) {
+                        plugin.getLogger().log(Level.WARNING, "Error loading ShopRevanced #" + shopNumber + " for owner '" + shopOwner + "' from config", e);
+                    }
                 }
             }
             String ownerName = shopOwner.equals("admin") ? "admin" : plugin.getServer().getOfflinePlayer(UUID.fromString(shopOwner)).getName();

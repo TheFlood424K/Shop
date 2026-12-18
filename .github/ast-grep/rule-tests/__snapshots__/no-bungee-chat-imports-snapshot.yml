@@ -1,5 +1,11 @@
 id: no-bungee-chat-imports
 snapshots:
+  "class T {\n  net.md_5.bungee.api.chat.TextComponent component;\n}\n":
+    labels:
+    - source: net.md_5.bungee.api.chat.TextComponent
+      style: primary
+      start: 12
+      end: 50
   "import net.md_5.bungee.api.ChatColor;\nclass T {}\n":
     labels:
     - source: import net.md_5.bungee.api.ChatColor;

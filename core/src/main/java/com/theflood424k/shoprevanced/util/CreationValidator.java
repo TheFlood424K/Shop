@@ -7,6 +7,8 @@ import com.theflood424k.shoprevanced.shop.ShopType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.logging.Level;
+
 /**
  * Validates whether a shop can be created or initialized by a player.
  * Handles permission checks, world blacklist, region restrictions,
@@ -60,7 +62,7 @@ public class CreationValidator {
                 canCreateShopInRegion = WorldGuardHook.canCreateShop(player, chest.getLocation());
             }
         } catch (NoClassDefFoundError e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to check WorldGuard region restrictions for shop creation", e);
         }
 
         try {
@@ -68,7 +70,7 @@ public class CreationValidator {
                 canCreateShopInRegion = TownyHook.canCreateShop(player, chest.getLocation());
             }
         } catch (NoClassDefFoundError e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to check Towny region restrictions for shop creation", e);
         }
 
         if (!canCreateShopInRegion) {

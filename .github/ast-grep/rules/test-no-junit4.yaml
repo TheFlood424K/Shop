@@ -1,0 +1,12 @@
+# Guard test code: the project standardized on JUnit 5
+# (org.junit.jupiter.api). Reintroducing JUnit 4 types breaks the suite.
+# Scoped to test code (core/src/test/java/**); CI scan paths enforce it.
+id: test-no-junit4
+language: java
+severity: error
+message: "Do not import JUnit 4 types (org.junit.Test, org.junit.Assert, org.junit.runner.*); use JUnit 5 (org.junit.jupiter.api) instead."
+# Flags import statements only; fully-qualified @org.junit.Test usage slips
+# through (documented limitation in CONTRIBUTING.md / wiki/ast-grep.md).
+rule:
+  kind: import_declaration
+  regex: ^import\s+(static\s+)?org\.junit\.(Test|Assert|runner\.)\b

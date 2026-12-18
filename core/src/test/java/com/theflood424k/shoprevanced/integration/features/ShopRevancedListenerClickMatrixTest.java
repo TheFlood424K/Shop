@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.integration.features;
 
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import com.theflood424k.shoprevanced.util.InventoryUtils;
 import com.theflood424k.shoprevanced.util.ShopClickType;
 import org.bukkit.Location;
@@ -51,7 +52,7 @@ public class ShopRevancedListenerClickMatrixTest extends BaseMockBukkitTest {
     }
 
     private AbstractShop createInitializedShopAt(Location chestLoc) {
-        return ShopCreationChestTest.createShop(server, getPlugin(), owner, world, chestLoc, new ItemStack(Material.DIRT), "sell", 8, "1");
+        return ShopCreationFlowTestUtil.createShop(server, getPlugin(), owner, world, chestLoc, new ItemStack(Material.DIRT), "sell", 8, "1");
     }
 
     private AbstractShop spyAndReplace(AbstractShop real) {

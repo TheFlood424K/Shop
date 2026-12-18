@@ -14,6 +14,13 @@ import org.bukkit.inventory.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 
+/**
+ * One attempted exchange between a player and a shop. Determines who buys and who sells for the shop type
+ * (including combo, barter, and gamble special cases), negotiates how much can actually be traded, verifies
+ * funds, stock, inventory space, and third-party cancellation, then executes the swap with step-by-step
+ * rollback of funds and items if a later step fails. The shop's reentrancy guard is owned by
+ * {@code TransactionHandler}, which marks this instance as the guard owner via {@code setGuardOwner}.
+ */
 public class Transaction {
     private Player player;
     private AbstractShop shop;
@@ -42,6 +49,16 @@ public class Transaction {
     // The amount of the item being sold in the tx, might be a higher or lower quantity than originalAmountBeingSold
     private int amountBeingSold;
 
+    /**
+     * Builds the transaction for the acting player and shop, assigning the buyer and seller parties per shop type:
+     * combo shops price the player's side with the type-specific buy/sell price, gamble shops roll their item
+     * immediately, and barter shops pay with the shop's secondary item. Snapshots the original price and amount
+     * so later negotiation can be reported against them.
+     *
+     * @param player the player performing the transaction
+     * @param shop the shop being traded with
+     * @param transactionType the type of transaction requested
+     */
     public Transaction(Player player, AbstractShop shop, ShopType transactionType) {
         this.error = null;
 
@@ -101,11 +118,22 @@ public class Transaction {
         this.originalAmountBeingSold = this.amountBeingSold;
     }
 
+    /**
+     * Negotiates without a requested quantity, letting the price negotiator settle on the maximum amount
+     * the buyer can afford and the seller can supply.
+     */
     public void negotiatePurchase() {
         this.negotiatePurchase(-1);
     }
 
     // Calculate the maximum amount the transaction can spend/purchase
+    /**
+     * Recomputes the transactable amount and total price through {@link PriceNegotiator}, based on the buyer's
+     * funds, the seller's stock, and the plugin's partial-sale and fractional-currency settings. Gamble shops
+     * are skipped (their amount is fixed) and free shops keep a zero price with the shop's full amount.
+     *
+     * @param desiredAmount the quantity the player asked for, or a negative value to negotiate the maximum possible
+     */
     public void negotiatePurchase(int desiredAmount) {
         // Don't perform this processing if we are a gamble ShopRevanced!
         if (shop.getType() == ShopType.GAMBLE) { return; }
@@ -143,6 +171,14 @@ public class Transaction {
         public void setGuardOwner(boolean guardOwner) { this.guardOwner = guardOwner; }
 
         // Verify there are no errors with the transaction, note, you must run negotiatePurchase before verifying!
+        /**
+         * Runs every pre-trade check and settles the transaction's error state: the shop's reentrancy guard
+         * (non-owner transactions are cancelled while the guard is held), buyer funds, seller stock, inventory
+         * space on both sides, sanity of the negotiated values, and cancellation by other plugins via
+         * {@link PlayerExchangeShopEvent}. Must be called after {@link #negotiatePurchase(int)}.
+         *
+         * @return the resulting {@link TransactionError} — {@code NONE} when the transaction may proceed
+         */
     public TransactionError verify() {
         // Check if the transaction has already been cancelled
         if (this.error == TransactionError.CANCELLED) { return this.error; }
@@ -217,6 +253,14 @@ public class Transaction {
         return this.setError(TransactionError.NONE);
     }
 
+    /**
+     * Verifies the transaction and, on success, performs the swap: buyer pays, seller is paid, seller's item
+     * is deducted, and the buyer receives it — with each completed step rolled back if a later step fails.
+     * Gamble shops instead shuffle their displayed item and finish; other shops refresh their sign stock.
+     * Does not touch the shop's reentrancy guard, which is owned by {@code TransactionHandler}.
+     *
+     * @return {@code NONE} on success, otherwise the {@link TransactionError} that aborted the transaction
+     */
     public TransactionError execute() {
         // Check to see if we had any errors, you must do this before performing the transaction!
         // NOTE: the shop's reentrancy guard flag (shop.setPerformingTransaction) is owned solely by
@@ -277,6 +321,13 @@ public class Transaction {
     }
 
     // Logs a warning if the refund itself partially fails.
+    /**
+     * Refunds currency to a party after a failed execution step, logging a warning if the refund
+     * cannot be deposited (for example because their inventory is full).
+     *
+     * @param party the party to refund
+     * @param amount the currency amount to refund
+     */
     private void rollbackFunds(TransactionParty party, double amount) {
         boolean refunded = party.depositFunds(amount);
         if (!refunded) {
@@ -287,6 +338,13 @@ public class Transaction {
 
     // Attempt to take funds back from a party (reverse a deposit). Used for rollback on partial failure.
     // Logs a warning if the recovery itself partially fails.
+    /**
+     * Takes currency back from a party to reverse an earlier deposit during rollback, logging a warning
+     * if the funds cannot be recovered.
+     *
+     * @param party the party to recover currency from
+     * @param amount the currency amount to recover
+     */
     private void recoverFunds(TransactionParty party, double amount) {
         boolean recovered = party.deductFunds(amount);
         if (!recovered) {
@@ -295,37 +353,64 @@ public class Transaction {
         }
     }
 
+    /**
+     * @return the player performing this transaction
+     */
     public Player getPlayer() {
         return player;
     }
 
+    /**
+     * @return the shop this transaction trades with
+     */
     public AbstractShop getShop() {
         return shop;
     }
 
+    /**
+     * @return the transaction type this transaction was constructed with
+     */
     public ShopType getType() {
         return transactionType;
     }
 
+    /**
+     * @return a defensive clone of the item being sold, sized to the negotiated amount
+     */
     public ItemStack getItemStack() {
         ItemStack item = this.itemBeingSold.clone();
         item.setAmount(this.amountBeingSold);
         return item;
     }
 
+    /**
+     * @return the amount of the item being sold after negotiation
+     */
     public int getAmount() {
         return this.amountBeingSold;
     }
 
+    /**
+     * @return the transaction's current error state, or {@code null} before verification runs
+     */
     public TransactionError getError(){
         return error;
     }
 
+    /**
+     * @return the total price after negotiation (the barter quantity for barter shops)
+     */
     public double getPrice(){
         return price;
     }
 
     // Gets a Map of both items in the transaction, for logging purposes
+    /**
+     * Builds a log-friendly map of everything this transaction exchanges: the traded item keyed to its
+     * negotiated amount, plus the shop's secondary (barter/currency) item keyed to the price when one exists.
+     *
+     * @return map of exchanged item to quantity (or price for the barter item)
+     */
     public Map<ItemStack, Integer> getItems() {
         Map<ItemStack, Integer> items = new HashMap<>();
         items.put(this.itemBeingSold, this.amountBeingSold);
@@ -333,12 +418,26 @@ public class Transaction {
         return items;
     }
 
+    /**
+     * Records the transaction's error state and reports it to the debug bridge. Returns the same error so
+     * callers can write {@code return setError(...)} directly.
+     *
+     * @param error the error to record
+     * @return the error that was just set
+     */
     public TransactionError setError(TransactionError error){
         DebugBridge.get().transactionDiagnostics().onError(error);
         this.error = error;
         return this.error;
     }
 
+    /**
+     * Renders the transaction for debugging: type, negotiated price and amount, item, buyer/seller parties,
+     * player, and shop. The original price and amount are included only when negotiation changed them
+     * (partial sales or stack-size adjustments).
+     *
+     * @return a debug representation of this transaction
+     */
     @Override
     public String toString() {
         return "Transaction{" +

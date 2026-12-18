@@ -3,6 +3,7 @@ package com.theflood424k.shoprevanced.integration.features;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -40,7 +41,7 @@ public class EfficientChunkLoadTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create a valid ShopRevanced via chest flow
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 100, 65, 100), new ItemStack(Material.DIRT), "sell", 8, "1"
         );
@@ -66,7 +67,7 @@ public class EfficientChunkLoadTest extends BaseMockBukkitTest {
         WorldMock world = addSimpleWorldPatched("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 104, 65, 100), new ItemStack(Material.DIRT), "sell", 8, "1"
         );
@@ -91,7 +92,7 @@ public class EfficientChunkLoadTest extends BaseMockBukkitTest {
         WorldMock world = addSimpleWorldPatched("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 108, 65, 100), new ItemStack(Material.DIRT), "sell", 8, "1"
         );
@@ -129,7 +130,7 @@ public class EfficientChunkLoadTest extends BaseMockBukkitTest {
         WorldMock world = addSimpleWorldPatched("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 112, 65, 100), new ItemStack(Material.DIRT), "sell", 8, "1"
         );

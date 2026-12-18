@@ -91,6 +91,11 @@ jobs:
           chmod +x ./scripts/install-blockprot-api.sh
           ./scripts/install-blockprot-api.sh || true
 
+      - name: Install Towny API (CI fallback)
+        run: |
+          chmod +x ./scripts/install-towny-api.sh
+          ./scripts/install-towny-api.sh || true
+
       - name: Clean failed Maven caches
         run: |
           find ~/.m2/repository -name "*.lastUpdated" -delete
@@ -118,7 +123,13 @@ jobs:
         if: always() && steps.astgrep-test.outcome == 'success'
         run: |
           code=0
-          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short core/src > /tmp/ast-grep-report.txt 2>&1 || code=$?
+          # Scan production + debug sources; include integration-test sources
+          # when present, otherwise skip gracefully.
+          PATHS="core/src debug/src"
+          [ -d core/src/it/java ] && PATHS="$PATHS core/src/it/java"
+          # Exit code is captured instead of failing here so the PR report is
+          # posted even when error-severity findings exist.
+          ast-grep scan --config .github/ast-grep/config.yaml --min-severity warning --report-style short $PATHS > /tmp/ast-grep-report.txt 2>&1 || code=$?
           echo "exitcode=$code" >> "$GITHUB_OUTPUT"
           cat /tmp/ast-grep-report.txt
 

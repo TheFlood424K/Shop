@@ -18,10 +18,10 @@
         <!-- Minecraft 26.2 Server APIs (paper.version inherited from root) -->
         <gson.version>2.15.0</gson.version>
         <annotations.version>26.1.0</annotations.version>
-        <guava.version>33.6.0-jre</guava.version>
-        <snakeyaml.version>2.2</snakeyaml.version>
+        <guava.version>33.8.0-jre</guava.version>
+        <snakeyaml.version>2.7</snakeyaml.version>
         <!-- Mirrors the slf4j-api version paper-api exposes to plugins. -->
-        <slf4j.api.version>2.0.17</slf4j.api.version>
+        <slf4j.api.version>2.0.20</slf4j.api.version>
 
         <!-- Shaded Runtime Libraries -->
         <hikari.version>7.1.0</hikari.version>
@@ -33,7 +33,7 @@
         <adventure.bom.version>5.2.0</adventure.bom.version>
         <plotsquared.version>7.6.1</plotsquared.version>
         <vaultunlocked.version>2.20.3</vaultunlocked.version>
-        <griefprevention3d.version>19.1.0</griefprevention3d.version>
+        <griefprevention3d.version>19.2.7</griefprevention3d.version>
         <geyser.api.version>2.11.2-SNAPSHOT</geyser.api.version>
         <floodgate.api.version>2.2.5-SNAPSHOT</floodgate.api.version>
         <worldguard.version>7.0.21</worldguard.version>
@@ -41,14 +41,14 @@
         <towny.version>0.103.2.16</towny.version>
         <lwc.version>2.5.0</lwc.version>
         <bolt.version>1.2.86</bolt.version>
-        <blockprot.version>1.2.6</blockprot.version>
+        <blockprot.version>1.2.7</blockprot.version>
         <dynmap.version>3.6</dynmap.version>
-        <bluemap.version>2.8.2</bluemap.version>
+        <bluemap.version>2.8.3</bluemap.version>
         <bentobox.version>2.7.0</bentobox.version>
         <arm.version>3.5.4</arm.version>
 
         <!-- Testing (JUnit 6 + MockBukkit for MC 26.2) -->
-        <mockbukkit.version>4.124.0</mockbukkit.version>
+        <mockbukkit.version>4.131.0</mockbukkit.version>
         <!-- Test-only SLF4J provider; the API itself is server-provided (see slf4j.api.version). -->
         <slf4j.version>2.0.20</slf4j.version>
         <json-simple.version>1.1.1</json-simple.version>
@@ -552,6 +552,257 @@
                                 <goals>
                                     <goal>report</goal>
                                 </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Real-server integration tests. Inactive unless explicitly selected with -Pit,
+            so the default build resolves no integration-test toolkit and compiles no ITs.
+        -->
+        <profile>
+            <id>it</id>
+            <properties>
+                <!-- Paper server builds used by the integration-test harness. -->
+                <shop.it.paper.version>26.3.build.253-stable</shop.it.paper.version>
+                <shop.it.paper.baseline.version>26.2.build.135-stable</shop.it.paper.baseline.version>
+                <!-- Shared server JAR cache; documented hook, harmless while unused. -->
+                <shop.it.server.cache>${user.home}/.cache/shop-it/servers</shop.it.server.cache>
+                <!-- Records the orchestrator-approved EULA acceptance for managed test servers
+                     (Minecraft EULA, https://aka.ms/MinecraftEULA); flip to false to refuse booting managed servers. -->
+                <shop.it.accept.eula>true</shop.it.accept.eula>
+            </properties>
+            <dependencies>
+                <!--
+                    JUnit Platform toolkit for real-server ITs (Kotlin stdlib arrives transitively).
+                    New-test-framework manifest change; justification is documented in the PR.
+                -->
+                <dependency>
+                    <groupId>lol.simeon</groupId>
+                    <artifactId>testify-junit</artifactId>
+                    <version>2.0.0</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <!-- Adds src/it/java as a test source root only under -Pit; IT sources are
+                         isolated from the default test root so the default build never compiles
+                         or resolves them. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>build-helper-maven-plugin</artifactId>
+                        <version>3.9.0</version>
+                        <executions>
+                            <execution>
+                                <id>add-it-test-source</id>
+                                <phase>generate-test-sources</phase>
+                                <goals>
+                                    <goal>add-test-source</goal>
+                                </goals>
+                                <configuration>
+                                    <sources>
+                                        <source>src/it/java</source>
+                                    </sources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <!-- Failsafe rides the surefire release train; ${surefire.plugin.version} is 3.6.1 (root pom). -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <version>${surefire.plugin.version}</version>
+                        <configuration>
+                            <includes>
+                                <include>**/*IT.java</include>
+                            </includes>
+                            <parallel>none</parallel>
+                            <forkCount>1</forkCount>
+                            <reuseForks>true</reuseForks>
+                            <systemPropertyVariables>
+                                <shop.it.plugin.jar>${project.build.directory}/${project.build.finalName}.jar</shop.it.plugin.jar>
+                                <shop.it.accept.eula>${shop.it.accept.eula}</shop.it.accept.eula>
+                            </systemPropertyVariables>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Real-server Folia stress tier. Inactive unless explicitly selected with -Pstress, so
+            the default build never invokes mcstage. Runs the cached mcstage CLI against a Folia
+            26.2 scenario that boots the real Folia server with the Shop Folia distribution jar
+            installed, injects synthetic multi-region lag, and asserts on stall budgets and region
+            recovery. Complements (does not replace) the -Pit Testify smoke tier.
+        -->
+        <profile>
+            <id>stress</id>
+            <properties>
+                <!-- Cached mcstage CLI (built from source); overridable for CI. -->
+                <shop.stress.mcstage.jar>${user.home}/.cache/shop-it/bin/mcstage-0.56.0.jar</shop.stress.mcstage.jar>
+                <!-- exec-maven-plugin pinned here (parent does not manage it) to keep the stress tier self-contained. -->
+                <exec.plugin.version>3.8.0</exec.plugin.version>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- exec:exec fails the Maven build on any non-zero mcstage exit
+                         (1 = scenario failure, 2 = setup error); no successCodes relaxation. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>mcstage-folia-stress</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <!-- Core module dir: the scenario's ../target/dist-folia plugin
+                                         glob resolves against the process working directory. -->
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.stress.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/folia-stress.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/folia-stress.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Real-server platform smoke tier. Inactive unless explicitly selected with
+            -Pplatform-smoke, so the default build never invokes mcstage. Each execution boots the
+            real server (Paper 26.2, Paper 26.3, Folia 26.3) with the matching Shop distribution
+            jar installed and verifies plugin enable plus one console round-trip. Cheap smoke
+            complement to the -Pstress Folia lag/stall tier and the -Pit Testify smoke tier;
+            scenarios live in src/it/mcstage/*-smoke.yml. Runs sequentially in declaration order.
+        -->
+        <profile>
+            <id>platform-smoke</id>
+            <properties>
+                <!-- Cached mcstage CLI (built from source); overridable for CI. -->
+                <shop.smoke.mcstage.jar>${user.home}/.cache/shop-it/bin/mcstage-0.56.0.jar</shop.smoke.mcstage.jar>
+                <!-- exec-maven-plugin pinned here (parent does not manage it) to keep the smoke tier self-contained.
+                     Same value as -Pstress; duplicate definitions across both opt-in profiles are harmless. -->
+                <exec.plugin.version>3.8.0</exec.plugin.version>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- exec:exec fails the Maven build on any non-zero mcstage exit
+                         (1 = scenario failure, 2 = setup error); no successCodes relaxation. -->
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <version>${exec.plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>mcstage-paper-26.2-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <!-- Core module dir: the scenarios' ../target plugin
+                                         globs resolve against the process working directory. -->
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/paper-26.2-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <!-- Separate work directory per scenario so parallel CI stages
+                                             or partial reruns cannot collide. -->
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-paper-26.2</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/paper-26.2-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>mcstage-paper-26.3-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/paper-26.3-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-paper-26.3</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/paper-26.3-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>mcstage-folia-26.3-smoke</id>
+                                <phase>integration-test</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <executable>java</executable>
+                                    <workingDirectory>${project.basedir}</workingDirectory>
+                                    <arguments>
+                                        <argument>-jar</argument>
+                                        <argument>${shop.smoke.mcstage.jar}</argument>
+                                        <argument>test</argument>
+                                        <argument>src/it/mcstage/folia-26.3-smoke.yml</argument>
+                                        <argument>--accept-eula</argument>
+                                        <argument>--clean</argument>
+                                        <argument>--work</argument>
+                                        <argument>target/mcstage-work-folia-26.3</argument>
+                                        <argument>--format</argument>
+                                        <argument>junit</argument>
+                                        <argument>-o</argument>
+                                        <argument>target/mcstage-reports/folia-26.3-smoke.xml</argument>
+                                    </arguments>
+                                </configuration>
                             </execution>
                         </executions>
                     </plugin>

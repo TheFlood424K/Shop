@@ -9,9 +9,12 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Mockito;
 
+import java.io.File;
 import java.lang.reflect.Field;
+import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,9 +26,13 @@ class ShopItemListManagerTest {
     private ShopItemListManager manager;
     private Field itemListItemsField;
 
+    @TempDir
+    Path tempDir;
+
     @BeforeEach
     void setUp() throws Exception {
         plugin = Mockito.mock(ShopRevanced.class);
+        when(plugin.getDataFolder()).thenReturn(tempDir.toFile());
         manager = new ShopItemListManager(plugin);
         itemListItemsField = ShopItemListManager.class.getDeclaredField("itemListItems");
         itemListItemsField.setAccessible(true);

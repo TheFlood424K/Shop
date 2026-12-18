@@ -37,7 +37,22 @@ import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import java.io.File;
 import java.io.IOException;
 import java.util.*;
+import java.util.logging.Level;
 
+/**
+ * Main plugin class for ShopRevanced, a chest-based shop plugin for Paper, DivineMC,
+ * and Folia servers.
+ *
+ * <p>This class is the integration hub: {@link #onLoad()} loads configuration, and
+ * {@link #onEnable()} wires the event listeners, transaction handler, shop persistence,
+ * GUI, transaction logging, commands, bStats metrics, and every optional soft integration
+ * (WorldGuard, Towny, BlueMap/Dynmap, trust plugins, Geyser) that is detected at runtime
+ * and tolerates absence. Parsed configuration values are cached here and exposed to the
+ * rest of the plugin through the accessors below.</p>
+ *
+ * <p>Folia-compatible: scheduled work runs through {@link #getFoliaLib()} region- or
+ * entity-owned scheduling instead of the global Bukkit scheduler.</p>
+ */
 public class ShopRevanced extends JavaPlugin {
 
     private static ShopRevanced plugin;
@@ -146,6 +161,12 @@ public class ShopRevanced extends JavaPlugin {
     private NamespacedKey signLocationNameSpacedKey;
     private NamespacedKey playerUUIDNameSpacedKey;
 
+    /**
+     * Returns the singleton plugin instance, or {@code null} before {@link #onEnable()}
+     * assigns it.
+     *
+     * @return the active {@code ShopRevanced} instance
+     */
     public static ShopRevanced getPlugin() {
         return plugin;
     }
@@ -153,17 +174,45 @@ public class ShopRevanced extends JavaPlugin {
     public static boolean loggedDisplayDisabledWarning = false;
 
     // Return the custom ShopRevancedLogger so that we can log at higher levels.
+    /**
+     * Returns the plugin's {@link ShopRevancedLogger}, which adds configurable log
+     * levels, optional color, and notice/helpful output on top of the standard plugin
+     * logger.
+     *
+     * @return the shared ShopRevanced logger
+     */
     @Override
     public ShopRevancedLogger getLogger() { return logger; }
 
+    /**
+     * Returns the configuration manager created in {@link #onLoad()}, which owns parsing,
+     * migration, and validation of the plugin's YAML configuration files.
+     *
+     * @return the shared {@link ConfigManager}, or {@code null} before loading
+     */
     public ConfigManager getConfigManager() { return configManager; }
 
+    /**
+     * Creates the {@link ConfigManager} and loads all configuration files before the
+     * plugin enables.
+     */
     @Override
     public void onLoad(){
         configManager = new ConfigManager(this);
         configManager.loadConfigs();
     }
 
+    /**
+     * Enables the plugin. Copies default config files on first run, applies legacy config
+     * migrations, fails fast when {@link ConfigValidator} rejects the configuration,
+     * instantiates and registers all listeners and commands, sets up the item or
+     * VaultUnlocked economy, initializes the {@link IntegrationManager} soft integrations,
+     * starts bStats metrics and the repeating display task, and optionally checks for
+     * updates.
+     *
+     * <p>Disables the plugin and returns early when configuration validation or economy
+     * setup fails.</p>
+     */
     @Override
     public void onEnable() {
         plugin = this;
@@ -227,31 +276,32 @@ public class ShopRevanced extends JavaPlugin {
 
             ConfigUpdater.update(plugin, "config.yml", configFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: config.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "chatConfig.yml", chatConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: chatConfig.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "signConfig.yml", signConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: signConfig.yml", e);
         }
 
         try {
             ConfigUpdater.update(plugin, "displayConfig.yml", displayConfigFile, new ArrayList<>());
         } catch (IOException e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error updating config file: displayConfig.yml", e);
         }
 
         configManager.reloadConfig();
 
         // Fail-fast validation of configuration values before integrations/economy setup.
         try {
+            /** Fail-fast validation: an invalid config disables the plugin before integrations and economy are set up. */
             new ConfigValidator().validate(configManager, configManager.getEconomy());
         } catch (IllegalStateException e) {
             this.getLogger().severe("Invalid configuration: " + e.getMessage());
@@ -281,6 +331,7 @@ public class ShopRevanced extends JavaPlugin {
         shopProtectionListener = new ShopProtectionListener(this, shopCreationProcessManager);
 
         // Load ShopRevancedMessage by initializing it once
+        /** Initializes the {@code ShopRevancedMessage} message/formatting model before listeners and handlers are wired. */
         new ShopRevancedMessage(this);
         itemNameUtil = new ItemNameUtil();
 
@@ -432,9 +483,11 @@ public class ShopRevanced extends JavaPlugin {
         }
 
         // Load CommandHandler by initializing it once
+        /** Registers the base {@code /ShopRevanced} command together with its configured alias. */
         new CommandHandler(this, null, commandAlias, "Base command for the ShopRevanced plugin", "/ShopRevanced", new ArrayList(Arrays.asList(commandAlias)));
 
         // Load TransactionCommandHandler for transaction lookup
+        /** Registers the transaction lookup command used to inspect transaction diagnostics. */
         new TransactionCommandHandler(this);
 
         guiHandler = new ShopRevancedGuiHandler(plugin);
@@ -619,10 +672,16 @@ public class ShopRevanced extends JavaPlugin {
         this.getLogger().info("Enabled ShopRevanced " + this.getDescription().getVersion());
 
         if(checkUpdates){
+            /** Notifies the console when a newer plugin release is available. */
             new UpdateChecker(this).checkForUpdate();
         }
     }
 
+    /**
+     * Disables the plugin: cancels all FoliaLib scheduled tasks, saves all shops and the
+     * player name cache, and shuts down transaction logging, bStats metrics, and every
+     * optional integration.
+     */
     @Override
     public void onDisable(){
         // Cancel all FoliaLib scheduled tasks
@@ -646,6 +705,11 @@ public class ShopRevanced extends JavaPlugin {
         this.getLogger().info("Disabled ShopRevanced " + this.getDescription().getVersion());
     }
 
+    /**
+     * Reloads the plugin by unregistering all event listeners, removing every shop
+     * display, and running a full {@link #onDisable()} / {@link #onEnable()} cycle so
+     * configuration changes take effect.
+     */
     public void reload(){
         this.getLogger().info("Reloading ShopRevanced " + this.getDescription().getVersion());
 
@@ -666,6 +730,13 @@ public class ShopRevanced extends JavaPlugin {
         onEnable();
     }
 
+    /**
+     * Hooks the VaultUnlocked economy by resolving its registered {@link Economy} service
+     * provider and caching it for {@link #getEconomy()}.
+     *
+     * @return {@code true} when VaultUnlocked is installed and an economy provider was
+     *         resolved
+     */
     private boolean setupEconomy() {
         if (getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
             return false;
@@ -679,74 +750,184 @@ public class ShopRevanced extends JavaPlugin {
         return econ != null;
     }
 
+    /**
+     * Returns the core shop interaction listener handling shop opening, transactions,
+     * teleports, explosions, and offline-transaction tracking.
+     *
+     * @return the registered {@link ShopRevancedListener}
+     */
     public ShopRevancedListener getShopRevancedListener() {
         return shopRevancedListener;
     }
 
+    /**
+     * Returns the display listener that maintains shop display entities and streams them
+     * to nearby players, including the repeating processing task started in
+     * {@link #onEnable()}.
+     *
+     * @return the registered {@link DisplayListener}
+     */
     public DisplayListener getDisplayListener() {
         return displayListener;
     }
 
+    /**
+     * Returns the misc listener covering remaining shop world events such as bucket
+     * emptying near shops, breaking blocks under shops, and shop container expansion.
+     *
+     * @return the registered {@link MiscListener}
+     */
     public MiscListener getMiscListener(){
         return miscListener;
     }
 
+    /**
+     * Returns the creative selection listener that lets creative players pick an item
+     * from the hotbar as the shop item when {@link #allowCreativeSelection()} is enabled,
+     * and guards that selection against mode, inventory, and movement changes.
+     *
+     * @return the registered {@link CreativeSelectionListener}
+     */
     public CreativeSelectionListener getCreativeSelectionListener() {
         return creativeSelectionListener;
     }
 
+    /**
+     * Returns the split-out listener that cancels bucket emptying onto shop signs,
+     * containers, and display items.
+     *
+     * @return the registered {@link BucketEmptyListener}
+     */
     public BucketEmptyListener getBucketEmptyListener() {
         return bucketEmptyListener;
     }
 
+    /**
+     * Returns the thread-safe manager tracking each player's in-progress shop creation
+     * process until it completes or expires.
+     *
+     * @return the shared {@link ShopCreationProcessManager}
+     */
     public ShopCreationProcessManager getShopCreationProcessManager() {
         return shopCreationProcessManager;
     }
 
+    /**
+     * Returns the listener that starts sign-based and chat-based shop creation flows and
+     * hands them to {@link #getShopCreationProcessManager()}.
+     *
+     * @return the registered {@link ShopCreationListener}
+     */
     public ShopCreationListener getShopCreationListener() {
         return shopCreationListener;
     }
 
+    /**
+     * Returns the listener that protects existing shops from breakage of the shop block,
+     * the block underneath it, and unwanted expansion.
+     *
+     * @return the registered {@link ShopProtectionListener}
+     */
     public ShopProtectionListener getShopProtectionListener() {
         return shopProtectionListener;
     }
 
+    /**
+     * Returns the BlueMap hook listener that keeps shop POI markers in sync with
+     * BlueMap, delegating to the {@link IntegrationManager}.
+     *
+     * @return the {@link BluemapHookListener}, or {@code null} before integrations are
+     *         initialized or when BlueMap is absent
+     */
     public BluemapHookListener getBluemapHookListener() {
         return integrationManager != null ? integrationManager.getBluemapHookListener() : null;
     }
 
+    /**
+     * Returns the {@link TransactionHandler} that executes shop transactions from click
+     * events, despite the legacy "helper" name.
+     *
+     * @return the shared transaction handler
+     */
     public TransactionHandler getTransactionHelper() {
         return transactionHandler;
     }
 
+    /**
+     * Returns the shop handler that owns shop lookup, persistence, and display
+     * bookkeeping for every loaded shop.
+     *
+     * @return the shared {@link ShopRevancedHandler}
+     */
     public ShopRevancedHandler getShopRevancedHandler() {
         return shopRevancedHandler;
     }
 
+    /**
+     * Returns the search service that filters loaded shops by item and other criteria
+     * for GUI and command queries.
+     *
+     * @return the shared {@link ShopSearchService}
+     */
     public ShopSearchService getShopSearchService() {
         return shopSearchService;
     }
 
+    /**
+     * Returns the GUI handler that builds and serves shop inventory menus, including
+     * icons, titles, and teleport actions.
+     *
+     * @return the shared {@link ShopRevancedGuiHandler}
+     */
     public ShopRevancedGuiHandler getGuiHandler(){
         return guiHandler;
     }
 
+    /**
+     * Returns whether permission checks are enforced; when disabled, every player may
+     * create and use shops by default.
+     *
+     * @return {@code true} when permissions are enabled
+     */
     public boolean usePerms() {
         return usePerms;
     }
 
+    /**
+     * Returns whether players may create shops by placing and filling a shop sign.
+     *
+     * @return {@code true} when sign-based creation is enabled
+     */
     public boolean getAllowCreationMethodSign(){
         return allowCreateMethodSign;
     }
 
+    /**
+     * Returns whether players may create shops by clicking the container directly and
+     * entering details in chat.
+     *
+     * @return {@code true} when chest-based creation is enabled
+     */
     public boolean getAllowCreationMethodChest(){
         return allowCreateMethodChest;
     }
 
+    /**
+     * Returns how many seconds a player has to complete a pending shop creation before
+     * the creation process expires.
+     *
+     * @return the shop creation timeout in seconds
+     */
     public int getShopCreationTimeout(){
         return shopCreationTimeout;
     }
 
+    /**
+     * Returns the configured currency type, such as {@link CurrencyType#VAULT} for the
+     * VaultUnlocked economy or {@link CurrencyType#ITEM} for a physical item currency.
+     *
+     * @return the active currency type
+     */
     public CurrencyType getCurrencyType() {
         return currencyType;
     }
@@ -756,102 +937,257 @@ public class ShopRevanced extends JavaPlugin {
         return integrationManager != null ? integrationManager.getWorldGuardConfig() : null;
     }
 
+    /**
+     * Returns whether WorldGuard is installed and its integration is enabled in the
+     * config, delegating to the {@link IntegrationManager}.
+     *
+     * @return {@code true} when WorldGuard region rules apply to shops
+     */
     public boolean worldGuardExists() {
         return integrationManager != null && integrationManager.worldGuardExists();
     }
 
+    /** Reports whether the WorldGuard soft integration is active; mirrors {@link #worldGuardExists()}. */
     public boolean isWorldGuardIntegrationEnabled() { return worldGuardExists(); }
+    /** Reports whether the LWC protection soft integration is enabled in the config. */
     public boolean isLwcIntegrationEnabled() { return lwcIntegrationEnabled; }
+    /** Reports whether the BentoBox island-protection soft integration is enabled in the config. */
     public boolean isBentoBoxIntegrationEnabled() { return bentoBoxIntegrationEnabled; }
+    /** Reports whether the AdvancedRegionMarket region soft integration is enabled in the config. */
     public boolean isAdvancedRegionMarketIntegrationEnabled() { return advancedRegionMarketIntegrationEnabled; }
+    /** Reports whether the PlotSquared plot-protection soft integration is enabled in the config. */
     public boolean isPlotSquaredIntegrationEnabled() { return plotSquaredIntegrationEnabled; }
+    /** Reports whether the Bolt lock-trust soft integration is enabled in the config. */
     public boolean isBoltTrustIntegrationEnabled() { return boltTrustIntegrationEnabled; }
+    /** Reports whether the BlockProt trust soft integration is enabled in the config. */
     public boolean isBlockProtTrustIntegrationEnabled() { return blockProtTrustIntegrationEnabled; }
+    /** Reports whether the CashierLock trust soft integration is enabled in the config. */
     public boolean isCashierLockTrustIntegrationEnabled() { return cashierLockTrustIntegrationEnabled; }
+    /** Reports whether the GriefPrevention claim-protection soft integration is enabled in the config. */
     public boolean isGriefPreventionIntegrationEnabled() { return griefPreventionIntegrationEnabled; }
+    /** Reports whether the Geyser/Floodgate Bedrock-player soft integration is enabled in the config. */
     public boolean isGeyserIntegrationEnabled() { return geyserIntegrationEnabled; }
+    /**
+     * Returns whether an Arclight hybrid (Forge + Bukkit) server was detected.
+     *
+     * <p>Detection state is tracked by the config and integration layers; this
+     * plugin-level flag is retained for compatibility and is not populated by the
+     * current startup flow.</p>
+     *
+     * @return {@code true} when Arclight was detected
+     */
     public boolean arclightExists() { return arclightExists; }
 
+    /**
+     * Returns whether the Towny integration hook is active, delegating to the
+     * {@link IntegrationManager}; {@code false} before integrations initialize.
+     *
+     * @return {@code true} when Towny town rules gate shop usage and creation
+     */
     public boolean hookTowny(){
         return integrationManager != null && integrationManager.hookTowny();
     }
 
+    /**
+     * Returns the plugin-level default {@link DisplayType} for new shop displays.
+     *
+     * <p>This legacy field-based accessor is not populated by the current startup flow;
+     * the parsed config value lives in {@link ConfigManager#getDisplayType()}.</p>
+     *
+     * @return the configured display type, or {@code null} when unset
+     */
     public DisplayType getDisplayType(){
         return displayType;
     }
 
+    /**
+     * Returns the plugin-level option controlling when shop display hover text is shown.
+     *
+     * <p>This legacy field-based accessor is not populated by the current startup flow;
+     * the parsed config value lives in {@link ConfigManager#getDisplayTagOption()}.</p>
+     *
+     * @return the configured display tag option, or {@code null} when unset
+     */
     public DisplayTagOption getDisplayTagOption(){
         return displayTagOption;
     }
 
+    /**
+     * Returns the plugin-level sequence of display types cycled by the
+     * {@link ShopAction#CYCLE_DISPLAY} action.
+     *
+     * <p>This legacy field-based accessor is not populated by the current startup flow;
+     * the parsed config value lives in {@link ConfigManager#getDisplayCycle()}.</p>
+     *
+     * @return the configured display cycle, or {@code null} when unset
+     */
     public DisplayType[] getDisplayCycle(){
         return displayCycle;
     }
 
+    /**
+     * Returns whether transactions only complete when item durability matches the shop's
+     * stored item.
+     *
+     * @return {@code true} when durability differences block transactions
+     */
     public boolean checkItemDurability(){
         return checkItemDurability;
     }
+    /**
+     * Returns whether anvil "repair cost" differences are ignored, so repaired or merged
+     * items still match the shop's stored item.
+     *
+     * @return {@code true} when repair cost metadata is ignored during item matching
+     */
     public boolean ignoreItemRepairCost(){
         return ignoreItemRepairCost;
     }
 
+    /**
+     * Returns whether creative players may pick an item from their hotbar to search for
+     * shops selling it.
+     *
+     * @return {@code true} when creative item selection is enabled
+     */
     public boolean allowCreativeSelection(){
         return allowCreativeSelection;
     }
 
+    /**
+     * Returns whether a shop's display is forced to {@link DisplayType#NONE} when its
+     * display entity cannot be spawned (for example when the space is blocked or
+     * protected).
+     *
+     * @return {@code true} when blocked displays fall back to no display
+     */
     public boolean forceDisplayToNoneIfBlocked() {
         return forceDisplayToNoneIfBlocked;
     }
 
+    /**
+     * Returns the light level emitted by shop display entities; {@code 0} keeps the
+     * natural light at the display's location.
+     *
+     * @return the display brightness override (0-15), or 0 for default lighting
+     */
     public int getDisplayLightLevel(){
         return displayLightLevel;
     }
 
+    /**
+     * Returns whether item frames used by shop displays render as glowing.
+     *
+     * @return {@code true} when display item frames glow
+     */
     public boolean getGlowingItemFrame(){
         return setGlowingItemFrame;
     }
 
+    /**
+     * Returns how many hours a shop owner may be offline before their shops are
+     * automatically deleted; {@code 0} disables automatic cleanup.
+     *
+     * @return the offline threshold in hours, or 0 when disabled
+     */
     public int getHoursOfflineToRemoveShops(){
         return hoursOfflineToRemoveShops;
     }
 
+    /**
+     * Returns whether transaction and interaction sound effects are played.
+     *
+     * @return {@code true} when shop sounds are enabled
+     */
     public boolean playSounds(){
         return playSounds;
     }
 
+    /**
+     * Returns whether particle effects accompany shop interactions.
+     *
+     * @return {@code true} when shop effects are enabled
+     */
     public boolean playEffects(){
         return playEffects;
     }
 
+    /**
+     * Returns whether shop sign text renders as glowing.
+     *
+     * @return {@code true} when glowing sign text is enabled
+     */
     public boolean getGlowingSignText(){
         return setGlowingSignText;
     }
 
+    /**
+     * Returns the enabled price suffixes as a value-ordered map of minimum amount to
+     * suffix label (for example {@code 1000.0 -> "k"}) used to abbreviate large prices.
+     *
+     * @return a navigable map from suffix threshold to suffix label
+     */
     public NavigableMap<Double, String> getPriceSuffixes(){
         return priceSuffixes;
     }
 
+    /**
+     * Returns the smallest price that receives suffix formatting (e.g. {@code 10000}
+     * renders as {@code 10k}); smaller prices render in full.
+     *
+     * @return the suffix formatting threshold, or {@code null} when unset
+     */
     public Double getPriceSuffixMinimumValue(){
         return priceSuffixMinimumValue;
     }
 
+    /**
+     * Returns whether the chest-based shop GUI is enabled for browsing and managing
+     * shops.
+     *
+     * @return {@code true} when the GUI is enabled
+     */
     public boolean useGUI(){
         return enableGUI;
     }
 
+    /**
+     * Returns the item used to represent gamble shops on signs and in GUI menus; set it
+     * with {@link #setGambleDisplayItem(ItemStack)}.
+     *
+     * @return the configured gamble display item
+     */
     public ItemStack getGambleDisplayItem(){
         return gambleDisplayItem;
     }
 
+    /**
+     * Returns the physical item used as currency when {@link #getCurrencyType()} is
+     * {@link CurrencyType#ITEM}.
+     *
+     * @return the item currency stack, or {@code null} when using a Vault-based economy
+     */
     public ItemStack getItemCurrency() {
         return itemCurrency;
     }
 
+    /**
+     * Returns whether shop owners receive notifications for transactions that occurred
+     * while they were offline; requires file or database transaction logging.
+     *
+     * @return {@code true} when offline purchase notifications are enabled
+     */
     public boolean offlinePurchaseNotificationsEnabled() {
         return offlinePurchaseNotificationsEnabled;
     }
 
     private Boolean isMockBukkit = null;
+    /**
+     * Returns whether the server is a MockBukkit test server, detected once from the
+     * server package name and cached.
+     *
+     * @return {@code true} when running under MockBukkit
+     */
     public boolean isMockBukkit() { 
         if (this.isMockBukkit == null) {
             this.isMockBukkit = plugin.getServer().getClass().getPackage().getName().contains("mockbukkit");
@@ -859,6 +1195,12 @@ public class ShopRevanced extends JavaPlugin {
         return this.isMockBukkit;
     }
 
+    /**
+     * Sets the item used as currency and persists it to {@code Data/itemCurrency.yml} so
+     * the choice survives restarts.
+     *
+     * @param itemCurrency the item stack to use as currency
+     */
     public void setItemCurrency(ItemStack itemCurrency){
         this.itemCurrency = itemCurrency;
 
@@ -869,10 +1211,17 @@ public class ShopRevanced extends JavaPlugin {
             currencyConfig.set("item", plugin.getItemCurrency());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error saving item currency to file: Data/itemCurrency.yml", e);
         }
     }
 
+    /**
+     * Sets the item displayed for gamble shops, persists it to
+     * {@code Data/gambleDisplayItem.yml}, and reloads the plugin so the change applies
+     * immediately.
+     *
+     * @param is the item stack to display for gamble shops
+     */
     public void setGambleDisplayItem(ItemStack is){
         this.gambleDisplayItem = is;
 
@@ -890,18 +1239,41 @@ public class ShopRevanced extends JavaPlugin {
 
             plugin.reload();
         } catch (Exception e) {
-            e.printStackTrace();
+            getLogger().log(Level.SEVERE, "Error saving gamble display item to file: Data/gambleDisplayItem.yml", e);
         }
     }
 
+    /**
+     * Returns the display name of the currency used when building price strings.
+     *
+     * @return the configured currency name
+     */
     public String getCurrencyName() {
         return currencyName;
     }
 
+    /**
+     * Returns the base command alias registered for the plugin in addition to
+     * {@code /ShopRevanced}.
+     *
+     * @return the configured command alias
+     */
     public String getCommandAlias(){
         return commandAlias;
     }
 
+    /**
+     * Formats a price with the configured currency template, substituting {@code [name]}
+     * and {@code [price]}; returns the free-price word when the price is zero.
+     *
+     * <p>Vault prices always use abbreviated formatting; for item currency,
+     * {@code pricePer} selects per-item formatting (fractional amounts allowed) over a
+     * whole-number total.</p>
+     *
+     * @param price    the price to format
+     * @param pricePer whether the price is a per-item price rather than a total
+     * @return the formatted price string
+     */
     public String getPriceString(double price, boolean pricePer){
         if(price == 0){
             return ShopRevancedMessage.getFreePriceWord();
@@ -927,6 +1299,15 @@ public class ShopRevanced extends JavaPlugin {
         return format;
     }
 
+    /**
+     * Formats a combo shop's buy and sell prices as a single {@code buy/sell} string
+     * using the same currency template as {@link #getPriceString(double, boolean)}.
+     *
+     * @param price     the buy price to format
+     * @param priceSell the sell price to format
+     * @param pricePer  whether the prices are per-item prices rather than totals
+     * @return the formatted {@code buy/sell} price string
+     */
     public String getPriceComboString(double price, double priceSell, boolean pricePer){
         if(price == 0){
             return ShopRevancedMessage.getFreePriceWord();
@@ -950,10 +1331,22 @@ public class ShopRevanced extends JavaPlugin {
         return format;
     }
 
+    /**
+     * Returns the percentage of each transaction collected as server tax.
+     *
+     * @return the transaction tax percentage (0-100)
+     */
     public double getTaxPercent(){
         return taxPercent;
     }
 
+    /**
+     * Returns the VaultUnlocked economy provider, attempting to hook it on first call via
+     * {@code setupEconomy()}.
+     *
+     * @return the economy provider, or {@code null} when item currency is in use or no
+     *         provider is registered
+     */
     public Economy getEconomy() {
 
         if (econ == null) {
@@ -963,88 +1356,217 @@ public class ShopRevanced extends JavaPlugin {
         return econ;
     }
 
+    /**
+     * Returns whether the currency supports fractional (decimal) amounts instead of only
+     * whole numbers.
+     *
+     * @return {@code true} when fractional currency amounts are allowed
+     */
     public boolean getAllowFractionalCurrency() { 
         return allowFractionalCurrency;
     }
 
+    /**
+     * Returns the container materials players are allowed to turn into shops.
+     *
+     * @return the list of enabled shop container materials
+     */
     public List<Material> getEnabledContainers(){
         return enabledContainers;
     }
 
+    /**
+     * Returns whether combo shop sign sides are swapped so the left side sells and the
+     * right side buys instead of the default arrangement.
+     *
+     * @return {@code true} when combo shops are inverted
+     */
     public boolean inverseComboShops(){
         return inverseComboShops;
     }
 
+    /**
+     * Returns the currency amount charged to create a shop.
+     *
+     * @return the shop creation cost
+     */
     public double getCreationCost(){
         return creationCost;
     }
 
+    /**
+     * Returns the currency amount charged to destroy a shop.
+     *
+     * @return the shop destruction cost
+     */
     public double getDestructionCost(){
         return destructionCost;
     }
 
+    /**
+     * Returns whether players must sneak to destroy a shop, guarding against accidental
+     * removals.
+     *
+     * @return {@code true} when sneaking is required to destroy shops
+     */
     public boolean getDestroyShopRequiresSneak(){
         return destroyShopRequiresSneak;
     }
 
+    /**
+     * Returns the currency amount charged to teleport to a shop via the GUI.
+     *
+     * @return the shop teleport cost
+     */
     public double getTeleportCost(){
         return teleportCost;
     }
 
+    /**
+     * Returns how long a player must wait between shop teleports.
+     *
+     * @return the teleport cooldown in seconds
+     */
     public double getTeleportCooldown(){
         return teleportCooldown;
     }
 
+    /**
+     * Returns whether the creation cost is refunded to the shop creator when the shop is
+     * destroyed.
+     *
+     * @return {@code true} when creation costs are returned on destruction
+     */
     public boolean returnCreationCost(){
         return returnCreationCost;
     }
 
+    /**
+     * Returns whether shops may complete partial sales at a prorated rate when stock,
+     * funds, or inventory space fall short of the full amount.
+     *
+     * @return {@code true} when partial sales are permitted
+     */
     public boolean getAllowPartialSales(){
         return allowPartialSales;
 
     }
 
+    /**
+     * Returns the shared utility that resolves item display names for signs, messages,
+     * and GUI menus.
+     *
+     * @return the shared {@link ItemNameUtil}
+     */
     public ItemNameUtil getItemNameUtil(){
         return itemNameUtil;
     }
 
+    /**
+     * Returns the creation utility that builds new shops from player input during the
+     * sign- and chat-based creation flows.
+     *
+     * @return the shared {@link ShopRevancedCreationUtil}
+     */
     public ShopRevancedCreationUtil getShopRevancedCreationUtil(){
         return shopRevancedCreationUtil;
     }
 
+    /**
+     * Returns the configured {@code itemList} mode restricting which items may be sold
+     * in shops: an allow list, a deny list, or {@link ItemListType#NONE} for no
+     * restriction.
+     *
+     * @return the configured item list type
+     */
     public ItemListType getItemListType(){
         return itemListType;
     }
 
+    /**
+     * Returns the names of worlds where creating shops is disallowed.
+     *
+     * @return the configured world blacklist
+     */
     public List<String> getWorldBlacklist(){
         return worldBlackList;
     }
 
+    /**
+     * Returns the shop action bound to a click type by the {@code actionMappings}
+     * config section.
+     *
+     * @param shopClickType the click type performed on a shop
+     * @return the mapped {@link ShopAction}, or {@code null} when the click type is
+     *         unmapped
+     */
     public ShopAction getShopAction(ShopClickType shopClickType){
         return clickTypeActionMap.get(shopClickType);
     }
 
+    /**
+     * Returns the legacy plugin-level namespaced key used to tag shop signs.
+     *
+     * <p>The populated key is owned by {@link ConfigManager}; this field-based accessor
+     * is retained for compatibility and may return {@code null}.</p>
+     *
+     * @return the shop sign namespaced key, or {@code null} when unset
+     */
     public NamespacedKey getSignLocationNameSpacedKey(){
         return signLocationNameSpacedKey;
     }
 
+    /**
+     * Returns the legacy plugin-level namespaced key used to tag entities with their
+     * owner's UUID.
+     *
+     * <p>The populated key is owned by {@link ConfigManager}; this field-based accessor
+     * is retained for compatibility and may return {@code null}.</p>
+     *
+     * @return the player UUID namespaced key, or {@code null} when unset
+     */
     public NamespacedKey getPlayerUUIDNameSpacedKey(){
         return playerUUIDNameSpacedKey;
     }
 
+    /**
+     * Returns the transaction log handler that persists transaction diagnostics to file
+     * or database and powers offline purchase notifications.
+     *
+     * @return the shared {@link LogHandler}
+     */
     public LogHandler getLogHandler(){
         return logHandler;
     }
 
     // Getter for FoliaLib
+    /**
+     * Returns the FoliaLib wrapper used for all Folia-compatible, region- and
+     * entity-owned task scheduling.
+     *
+     * @return the shared {@link FoliaLib} instance, or {@code null} before
+     *         {@link #onEnable()}
+     */
     public FoliaLib getFoliaLib() {
         return foliaLib;
     }
 
+    /**
+     * Returns how often shop displays are checked and streamed to nearby players;
+     * lower values make displays appear faster at a higher performance cost.
+     *
+     * @return the display processing interval in seconds
+     */
     public double getDisplayProcessInterval() {
         return displayProcessInterval;
     }
     
+    /**
+     * Returns how far a player must move before nearby shop displays are re-evaluated,
+     * throttling display work for stationary players.
+     *
+     * @return the display movement threshold in blocks
+     */
     public double getDisplayMovementThreshold() {
         return displayMovementThreshold;
     }

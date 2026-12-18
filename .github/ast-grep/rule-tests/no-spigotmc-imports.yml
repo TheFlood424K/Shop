@@ -22,3 +22,8 @@ invalid:
   - |
     import static org.spigotmc.Metrics.b;
     class T {}
+  # Fully-qualified usage, not just imports, pulls in NMS-adjacent internals.
+  - |
+    class T {
+      org.spigotmc.SpigotConfig config;
+    }

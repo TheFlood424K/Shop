@@ -1,0 +1,14 @@
+id: test-no-thread-sleep
+snapshots:
+  "class T {\n  void m() { Thread.sleep(); }\n}\n":
+    labels:
+    - source: Thread.sleep()
+      style: primary
+      start: 23
+      end: 37
+  "class T {\n  void m() { Thread.sleep(1000); }\n}\n":
+    labels:
+    - source: Thread.sleep(1000)
+      style: primary
+      start: 23
+      end: 41
