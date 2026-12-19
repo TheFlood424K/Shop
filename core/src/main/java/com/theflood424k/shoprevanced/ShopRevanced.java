@@ -1,11 +1,15 @@
 package com.theflood424k.shoprevanced;
 
+import com.theflood424k.shoprevanced.compat.CompatibilityManager;
+import com.theflood424k.shoprevanced.compat.CompatibilityProvider;
 import com.theflood424k.shoprevanced.config.ConfigManager;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.config.ConfigValidator;
 import com.theflood424k.shoprevanced.display.DisplayTagOption;
 import com.theflood424k.shoprevanced.display.DisplayType;
 import com.theflood424k.shoprevanced.gui.ShopGUIListener;
 import com.theflood424k.shoprevanced.handler.*;
+import com.theflood424k.shoprevanced.search.ShopSearchService;
 import com.theflood424k.shoprevanced.integration.*;
 import com.theflood424k.shoprevanced.listener.BucketEmptyListener;
 import com.theflood424k.shoprevanced.listener.CreativeSelectionListener;
@@ -57,6 +61,7 @@ public class ShopRevanced extends JavaPlugin {
     private ShopProtectionListener shopProtectionListener;
 
     private ShopRevancedHandler shopRevancedHandler;
+    private ShopSearchService shopSearchService;
     private ShopRevancedGuiHandler guiHandler;
     private ItemNameUtil itemNameUtil;
     private ShopRevancedCreationUtil shopRevancedCreationUtil;
@@ -94,10 +99,6 @@ public class ShopRevanced extends JavaPlugin {
     private int shopSearchRadius;
     private int displayBatchSize;
     private int displayBatchDelay;
-    private boolean debug_allowUseOwnShop;
-    private boolean debug_transactionDebugLogs;
-    private int debug_shopCreateCooldown;
-    private boolean debug_forceResaveAll;
     private boolean checkItemDurability;
     private int displayLightLevel;
     private boolean setGlowingItemFrame;
@@ -169,6 +170,10 @@ public class ShopRevanced extends JavaPlugin {
 
         // Initialize FoliaLib
         foliaLib = new FoliaLib(this);
+
+        for (CompatibilityProvider provider : CompatibilityManager.detect(getServer())) {
+            logger.info("Shop " + provider.id() + " compatibility enabled: " + provider.describe(getServer()));
+        }
 
         File configFile = new File(getDataFolder(), "config.yml");
         if (!configFile.exists()) {
@@ -374,10 +379,9 @@ public class ShopRevanced extends JavaPlugin {
         shopSearchRadius = configManager.getShopSearchRadius();
         displayBatchSize = configManager.getDisplayBatchSize();
         displayBatchDelay = configManager.getDisplayBatchDelay();
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
+        // Developer `debug` tools live behind the debug seam: production keeps defaults,
+        // the Shop-Debug jar contributes its implementation.
+        DebugBridge.initialize(this);
         checkItemDurability = configManager.checkItemDurability();
         displayLightLevel = configManager.getDisplayLightLevel();
         setGlowingItemFrame = configManager.getGlowingItemFrame();
@@ -430,8 +434,12 @@ public class ShopRevanced extends JavaPlugin {
         // Load CommandHandler by initializing it once
         new CommandHandler(this, null, commandAlias, "Base command for the ShopRevanced plugin", "/ShopRevanced", new ArrayList(Arrays.asList(commandAlias)));
 
+        // Load TransactionCommandHandler for transaction lookup
+        new TransactionCommandHandler(this);
+
         guiHandler = new ShopRevancedGuiHandler(plugin);
         shopRevancedHandler = new ShopRevancedHandler(plugin);
+        shopSearchService = new ShopSearchService(this);
         guiHandler.loadIconsAndTitles();
         logHandler = new LogHandler(plugin, config);
 
@@ -449,7 +457,7 @@ public class ShopRevanced extends JavaPlugin {
         // Initialize all optional plugin integrations via IntegrationManager
         integrationManager.initialize();
 
-        int bstatsPluginId = 25211;
+        int bstatsPluginId = 35542;
         metrics = new Metrics(plugin, bstatsPluginId);
         metrics.addCustomChart(new SingleLineChart("transactions", () -> logHandler.getRecentTransactionCount()));
         metrics.addCustomChart(new SingleLineChart("item_volume", () -> logHandler.getRecentItemVolume()));
@@ -606,11 +614,6 @@ public class ShopRevanced extends JavaPlugin {
         metrics.addCustomChart(new SimplePie("display_batch_size", () -> String.valueOf(displayBatchSize)));
         metrics.addCustomChart(new SimplePie("display_batch_delay", () -> String.valueOf(displayBatchDelay)));
 
-        debug_allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop");
-        debug_transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs");
-        debug_shopCreateCooldown = config.getInt("debug.shopCreateCooldown");
-        debug_forceResaveAll = config.getBoolean("debug.forceResaveAll");
-
         displayListener.startRepeatingDisplayViewTask();
 
         this.getLogger().info("Enabled ShopRevanced " + this.getDescription().getVersion());
@@ -718,6 +721,10 @@ public class ShopRevanced extends JavaPlugin {
 
     public ShopRevancedHandler getShopRevancedHandler() {
         return shopRevancedHandler;
+    }
+
+    public ShopSearchService getShopSearchService() {
+        return shopSearchService;
     }
 
     public ShopRevancedGuiHandler getGuiHandler(){
@@ -851,10 +858,6 @@ public class ShopRevanced extends JavaPlugin {
         }
         return this.isMockBukkit;
     }
-    public boolean getDebug_allowUseOwnShop() { return debug_allowUseOwnShop; }
-    public boolean getDebug_transactionDebugLogs() { return debug_transactionDebugLogs; }
-    public int getDebug_shopCreateCooldown() { return debug_shopCreateCooldown; }
-    public boolean getDebug_forceResaveAll() { return debug_forceResaveAll; }
 
     public void setItemCurrency(ItemStack itemCurrency){
         this.itemCurrency = itemCurrency;
@@ -1084,6 +1087,54 @@ public class ShopRevanced extends JavaPlugin {
      */
     public int getDisplayBatchDelay() {
         return displayBatchDelay;
+    }
+
+    /**
+     * Gets whether players are allowed to use their own shops.
+     *
+     * @return {@code true} when own-shop usage is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_allowUseOwnShop() {
+        return DebugBridge.get().allowUseOwnShop();
+    }
+
+    /**
+     * Gets whether verbose transaction diagnostics are enabled.
+     *
+     * @return {@code true} when transaction debug logging is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_transactionDebugLogs() {
+        return DebugBridge.get().transactionDebugLogs();
+    }
+
+    /**
+     * Gets the shop creation cooldown.
+     *
+     * @return The cooldown in milliseconds
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public int getDebug_shopCreateCooldown() {
+        return DebugBridge.get().shopCreateCooldown();
+    }
+
+    /**
+     * Gets whether every shop is force-resaved after loading.
+     *
+     * @return {@code true} when force-resave is enabled
+     * @deprecated debug settings moved to the Shop-Debug module; use
+     *             {@link DebugBridge#get()} instead.
+     */
+    @Deprecated
+    public boolean getDebug_forceResaveAll() {
+        return DebugBridge.get().forceResaveAll();
     }
 }
 

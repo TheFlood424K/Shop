@@ -60,6 +60,7 @@ jobs:
 
           echo "VERSION=$NEW_VERSION" >> $GITHUB_ENV
           echo "JAR_FILENAME=shop-${NEW_VERSION}.jar" >> $GITHUB_ENV
+          echo "DEBUG_JAR_FILENAME=Shop-Debug-${NEW_VERSION}.jar" >> $GITHUB_ENV
 
       - name: Generate Maven toolchains.xml (JDK 25)
         run: |
@@ -224,7 +225,16 @@ jobs:
             echo "outdated=$(sed -n 's/^outdated=//p' /tmp/dep-status.txt)"
             echo "errors=$(sed -n 's/^errors=//p' /tmp/dep-status.txt)"
             echo "unknown=$(sed -n 's/^unknown=//p' /tmp/dep-status.txt)"
+            echo "security=$(sed -n 's/^security=//p' /tmp/dep-status.txt)"
           } >> "$GITHUB_OUTPUT"
+
+      # Fail CI when an outdated dependency has critical security advisories.
+      - name: Fail on critical security advisories
+        id: security-fail
+        if: always() && steps.dep-graph.outputs.security != '' && steps.dep-graph.outputs.security != '0'
+        run: |
+          echo "::error title=Critical security advisories::${{ steps.dep-graph.outputs.security }} outdated dependency(ies) have critical security fixes. See the Dependency graph section of the CI report."
+          exit 1
 
       - name: Generate diff-cover report
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
@@ -240,6 +250,14 @@ jobs:
         with:
           name: ${{ env.JAR_FILENAME }}
           path: target/Shop-*.jar
+
+      - name: Upload Debug Artifact
+        id: upload-shop-debug-jar
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ env.DEBUG_JAR_FILENAME }}
+          path: target/debug/Shop-Debug-*.jar
 
       - name: Upload diff-cover HTML artifact
         id: upload-diff-cover
@@ -285,6 +303,7 @@ jobs:
           DEP_OUTDATED: ${{ steps.dep-graph.outputs.outdated }}
           DEP_ERRORS: ${{ steps.dep-graph.outputs.errors }}
           DEP_UNKNOWN: ${{ steps.dep-graph.outputs.unknown }}
+          DEP_SECURITY: ${{ steps.dep-graph.outputs.security }}
         run: |
           REPORT=/tmp/ci-report.md
           BANNER=/tmp/ci-banner.md
@@ -312,6 +331,9 @@ jobs:
           if [ "$DEPGRAPH_RESULT" != "success" ]; then
             DEP_OK=0
           fi
+          if [ "${DEP_SECURITY:-0}" -gt 0 ]; then
+            DEP_OK=0
+          fi
 
           OVERALL="PASS"
           FAILED_ITEMS=""
@@ -320,6 +342,7 @@ jobs:
           if [ "$ASTGREP_TEST_RESULT" != "success" ]; then OVERALL="FAIL"; add_failed "ast-grep rules"; fi
           if [ "$SCAN_RESULT" = "success" ] && [ "$SCAN_CODE" != "0" ]; then OVERALL="FAIL"; add_failed "ast-grep error findings"; fi
           if [ "$DEPS_RESULT" = "failure" ]; then OVERALL="FAIL"; add_failed "Dependency graph submission"; fi
+          if [ "${DEP_SECURITY:-0}" -gt 0 ]; then OVERALL="FAIL"; add_failed "Critical security advisories"; fi
 
           resolution() {
             case "$1" in
@@ -363,7 +386,7 @@ jobs:
             if [ "$OVERALL" = "PASS" ]; then
               echo "## ✅ All checks passed"
               echo ""
-              echo "$T tests green · $ERRORS ast-grep errors · coverage ${COV_LINES:-n/a}% · docstrings ${DOC_PERCENT:-n/a}% · ${DEP_OUTDATED:-0} deps outdated"
+              echo "$T tests green · $ERRORS ast-grep errors · coverage ${COV_LINES:-n/a}% · docstrings ${DOC_PERCENT:-n/a}% · ${DEP_OUTDATED:-0} deps outdated · ${DEP_SECURITY:-0} security advisory(ies)"
             else
               echo "## ❌ Checks failed: $FAILED_ITEMS"
               echo ""
@@ -409,7 +432,9 @@ jobs:
               echo "| ❌ | Dependency graph | submission failed | Check submit step logs |"
             fi
             if [ "$DEP_OK" = "1" ]; then
-              if [ "${DEP_ERRORS:-0}" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
+              if [ "${DEP_SECURITY:-0}" -gt 0 ]; then
+                echo "| 🔴 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_SECURITY:-0} critical security advisory(ies) | See graph below |"
+              elif [ "${DEP_ERRORS:-0}" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
                 echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_OUTDATED:-?} outdated · ${DEP_ERRORS:-?} snapshot outdated | See graph below |"
               elif [ "${DEP_UNKNOWN:-0}" -gt 0 ]; then
                 echo "| 🟡 | Dependency report | ${DEP_TOTAL:-?} deps · ${DEP_UNKNOWN:-0} not in any known repo | See graph below |"
@@ -422,12 +447,15 @@ jobs:
             echo ""
           } > "$REPORT"
 
-          if [ "$OVERALL" != "PASS" ] || [ "$WARNINGS" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ]; then
+          if [ "$OVERALL" != "PASS" ] || [ "$WARNINGS" -gt 0 ] || [ "${DEP_OUTDATED:-0}" -gt 0 ] || [ "${DEP_SECURITY:-0}" -gt 0 ]; then
             {
               echo "## 🎯 Do next"
               echo ""
               if [ "$OVERALL" != "PASS" ]; then
                 echo "- [ ] 🚨 **Required:** $FAILED_ITEMS — see [logs]($RUN_URL)"
+              fi
+              if [ "${DEP_SECURITY:-0}" -gt 0 ]; then
+                echo "- [ ] 🔴 **Critical:** ${DEP_SECURITY} outdated dependenc(y/ies) have critical security fixes — update immediately. AI prompts below."
               fi
               if [ "$ERRORS" -gt 0 ]; then
                 echo "- [ ] 🚨 Fix $ERRORS ast-grep **error** finding(s) — details below"
