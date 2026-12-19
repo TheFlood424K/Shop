@@ -1112,6 +1112,25 @@ The password for authenticating with the database server.
 ### properties
 A list of additional JDBC connection properties for fine-tuning the database connection. The default `useSSL=false` is sufficient for most setups, but you can add additional properties as needed.
 
+### Log data conversion
+
+Log data is converted automatically when the storage backend changes — there is no config.yml option for conversion. The plugin records the log database backend of every successful startup in `logging-state.yml` inside the plugin folder. When `logging.type` differs from the recorded backend at the next startup, the previous backend's log history is copied into the new backend automatically, and the recorded backend is only updated once the copy is verified.
+
+How it works:
+
+- The conversion is triggered once at startup when the plugin enables and runs asynchronously in the background.
+- The target database must be **empty** (no existing transactions or actions); the conversion is refused otherwise, leaving both databases unchanged.
+- Before the copy commits, the copied transaction and action counts are verified against the source database. On any mismatch the target is rolled back and left empty, so no partial or lost history is kept.
+- On success the new backend is recorded in `logging-state.yml`.
+- On failure the recorded backend keeps pointing at the old database and the conversion is retried on the next startup.
+- Converting directly between two remote databases (MYSQL/MARIADB) is not supported. To move data between remote backends, first convert into FILE, then from FILE into the new remote backend.
+
+The same operations are available in-game with `/shop data status` (shows the current backend, schema version, and row counts) and `/shop data convert <FILE/MYSQL/MARIADB>` (runs the same guarded conversion manually). The backend switch itself is the `logging.type` change; no extra configuration is involved.
+
+### Schema versioning and upgrades
+
+The log database layout is versioned in a `shop_schema_version` table. At every startup the plugin applies pending schema migrations automatically, including baselining existing databases that predate version tracking — existing rows are preserved. If the database was created by a newer plugin version, a warning is logged and no downgrade migration runs; update the plugin to match.
+
 ### Data Collection
 When enabled, the logging system collects the following data:
 - Every shop action performed by players (timestamps, player info, action type)
