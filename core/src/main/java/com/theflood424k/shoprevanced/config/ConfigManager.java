@@ -5,6 +5,8 @@ import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
 import com.theflood424k.shoprevanced.util.ItemListType;
+import com.theflood424k.shoprevanced.util.PlayerHeadCache;
+import com.theflood424k.shoprevanced.util.SkullConfigSanitizer;
 import com.theflood424k.shoprevanced.util.UtilMethods;
 import com.theflood424k.shoprevanced.util.ConfigUpdater;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook.WorldGuardConfig;
@@ -17,6 +19,8 @@ import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -91,6 +95,7 @@ public class ConfigManager {
     private int shopCreationTimeout;
     private ItemStack gambleDisplayItem;
     private ItemStack itemCurrency;
+    private volatile java.util.UUID itemCurrencyHeadOwner;
     private CurrencyType currencyType;
     private String currencyName = "";
     private String currencyFormat = "";
@@ -209,10 +214,10 @@ public class ConfigManager {
      * Called during {@code onEnable} and {@code reload()}.
      */
     public void reloadConfig() {
-        config = YamlConfiguration.loadConfiguration(configFile);
-        chatConfig = YamlConfiguration.loadConfiguration(chatConfigFile);
-        signConfig = YamlConfiguration.loadConfiguration(signConfigFile);
-        displayConfig = YamlConfiguration.loadConfiguration(displayConfigFile);
+        config = SkullConfigSanitizer.load(configFile).config();
+        chatConfig = SkullConfigSanitizer.load(chatConfigFile).config();
+        signConfig = SkullConfigSanitizer.load(signConfigFile).config();
+        displayConfig = SkullConfigSanitizer.load(displayConfigFile).config();
 
         // Load logger values
         plugin.getLogger().setLogLevel(config.getString("logLevel"));
@@ -230,6 +235,10 @@ public class ConfigManager {
         usePerms = config.getBoolean("usePermissions");
         checkUpdates = config.getBoolean("checkUpdates");
         enableGUI = config.getBoolean("enableGUI");
+        String configuredCommandAlias = config.getString("commandAlias");
+        commandAlias = configuredCommandAlias == null || configuredCommandAlias.isBlank()
+                ? "shop"
+                : configuredCommandAlias.trim();
 
         worldGuardIntegrationEnabled = config.getBoolean(CONFIG_PATH_WORLD_GUARD_ENABLED, true);
         lwcIntegrationEnabled = config.getBoolean(CONFIG_PATH_LWC_ENABLED, true);
@@ -327,17 +336,42 @@ public class ConfigManager {
 
         File itemCurrencyFile = new File(fileDirectory, "itemCurrency.yml");
         if (itemCurrencyFile.exists()) {
-            YamlConfiguration currencyConfig = YamlConfiguration.loadConfiguration(itemCurrencyFile);
+            SkullConfigSanitizer.SanitizedYaml sanitized = SkullConfigSanitizer.load(itemCurrencyFile);
+            if (!sanitized.loadSucceeded()) {
+                itemCurrency = null;
+                itemCurrencyHeadOwner = null;
+                plugin.getLogger().severe("Item currency could not be loaded safely; item-currency operations are disabled.");
+            }
+            YamlConfiguration currencyConfig = sanitized.config();
             itemCurrency = currencyConfig.getItemStack("item");
+            itemCurrencyHeadOwner = sanitized.strippedHeadOwners().get("item");
+            if (itemCurrencyHeadOwner == null && itemCurrency != null && itemCurrency.getType() == org.bukkit.Material.PLAYER_HEAD) {
+                String persistedOwner = currencyConfig.getString("itemHeadOwner");
+                if (persistedOwner != null) {
+                    try {
+                        itemCurrencyHeadOwner = java.util.UUID.fromString(persistedOwner);
+                    } catch (IllegalArgumentException e) {
+                        itemCurrency = null;
+                        plugin.getLogger().severe("Item currency has an invalid deferred player-head owner; item-currency operations are disabled.");
+                    }
+                }
+            }
+            if (!sanitized.strippedHeadOwners().isEmpty()
+                    && (itemCurrencyHeadOwner == null || sanitized.strippedHeadOwners().size() != 1)) {
+                itemCurrency = null;
+                itemCurrencyHeadOwner = null;
+                plugin.getLogger().severe("Item currency contains a nested unresolved player head; item-currency operations are disabled.");
+            }
             if (itemCurrency != null) {
                 itemCurrency.setAmount(1);
             }
         } else {
+            itemCurrencyHeadOwner = null;
             try {
                 itemCurrency = new ItemStack(Material.EMERALD);
                 itemCurrencyFile.createNewFile();
 
-                YamlConfiguration currencyConfig = YamlConfiguration.loadConfiguration(itemCurrencyFile);
+                YamlConfiguration currencyConfig = SkullConfigSanitizer.load(itemCurrencyFile).config();
                 currencyConfig.set("item", itemCurrency);
                 currencyConfig.save(itemCurrencyFile);
             } catch (Exception e) {
@@ -351,22 +385,25 @@ public class ConfigManager {
             gambleDisplayFile.getParentFile().mkdirs();
             UtilMethods.copy(plugin.getResource("GAMBLE_DISPLAY.yml"), gambleDisplayFile);
         }
-        try {
-            YamlConfiguration gambleItemConfig = YamlConfiguration.loadConfiguration(gambleDisplayFile);
-            gambleDisplayItem = gambleItemConfig.getItemStack("GAMBLE_DISPLAY");
-        } catch (IllegalArgumentException e) {
-            plugin.getLogger().severe("Error loading gamble display item from file: " + gambleDisplayFile.getAbsolutePath());
-            gambleDisplayItem = new ItemStack(Material.DIAMOND);
-        } catch (Exception e) {
-            plugin.getLogger().warning("Error loading gamble display item from file: " + gambleDisplayFile.getAbsolutePath());
-            gambleDisplayItem = new ItemStack(Material.DIAMOND);
-        } catch (Error e) {
-            plugin.getLogger().warning("Error loading gamble display item from file: " + gambleDisplayFile.getAbsolutePath());
-            gambleDisplayItem = new ItemStack(Material.DIAMOND);
+        gambleDisplayItem = null;
+        SkullConfigSanitizer.SanitizedYaml sanitizedGamble = SkullConfigSanitizer.load(gambleDisplayFile);
+        if (sanitizedGamble.loadSucceeded() && sanitizedGamble.strippedHeadOwners().isEmpty()) {
+            gambleDisplayItem = sanitizedGamble.config().getItemStack("GAMBLE_DISPLAY");
         }
-
         if (gambleDisplayItem == null) {
-            plugin.getLogger().severe("Error loading gamble display item from file: " + gambleDisplayFile.getAbsolutePath());
+            plugin.getLogger().warning("Error loading gamble display item from file: "
+                    + gambleDisplayFile.getAbsolutePath() + "; using the bundled display item.");
+            try (InputStreamReader reader = new InputStreamReader(
+                    plugin.getResource("GAMBLE_DISPLAY.yml"), StandardCharsets.UTF_8)) {
+                SkullConfigSanitizer.SanitizedYaml bundled = SkullConfigSanitizer.loadFromBukkit(reader);
+                if (bundled.loadSucceeded()) {
+                    gambleDisplayItem = bundled.config().getItemStack("GAMBLE_DISPLAY");
+                }
+            } catch (Exception e) {
+                plugin.getLogger().warning("Unable to load the bundled gamble display item: " + e.getMessage());
+            }
+        }
+        if (gambleDisplayItem == null) {
             gambleDisplayItem = new ItemStack(Material.DIAMOND);
         }
 
@@ -427,7 +464,7 @@ public class ConfigManager {
      * Runs legacy config migrations on {@code config.yml}.
      */
     private void runConfigMigrations(File configFile) throws IOException {
-        YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(configFile);
+        YamlConfiguration oldConfig = SkullConfigSanitizer.load(configFile).config();
 
         // v1.10.0
         // Check if offlinePurchaseNotifications.enabled is a new value
@@ -679,6 +716,16 @@ public class ConfigManager {
         return itemCurrency;
     }
 
+    /**
+     * Returns the owner whose complete profile must be restored before the configured head can
+     * be used as currency, or {@code null} for a complete or non-player-head currency.
+     *
+     * @return the deferred currency profile owner
+     */
+    public java.util.UUID getItemCurrencyHeadOwner() {
+        return itemCurrencyHeadOwner;
+    }
+
     public CurrencyType getCurrencyType() {
         return currencyType;
     }
@@ -811,10 +858,12 @@ public class ConfigManager {
      * Sets up the VaultUnlocked economy connection.
      */
     public boolean setupEconomy() {
-        if (plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
+        // VaultUnlocked registers its Bukkit plugin as "Vault". Retain the legacy name for older installs.
+        if (plugin.getServer().getPluginManager().getPlugin("Vault") == null
+                && plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
             return false;
         }
-        plugin.getLogger().notice("VaultUnlocked is installed, creating VaultUnlocked integration for Economy support");
+        plugin.getLogger().notice("VaultUnlocked is installed, creating Vault integration for Economy support");
         org.bukkit.plugin.RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
         if (rsp == null) {
             return false;
@@ -841,13 +890,17 @@ public class ConfigManager {
      * Sets the item currency and persists it to {@code Data/itemCurrency.yml}.
      */
     public void setItemCurrency(ItemStack itemCurrency) {
-        this.itemCurrency = itemCurrency;
+        ItemStack normalized = itemCurrency == null ? null : itemCurrency.clone();
+        UUID pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        this.itemCurrency = normalized;
+        this.itemCurrencyHeadOwner = pendingOwner;
 
         try {
             File fileDirectory = new File(plugin.getDataFolder(), "Data");
             File itemCurrencyFile = new File(fileDirectory, "itemCurrency.yml");
-            YamlConfiguration currencyConfig = YamlConfiguration.loadConfiguration(itemCurrencyFile);
+            YamlConfiguration currencyConfig = SkullConfigSanitizer.load(itemCurrencyFile).config();
             currencyConfig.set("item", this.itemCurrency);
+            currencyConfig.set("itemHeadOwner", pendingOwner == null ? null : pendingOwner.toString());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
             e.printStackTrace();
@@ -859,7 +912,20 @@ public class ConfigManager {
      * then triggers a full plugin reload.
      */
     public void setGambleDisplayItem(ItemStack is) {
-        this.gambleDisplayItem = is;
+        ItemStack normalized = is == null ? null : is.clone();
+        UUID pendingOwner;
+        try {
+            pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        } catch (IllegalArgumentException e) {
+            plugin.getLogger().warning("Gamble display was not changed: " + e.getMessage());
+            return;
+        }
+        if (pendingOwner != null) {
+            plugin.getLogger().warning("Gamble display was not changed because its player-head profile is unresolved. "
+                    + "Use a fully textured head and try again.");
+            return;
+        }
+        this.gambleDisplayItem = normalized;
 
         try {
             File fileDirectory = new File(plugin.getDataFolder(), "Data");
@@ -868,9 +934,9 @@ public class ConfigManager {
                 gambleDisplayFile.getParentFile().mkdirs();
                 gambleDisplayFile.createNewFile();
             }
-            YamlConfiguration config = YamlConfiguration.loadConfiguration(gambleDisplayFile);
+            YamlConfiguration config = SkullConfigSanitizer.load(gambleDisplayFile).config();
 
-            config.set("GAMBLE_DISPLAY", is);
+            config.set("GAMBLE_DISPLAY", normalized);
             config.save(gambleDisplayFile);
 
             plugin.reload();

@@ -286,14 +286,14 @@ class ConfigValidatorTest {
         }
 
         @Test
-        @DisplayName("currencyType VAULT with null economy -> IllegalStateException mentioning Economy provider")
-        void vaultRequiresEconomy() {
-            expectInvalid(() -> validator.validate(
+        @DisplayName("currencyType VAULT does not require an item currency")
+        void vaultWithoutItemCurrencyNoException() {
+            assertDoesNotThrow(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
                 VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.VAULT, null,
-                validClickTypeActionMap(), "NONE", "NONE"), "Economy");
+                validClickTypeActionMap(), "NONE", "NONE"));
         }
 
         @Test
@@ -429,7 +429,6 @@ class ConfigValidatorTest {
             assertTrue(ex.getMessage().contains("teleportCost"), "missing teleportCost problem: " + ex.getMessage());
             assertTrue(ex.getMessage().contains("taxPercent"), "missing taxPercent problem: " + ex.getMessage());
             assertTrue(ex.getMessage().contains("displayProcessInterval"), "missing displayProcessInterval problem: " + ex.getMessage());
-            assertTrue(ex.getMessage().contains("Economy"), "missing Economy problem: " + ex.getMessage());
         }
 
         private IllegalStateException expectInvalidReturning(Runnable action) {
