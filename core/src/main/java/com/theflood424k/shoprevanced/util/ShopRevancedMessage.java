@@ -1428,6 +1428,21 @@ public class ShopRevancedMessage {
         messageMap.put("command_notify_stock", chatConfig.getString("command.notify_stock"));
         messageMap.put("command_notify_on", chatConfig.getString("command.notify_on"));
         messageMap.put("command_notify_off", chatConfig.getString("command.notify_off"));
+
+        // Pay command messages
+        messageMap.put("pay_usage", chatConfig.getString("command.pay.usage"));
+        messageMap.put("pay_no_permission", chatConfig.getString("command.pay.no_permission"));
+        messageMap.put("pay_insufficient_funds", chatConfig.getString("command.pay.insufficient_funds"));
+        messageMap.put("pay_target_cannot_receive", chatConfig.getString("command.pay.target_cannot_receive"));
+        messageMap.put("pay_sender_success", chatConfig.getString("command.pay.sender_success"));
+        messageMap.put("pay_target_success", chatConfig.getString("command.pay.target_success"));
+        messageMap.put("pay_invalid_amount", chatConfig.getString("command.pay.invalid_amount"));
+        messageMap.put("pay_amount_must_be_positive", chatConfig.getString("command.pay.amount_must_be_positive"));
+        messageMap.put("pay_player_not_found", chatConfig.getString("command.pay.player_not_found"));
+        messageMap.put("pay_cannot_pay_self", chatConfig.getString("command.pay.cannot_pay_self"));
+        messageMap.put("pay_target_must_be_online_for_item_currency", chatConfig.getString("command.pay.target_must_be_online_for_item_currency"));
+        messageMap.put("pay_transaction_failed_deduct", chatConfig.getString("command.pay.transaction_failed_deduct"));
+        messageMap.put("pay_transaction_failed_deposit", chatConfig.getString("command.pay.transaction_failed_deposit"));
     }
 
     private String[] getSignConfigLines(String key) { return getConfigLines(signConfig, key);  }

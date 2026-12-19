@@ -307,3 +307,18 @@ command:
    notify_stock: "&7Your notifications for your shops running out of stock are now [notify stock]"
    notify_on: "&aON"
    notify_off: "&cOFF"
+   # Pay command messages
+   pay:
+      usage: "&cUsage: /pay <player> <amount>"
+      no_permission: "&cYou do not have permission to use the /pay command."
+      insufficient_funds: "&cYou do not have sufficient funds to make this payment."
+      target_cannot_receive: "&cThe target player cannot receive this amount (inventory full)."
+      sender_success: "&aYou paid [target] [amount]."
+      target_success: "&aYou received [amount] from [sender]."
+      invalid_amount: "&cInvalid amount. Please enter a valid number."
+      amount_must_be_positive: "&cAmount must be greater than zero."
+      player_not_found: "&cPlayer not found: [target]"
+      cannot_pay_self: "&cYou cannot pay yourself."
+      target_must_be_online_for_item_currency: "&cThe target player must be online to receive item currency."
+      transaction_failed_deduct: "&cTransaction failed: could not deduct funds from your balance."
+      transaction_failed_deposit: "&cTransaction failed: could not deposit funds to the target player."

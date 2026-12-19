@@ -430,6 +430,9 @@ public class ShopRevanced extends JavaPlugin {
         // Load CommandHandler by initializing it once
         new CommandHandler(this, null, commandAlias, "Base command for the ShopRevanced plugin", "/ShopRevanced", new ArrayList(Arrays.asList(commandAlias)));
 
+        // Load PayCommand for player-to-player payments
+        new PayCommand(this);
+
         guiHandler = new ShopRevancedGuiHandler(plugin);
         shopRevancedHandler = new ShopRevancedHandler(plugin);
         guiHandler.loadIconsAndTitles();
