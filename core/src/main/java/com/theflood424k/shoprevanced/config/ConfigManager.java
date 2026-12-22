@@ -855,15 +855,17 @@ public class ConfigManager {
     // ========================================================================
 
     /**
-     * Sets up the VaultUnlocked economy connection.
+     * Sets up the Vault economy connection (supports both Vault and VaultUnlocked).
+     * VaultUnlocked registers its Bukkit plugin as "Vault". Retain the legacy name for older installs.
      */
     public boolean setupEconomy() {
-        // VaultUnlocked registers its Bukkit plugin as "Vault". Retain the legacy name for older installs.
-        if (plugin.getServer().getPluginManager().getPlugin("Vault") == null
-                && plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
+        var vaultPlugin = plugin.getServer().getPluginManager().getPlugin("Vault");
+        var vaultUnlockedPlugin = plugin.getServer().getPluginManager().getPlugin("VaultUnlocked");
+        if (vaultPlugin == null && vaultUnlockedPlugin == null) {
             return false;
         }
-        plugin.getLogger().notice("VaultUnlocked is installed, creating Vault integration for Economy support");
+        var providerName = vaultUnlockedPlugin != null ? "VaultUnlocked" : "Vault";
+        plugin.getLogger().notice(providerName + " is installed, creating Vault integration for Economy support");
         org.bukkit.plugin.RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
         if (rsp == null) {
             return false;

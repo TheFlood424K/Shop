@@ -408,9 +408,10 @@ public class ShopRevanced extends JavaPlugin {
         // Check if we should load VAULT economy
         if (configManager.getCurrencyType() == CurrencyType.VAULT) {
             if (configManager.setupEconomy()) {
-                this.getLogger().info("Shops will use the VaultUnlocked economy (" + configManager.getCurrencyName() + ") as currency on the server.");
+                var providerName = getServer().getPluginManager().getPlugin("VaultUnlocked") != null ? "VaultUnlocked" : "Vault";
+                this.getLogger().info("Shops will use the " + providerName + " economy (" + configManager.getCurrencyName() + ") as currency on the server.");
             } else {
-                this.getLogger().severe("Unable to connect to VaultUnlocked Economy! Are both VaultUnlocked AND an Economy plugin installed?");
+                this.getLogger().severe("Unable to connect to Vault Economy! Are both Vault AND an Economy plugin installed?");
                 this.getLogger().severe("Plugin Disabled: Invalid configuration value `currency.type` in config.yml. If you do not wish to use Vault with ShopRevanced, set `currency.type` to `ITEM`.");
                 getServer().getPluginManager().disablePlugin(plugin);
                 return;

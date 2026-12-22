@@ -5,7 +5,7 @@ version: ${project.version}
 api-version: '26.2'
 folia-supported: true
 main: com.theflood424k.shoprevanced.ShopRevanced
-softdepend: [NBTAPI, Vault, VaultUnlocked, WorldGuard, Towny, LWC, DynMap, BlueMap, BentoBox, AdvancedRegionMarket, Multiverse-Core, Bolt, BlockProt]
+softdepend: [NBTAPI, Vault, VaultUnlocked, GriefPrevention, GriefPrevention3D, WorldGuard, Towny, LWC, DynMap, BlueMap, BentoBox, AdvancedRegionMarket, Multiverse-Core, Bolt, BlockProt]
 permissions:
     shop.use:
         description: Allows player to use all shops.
