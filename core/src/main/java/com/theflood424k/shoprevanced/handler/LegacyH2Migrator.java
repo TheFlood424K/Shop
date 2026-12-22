@@ -96,10 +96,14 @@ final class LegacyH2Migrator {
                 throw new IOException("The migrated H2 database file was not created.");
             }
 
+            // Verify the imported database before touching the original, so a bad import
+            // never puts the original database at risk. The original is only moved aside
+            // after the migrated copy has passed validation.
+            verifyCurrentDatabase(importedDatabase, credentials);
+
             move(databaseFile, temporaryDirectory.resolve("replaced-original.mv.db"));
             originalMoved = true;
             move(importedFile, databaseFile);
-            verifyCurrentDatabase(databasePath, credentials);
 
             originalSafe = true;
             Files.deleteIfExists(marker);
