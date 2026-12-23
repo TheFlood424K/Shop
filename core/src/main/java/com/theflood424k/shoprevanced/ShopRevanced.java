@@ -294,8 +294,8 @@ public class ShopRevanced extends JavaPlugin {
         enableGUI = configManager.useGUI();
         
         hookTowny = configManager.hookTowny();
-        bluemapEnabled = config.getBoolean("bluemap.enabled", false);
-        dynmapEnabled = config.getBoolean("dynmap.enabled", false);
+        bluemapEnabled = config.getBoolean("bluemap-marker.enabled", false);
+        dynmapEnabled = config.getBoolean("dynmap-marker.enabled", false);
         commandAlias = configManager.getCommandAlias();
 
         // Initialize IntegrationManager with config-detected flags
