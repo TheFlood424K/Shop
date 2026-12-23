@@ -53,7 +53,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
         player.setName("Toby");
         player.setOp(false);
-        player.addAttachment(getPlugin(), "ShopRevanced.create.sell", true);
+        player.addAttachment(getPlugin(), "shop.create.sell", true);
         player.addAttachment(getPlugin(), "shop.destroy", false);
         player.addAttachment(getPlugin(), "shop.operator", false);
         // create the ShopRevanced

@@ -42,13 +42,13 @@ class ShopRevancedListenerTest {
 
         Player player = Mockito.mock(Player.class);
         Set<PermissionAttachmentInfo> perms = new HashSet<>();
-        perms.add(mockPermission("ShopRevanced.buildlimit.2"));
-        perms.add(mockPermission("ShopRevanced.buildlimit.5"));
+        perms.add(mockPermission("shop.buildlimit.2"));
+        perms.add(mockPermission("shop.buildlimit.5"));
         perms.add(mockPermission("ShopRevanced.other.permission")); // malformed permission, ignored
-        perms.add(mockPermission("ShopRevanced.buildlimit.#"));     // malformed permission, ignored
-        perms.add(mockPermission("ShopRevanced.buildlimit.rawr"));  // malformed permission, ignored
-        perms.add(mockPermission("ShopRevanced.buildlimit.10"));
-        perms.add(mockPermission("ShopRevanced.buildlimit.7"));
+        perms.add(mockPermission("shop.buildlimit.#"));     // malformed permission, ignored
+        perms.add(mockPermission("shop.buildlimit.rawr"));  // malformed permission, ignored
+        perms.add(mockPermission("shop.buildlimit.10"));
+        perms.add(mockPermission("shop.buildlimit.7"));
         Mockito.when(player.getEffectivePermissions()).thenReturn(perms);
 
         assertEquals(10, listener.getBuildLimit(player));
@@ -61,9 +61,9 @@ class ShopRevancedListenerTest {
 
         Player player = Mockito.mock(Player.class);
         Set<PermissionAttachmentInfo> perms = new HashSet<>();
-        perms.add(mockPermission("ShopRevanced.buildlimitextra.2"));
-        perms.add(mockPermission("ShopRevanced.buildlimit.10"));
-        perms.add(mockPermission("ShopRevanced.buildlimitextra.3"));
+        perms.add(mockPermission("shop.buildlimitextra.2"));
+        perms.add(mockPermission("shop.buildlimit.10"));
+        perms.add(mockPermission("shop.buildlimitextra.3"));
         Mockito.when(player.getEffectivePermissions()).thenReturn(perms);
 
         assertEquals(15, listener.getBuildLimit(player));
@@ -76,7 +76,7 @@ class ShopRevancedListenerTest {
 
         Player player = Mockito.mock(Player.class);
         Set<PermissionAttachmentInfo> perms = new HashSet<>();
-        perms.add(mockPermission("ShopRevanced.buildlimitextra.5"));
+        perms.add(mockPermission("shop.buildlimitextra.5"));
         Mockito.when(player.getEffectivePermissions()).thenReturn(perms);
 
         // default (10000) without extras
@@ -91,7 +91,7 @@ class ShopRevancedListenerTest {
         Player player = Mockito.mock(Player.class);
         // Even if some permission nodes exist, they are ignored when perms are off
         Set<PermissionAttachmentInfo> perms = new HashSet<>();
-        perms.add(mockPermission("ShopRevanced.buildlimit.1"));
+        perms.add(mockPermission("shop.buildlimit.1"));
         Mockito.when(player.getEffectivePermissions()).thenReturn(perms);
 
         assertEquals(10000, listener.getBuildLimit(player));

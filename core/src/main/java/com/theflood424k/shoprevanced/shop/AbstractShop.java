@@ -995,12 +995,12 @@ public abstract class AbstractShop {
                 //player clicked another player's ShopRevanced sign
                 if (!this.getOwnerName().equals(player.getName())) {
                     //player has permission to change another player's ShopRevanced display
-                    if((!ShopRevanced.getPlugin().usePerms() && player.isOp()) || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+                    if((!ShopRevanced.getPlugin().usePerms() && player.isOp()) || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("shop.operator"))) {
                         this.getDisplay().cycleType(player);
                     }
                 //player clicked own ShopRevanced sign
                 } else {
-                    if(ShopRevanced.getPlugin().usePerms() && !player.hasPermission("ShopRevanced.setdisplay"))
+                    if(ShopRevanced.getPlugin().usePerms() && !player.hasPermission("shop.setdisplay"))
                         return false;
 
                     this.getDisplay().cycleType(player);

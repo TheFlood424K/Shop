@@ -24,7 +24,7 @@ public class CreationValidator {
         int numberOfShops = plugin.getShopRevancedHandler().getNumberOfShops(player);
         int buildPermissionNumber = plugin.getShopRevancedListener().getBuildLimit(player);
 
-        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
             if (numberOfShops >= buildPermissionNumber) {
                 ShopRevancedMessage.sendMessage("permission", "buildLimit", player, null);
                 return false;
@@ -32,17 +32,17 @@ public class CreationValidator {
         }
 
         if (plugin.getWorldBlacklist().contains(chest.getWorld().getName())) {
-            if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+            if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
                 ShopRevancedMessage.sendMessage("interactionIssue", "worldBlacklist", player, null);
                 return false;
             }
         }
 
-        if (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) {
+        if (plugin.usePerms() && !player.hasPermission("shop.operator")) {
             boolean canCreate = false;
-            if (!player.hasPermission("ShopRevanced.create")) {
+            if (!player.hasPermission("shop.create")) {
                 for (ShopType shopType : ShopType.values()) {
-                    if (player.hasPermission("ShopRevanced.create." + shopType.toString().toLowerCase()))
+                    if (player.hasPermission("shop.create." + shopType.toString().toLowerCase()))
                         canCreate = true;
                 }
             } else {
@@ -80,7 +80,7 @@ public class CreationValidator {
     }
 
     public boolean itemsCanBeInitialized(Player player, ItemStack itemStack, ItemStack barterItemStack) {
-        boolean isAdmin = (!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"));
+        boolean isAdmin = (!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("shop.operator"));
 
         if (!isAdmin) {
             boolean passesItemList = plugin.getShopRevancedHandler().passesItemListCheck(itemStack);

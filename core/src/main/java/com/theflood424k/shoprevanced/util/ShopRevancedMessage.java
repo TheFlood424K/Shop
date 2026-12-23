@@ -893,7 +893,7 @@ public class ShopRevancedMessage {
         List<ShopType> typeList = new ArrayList<>(Arrays.asList(ShopType.values()));
         Player player = context.getPlayer();
 
-        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
             typeList.remove(ShopType.GAMBLE);
         }
 
@@ -902,9 +902,9 @@ public class ShopRevancedMessage {
             while (typeIterator.hasNext()) {
                 ShopType type = typeIterator.next();
                 if (
-                    !player.hasPermission("ShopRevanced.operator") 
-                    && !player.hasPermission("ShopRevanced.create." + type.toString()) 
-                    && !player.hasPermission("ShopRevanced.create")) {
+                    !player.hasPermission("shop.operator") 
+                    && !player.hasPermission("shop.create." + type.toString()) 
+                    && !player.hasPermission("shop.create")) {
                     typeIterator.remove();
                 }
             }

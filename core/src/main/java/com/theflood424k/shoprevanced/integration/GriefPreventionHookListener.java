@@ -73,7 +73,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to create a ShopRevanced in this claim
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);
@@ -104,7 +104,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to destroy this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);
@@ -135,7 +135,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to open this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Access)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimAdminShop", player, shop);
@@ -166,7 +166,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to resize this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);
