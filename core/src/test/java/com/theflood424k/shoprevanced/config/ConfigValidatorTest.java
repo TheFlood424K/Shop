@@ -38,7 +38,6 @@ class ConfigValidatorTest {
     private static final double VALID_DESTRUCTION_COST = 5.0;
     private static final double VALID_TELEPORT_COST = 2.0;
     private static final double VALID_TELEPORT_COOLDOWN = 60.0;
-    private static final double VALID_TAX_PERCENT = 5.0;
     private static final double VALID_DISPLAY_PROCESS_INTERVAL = 1.0;
     private static final double VALID_MAX_SHOP_DISPLAY_DISTANCE = 100.0;
     private static final int VALID_SHOP_SEARCH_RADIUS = 50;
@@ -57,7 +56,7 @@ class ConfigValidatorTest {
     private void validateAllValidDefaults() {
         validator.validate(
             VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-            VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+            VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
             VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
             validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
             validClickTypeActionMap(), "NONE", "NONE");
@@ -85,28 +84,12 @@ class ConfigValidatorTest {
             assertDoesNotThrow(() -> validateAllValidDefaults());
         }
 
-        @Test
-        @DisplayName("boundary: taxPercent 0 and 100 -> no exception")
-        void taxPercentBoundariesAreValid() {
-            assertDoesNotThrow(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                0.0, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
-                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
-                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
-                validClickTypeActionMap(), "NONE", "NONE"));
-            assertDoesNotThrow(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                100.0, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
-                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
-                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
-                validClickTypeActionMap(), "NONE", "NONE"));
-        }
 
         @Test
         @DisplayName("boundary: costs of 0 and teleportCooldown of 0 -> no exception")
         void zeroCostsAndCooldownAreValid() {
             assertDoesNotThrow(() -> validator.validate(
-                0.0, 0.0, 0.0, 0.0, VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL,
+                0.0, 0.0, 0.0, 0.0, VALID_DISPLAY_PROCESS_INTERVAL,
                 VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE,
                 VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE,
                 CurrencyType.ITEM, null, validClickTypeActionMap(), "NONE", "NONE"));
@@ -116,7 +99,7 @@ class ConfigValidatorTest {
         @DisplayName("creationCost < 0 -> IllegalStateException mentioning creationCost")
         void negativeCreationCost() {
             expectInvalid(() -> validator.validate(
-                -1.0, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN, VALID_TAX_PERCENT,
+                -1.0, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
                 VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
@@ -127,7 +110,7 @@ class ConfigValidatorTest {
         @DisplayName("destructionCost < 0 -> IllegalStateException mentioning destructionCost")
         void negativeDestructionCost() {
             expectInvalid(() -> validator.validate(
-                VALID_CREATION_COST, -1.0, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN, VALID_TAX_PERCENT,
+                VALID_CREATION_COST, -1.0, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
                 VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
@@ -138,7 +121,7 @@ class ConfigValidatorTest {
         @DisplayName("teleportCost < 0 -> IllegalStateException mentioning teleportCost")
         void negativeTeleportCost() {
             expectInvalid(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, -1.0, VALID_TELEPORT_COOLDOWN, VALID_TAX_PERCENT,
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, -1.0, VALID_TELEPORT_COOLDOWN,
                 VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
@@ -149,47 +132,27 @@ class ConfigValidatorTest {
         @DisplayName("teleportCooldown < 0 -> IllegalStateException mentioning teleportCooldown")
         void negativeTeleportCooldown() {
             expectInvalid(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, -1.0, VALID_TAX_PERCENT,
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, -1.0,
                 VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "teleportCooldown");
         }
 
-        @Test
-        @DisplayName("taxPercent < 0 -> IllegalStateException mentioning taxPercent")
-        void negativeTaxPercent() {
-            expectInvalid(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                -0.01, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
-                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
-                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
-                validClickTypeActionMap(), "NONE", "NONE"), "taxPercent");
-        }
 
-        @Test
-        @DisplayName("taxPercent > 100 -> IllegalStateException mentioning taxPercent")
-        void taxPercentOver100() {
-            expectInvalid(() -> validator.validate(
-                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                100.01, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
-                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
-                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
-                validClickTypeActionMap(), "NONE", "NONE"), "taxPercent");
-        }
 
         @Test
         @DisplayName("displayProcessInterval <= 0 -> IllegalStateException")
         void nonPositiveDisplayProcessInterval() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, 0.0, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
+                0.0, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "displayProcessInterval");
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, -5.0, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
+                -5.0, VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "displayProcessInterval");
@@ -200,7 +163,7 @@ class ConfigValidatorTest {
         void nonPositiveMaxShopDisplayDistance() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, 0.0, VALID_SHOP_SEARCH_RADIUS,
+                VALID_DISPLAY_PROCESS_INTERVAL, 0.0, VALID_SHOP_SEARCH_RADIUS,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "maxShopDisplayDistance");
@@ -211,7 +174,7 @@ class ConfigValidatorTest {
         void nonPositiveShopSearchRadius() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, 0,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE, 0,
                 VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "shopSearchRadius");
@@ -222,7 +185,7 @@ class ConfigValidatorTest {
         void nonPositiveDisplayBatchSize() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, 0, VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "displayBatchSize");
@@ -233,7 +196,7 @@ class ConfigValidatorTest {
         void nonPositiveDisplayBatchDelay() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, 0, validPriceSuffixes(),
                 VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "displayBatchDelay");
@@ -245,7 +208,7 @@ class ConfigValidatorTest {
             NavigableMap<Double, String> suffixes = new TreeMap<>(Map.of(-1.0, "k"));
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 suffixes, VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "NONE", "NONE"), "priceSuffixes", "negative");
@@ -257,7 +220,7 @@ class ConfigValidatorTest {
             NavigableMap<Double, String> suffixes = new TreeMap<>(Map.of(1.0, ""));
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 suffixes, VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "NONE", "NONE"), "priceSuffixes", "blank");
@@ -268,7 +231,7 @@ class ConfigValidatorTest {
         void nullPriceSuffixMinimumValue() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), null, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "priceSuffixes.minimumValue");
@@ -279,7 +242,7 @@ class ConfigValidatorTest {
         void negativePriceSuffixMinimumValue() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), -1.0, CurrencyType.ITEM, null, validClickTypeActionMap(),
                 "NONE", "NONE"), "priceSuffixes.minimumValue");
@@ -290,7 +253,7 @@ class ConfigValidatorTest {
         void vaultWithoutItemCurrencyNoException() {
             assertDoesNotThrow(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.VAULT, null,
                 validClickTypeActionMap(), "NONE", "NONE"));
@@ -301,7 +264,7 @@ class ConfigValidatorTest {
         void vaultWithEconomyNoException() {
             assertDoesNotThrow(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE,                 CurrencyType.VAULT, mock(ItemStack.class),
                 validClickTypeActionMap(), "NONE", "NONE"));
@@ -312,13 +275,13 @@ class ConfigValidatorTest {
         void itemAndExperienceWithoutEconomy() {
             assertDoesNotThrow(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "NONE", "NONE"));
             assertDoesNotThrow(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.EXPERIENCE, null,
                 validClickTypeActionMap(), "NONE", "NONE"));
@@ -329,7 +292,7 @@ class ConfigValidatorTest {
         void nullClickTypeActionMap() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 null, "NONE", "NONE"), "actionMappings");
@@ -340,7 +303,7 @@ class ConfigValidatorTest {
         void emptyClickTypeActionMap() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 Map.of(), "NONE", "NONE"), "actionMappings");
@@ -353,7 +316,7 @@ class ConfigValidatorTest {
             map.put(null, ShopAction.TRANSACT);
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 map, "NONE", "NONE"), "null click type");
@@ -366,7 +329,7 @@ class ConfigValidatorTest {
             map.put(ShopClickType.RIGHT_CLICK_CHEST, null);
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 map, "NONE", "NONE"), "null shop action");
@@ -377,7 +340,7 @@ class ConfigValidatorTest {
         void invalidItemListType() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "BOGUS", "NONE"), "itemListType", "ItemListType");
@@ -388,7 +351,7 @@ class ConfigValidatorTest {
         void invalidDisplayNameTags() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "ITEM", "BOGUS"), "displayNameTags", "DisplayTagOption");
@@ -399,19 +362,19 @@ class ConfigValidatorTest {
         void blankOrNullItemListType() {
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), null, "NONE"), "itemListType", "must not be blank");
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), "", "NONE"), "itemListType", "must not be blank");
             expectInvalid(() -> validator.validate(
                 VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
-                VALID_TAX_PERCENT, VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
                 VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
                 validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
                 validClickTypeActionMap(), " ", "NONE"), "itemListType", "must not be blank");
@@ -421,14 +384,12 @@ class ConfigValidatorTest {
         @DisplayName("multiple problems at once -> single IllegalStateException listing all problems")
         void multipleProblemsConsolidated() {
             IllegalStateException ex = expectInvalidReturning(() -> validator.validate(
-                -10.0, VALID_DESTRUCTION_COST, -2.0, VALID_TELEPORT_COOLDOWN, 150.0, 0.0,
-                VALID_MAX_SHOP_DISPLAY_DISTANCE, VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE,
+                -10.0, VALID_DESTRUCTION_COST, -2.0, VALID_TELEPORT_COOLDOWN, 150.0, -1.0, VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE,
                 VALID_DISPLAY_BATCH_DELAY, validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE,
                 CurrencyType.VAULT, null, validClickTypeActionMap(), "NONE", "NONE"));
             assertTrue(ex.getMessage().contains("creationCost"), "missing creationCost problem: " + ex.getMessage());
             assertTrue(ex.getMessage().contains("teleportCost"), "missing teleportCost problem: " + ex.getMessage());
-            assertTrue(ex.getMessage().contains("taxPercent"), "missing taxPercent problem: " + ex.getMessage());
-            assertTrue(ex.getMessage().contains("displayProcessInterval"), "missing displayProcessInterval problem: " + ex.getMessage());
+            assertTrue(ex.getMessage().contains("maxShopDisplayDistance"), "missing maxShopDisplayDistance problem: " + ex.getMessage());
         }
 
         private IllegalStateException expectInvalidReturning(Runnable action) {
@@ -452,7 +413,6 @@ class ConfigValidatorTest {
             when(config.getDestructionCost()).thenReturn(VALID_DESTRUCTION_COST);
             when(config.getTeleportCost()).thenReturn(VALID_TELEPORT_COST);
             when(config.getTeleportCooldown()).thenReturn(VALID_TELEPORT_COOLDOWN);
-            when(config.getTaxPercent()).thenReturn(VALID_TAX_PERCENT);
             when(config.getDisplayProcessInterval()).thenReturn(VALID_DISPLAY_PROCESS_INTERVAL);
             when(config.getMaxShopDisplayDistance()).thenReturn(VALID_MAX_SHOP_DISPLAY_DISTANCE);
             when(config.getShopSearchRadius()).thenReturn(VALID_SHOP_SEARCH_RADIUS);

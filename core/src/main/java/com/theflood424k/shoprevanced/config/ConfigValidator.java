@@ -31,7 +31,6 @@ public class ConfigValidator {
      * @param destructionCost          cost to destroy a shop
      * @param teleportCost             cost to teleport to a shop
      * @param teleportCooldown         cooldown between teleports
-     * @param taxPercent               tax percentage (0-100)
      * @param displayProcessInterval   interval between display updates
      * @param maxShopDisplayDistance   max distance for shop displays
      * @param shopSearchRadius         radius for shop searches
@@ -51,7 +50,6 @@ public class ConfigValidator {
             double destructionCost,
             double teleportCost,
             double teleportCooldown,
-            double taxPercent,
             double displayProcessInterval,
             double maxShopDisplayDistance,
             int shopSearchRadius,
@@ -78,9 +76,6 @@ public class ConfigValidator {
         }
         if (teleportCooldown < 0) {
             problems.append("teleportCooldown must not be negative\n");
-        }
-        if (taxPercent < 0 || taxPercent > 100) {
-            problems.append("taxPercent must be between 0 and 100\n");
         }
         if (displayProcessInterval <= 0) {
             problems.append("displayProcessInterval must be positive\n");
@@ -143,7 +138,6 @@ public class ConfigValidator {
                 config.getDestructionCost(),
                 config.getTeleportCost(),
                 config.getTeleportCooldown(),
-                config.getTaxPercent(),
                 config.getDisplayProcessInterval(),
                 config.getMaxShopDisplayDistance(),
                 config.getShopSearchRadius(),

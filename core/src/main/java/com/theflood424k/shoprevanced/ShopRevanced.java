@@ -131,7 +131,6 @@ public class ShopRevanced extends JavaPlugin {
     private boolean arclightExists;
     private boolean ignoreItemRepairCost;
     private int shopCreationTimeout;
-    private double taxPercent;
 
     // Economy
     private Economy econ;
@@ -403,7 +402,6 @@ public class ShopRevanced extends JavaPlugin {
         allowCreateMethodChest = configManager.getAllowCreationMethodChest();
         ignoreItemRepairCost = configManager.ignoreItemRepairCost();
         shopCreationTimeout = configManager.getShopCreationTimeout();
-        taxPercent = configManager.getTaxPercent();
 
         // Check if we should load VAULT economy
         if (configManager.getCurrencyType() == CurrencyType.VAULT) {
@@ -979,10 +977,6 @@ public class ShopRevanced extends JavaPlugin {
                 return format.replace("[price]", ""+(int)price+"/"+(int)priceSell);
         }
         return format;
-    }
-
-    public double getTaxPercent(){
-        return taxPercent;
     }
 
     public Economy getEconomy() {

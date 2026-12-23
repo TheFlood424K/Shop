@@ -109,7 +109,6 @@ public class ConfigManager {
     private double teleportCooldown;
     private boolean returnCreationCost;
     private boolean allowPartialSales;
-    private double taxPercent;
     private boolean offlinePurchaseNotificationsEnabled;
     private ItemListType itemListType;
     private List<String> worldBlackList;
@@ -772,10 +771,6 @@ public class ConfigManager {
 
     public boolean getAllowPartialSales() {
         return allowPartialSales;
-    }
-
-    public double getTaxPercent() {
-        return taxPercent;
     }
 
     public boolean offlinePurchaseNotificationsEnabled() {
