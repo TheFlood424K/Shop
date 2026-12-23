@@ -435,7 +435,6 @@ public class ShopRevanced extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(displayListener, this);
         getServer().getPluginManager().registerEvents(shopRevancedListener, this);
-        getServer().getPluginManager().registerEvents(miscListener, this);
         getServer().getPluginManager().registerEvents(shopCreationListener, this);
         getServer().getPluginManager().registerEvents(creativeSelectionListener, this);
         getServer().getPluginManager().registerEvents(guiListener, this);
