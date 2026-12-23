@@ -446,6 +446,14 @@ public class ShopSaveLoad {
                         boolean isAdmin = shopOwner.equals("admin");
 
                         ShopType shopType = typeFromString(type);
+                        boolean knownType = type != null
+                                && (type.contains("sell") || type.contains("buy") || type.contains("barter")
+                                || type.contains("combo") || type.contains("gamble"));
+                        if (!knownType) {
+                            plugin.getLogger().warning("Ignoring unrecognized shop type '" + type + "' for ShopRevanced #" + shopNumber
+                                    + " for owner '" + shopOwner + "' at " + signLoc
+                                    + "; it will be treated as '" + ShopType.GAMBLE + "'.");
+                        }
 
                         String itemPath = "shops." + shopOwner + "." + shopNumber + ".item";
                         rejectNestedUnresolvedHeads(strippedHeadOwners, itemPath, shopOwner, shopNumber);
