@@ -17,8 +17,6 @@
     * [teleportCooldown](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#teleportCooldown)
     * [returnCreationCost](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#returnCreationCost)
     * [priceSuffixes](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#priceSuffixes)
-* **Spawner Shops**
-    * [spawnerShops](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#spawnerShops)
 * **Shop Display**
     * [displayType](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayType)
     * [displayNameTags](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayNameTags)
@@ -71,10 +69,6 @@
     * [logLevel](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#logLevel)
     * [enableLogColor](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#enableLogColor)
     * [debug](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#debug)
-* **Daily Rewards**
-    * [dailyRewards](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#dailyRewards)
-* **Leaderboards**
-    * [leaderboards](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#leaderboards)
 
 # General Settings
 
@@ -595,24 +589,6 @@ Server owners can:
 - Disable specific suffixes by setting `enabled: false`
 
 This feature significantly improves user experience by making large numbers more readable and shop signs more compact, especially important on servers with inflated economies or high-value items.
-
-# Spawner Shops
-
-## spawnerShops
-
-Specialty spawner-based shop entries that award crate keys for spawner purchases.
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `spawnerShops.enabled` | boolean | `true` | Whether spawner shops are enabled. |
-| `spawnerShops.crateKeyType` | string | `""` | Default crate key type given as reward for spawner purchases (NamespacedKey format, e.g. `"myplugin:spawner_key"`). |
-| `spawnerShops.crateKeyAmount` | int | `1` | Default amount of crate keys given per spawner purchase. |
-| `spawnerShops.validatePlacement` | boolean | `true` | Whether to validate placed spawners match the purchased configuration. |
-| `spawnerShops.creativeTabPreview` | boolean | `true` | Whether spawner entries show in the creative tab / JEI. |
-
-### Requirements
-- Spawner shops require crate keys to be available on the server (via a crates plugin or equivalent).
-- When `validatePlacement` is enabled, spawner blocks must be placeable in the target world.
 
 # Shop Display
 
@@ -2092,63 +2068,3 @@ The force resave process:
 - Logs each conversion for verification
 
 This is a powerful maintenance tool that should be used with caution, as it makes permanent changes to your shop data files. In rare cases, if the conversion process encounters severely corrupted data, it might result in item data loss.
-
-# Daily Rewards
-
-## dailyRewards
-
-Configures the daily reward system that grants players a base reward amount, increasing with claim streaks.
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `dailyRewards.enabled` | boolean | `true` | Whether the daily rewards system is enabled. |
-| `dailyRewards.baseReward` | double | `100.0` | Base reward amount for the daily claim. |
-| `dailyRewards.streakMultiplier` | double | `0.1` | Multiplier applied to the base reward for each streak day (e.g. `0.1` = 10% increase per day). Formula: `baseReward * (1 + (streak - 1) * streakMultiplier)`. |
-| `dailyRewards.cooldownHours` | int | `20` | Cooldown in hours before a player can claim again. |
-
-Example:
-
-```yaml
-dailyRewards:
-  enabled: true
-  baseReward: 100.0
-  streakMultiplier: 0.1
-  cooldownHours: 20
-```
-
-### Requirements
-- Rewards are tracked per-player with a timestamp-based cooldown.
-- The daily reward command is registered only when `enabled: true`.
-
-# Leaderboards
-
-## leaderboards
-
-Configures the economy leaderboards that rank players by shop activity (balance, earners, spenders, sellers, buyers, traders).
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `leaderboards.enabled` | boolean | `true` | Whether the leaderboard system is enabled. |
-| `leaderboards.cacheDurationSeconds` | int | `60` | How long leaderboard data is cached before refreshing (seconds). |
-| `leaderboards.pageSize` | int | `10` | Number of entries shown per leaderboard page. |
-| `leaderboards.types` | map | all `true` | Leaderboard types to enable: `balance`, `earners`, `spenders`, `sellers`, `buyers`, `traders`. |
-
-Example:
-
-```yaml
-leaderboards:
-  enabled: true
-  cacheDurationSeconds: 60
-  pageSize: 10
-  types:
-    balance: true
-    earners: true
-    spenders: true
-    sellers: true
-    buyers: true
-    traders: true
-```
-
-### Requirements
-- Leaderboard data is computed asynchronously from shop transaction records.
-- Individual leaderboard types can be disabled by setting their entry to `false`.

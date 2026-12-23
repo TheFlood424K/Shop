@@ -60,9 +60,6 @@ v2.0 replaces legacy chat components with Adventure Components, uses VaultUnlock
 - Show shops on [DynMap](https://dynmap.io/) and [BlueMap](https://bluemap.bluecolored.de/).
 - Support GeyserMC/Floodgate players.
 - Work with chests, barrels, and other configured container types.
-- Sell crate keys through configurable spawner shops (spawner-based entries with crate-key rewards).
-- Claim daily rewards with streak-based bonuses.
-- View economy leaderboards ranking players by balance, earners, spenders, sellers, buyers, and traders.
 
 ## Documentation
 
