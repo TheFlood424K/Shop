@@ -76,7 +76,7 @@ public class ResidenceHook {
             }
 
             // Check if player has the ShopRevanced.residence permission node (configurable bypass)
-            if (ShopRevanced.getPlugin().usePerms() && player.hasPermission("ShopRevanced.residence")) {
+            if (ShopRevanced.getPlugin().usePerms() && player.hasPermission("shop.residence")) {
                 return true;
             }
 

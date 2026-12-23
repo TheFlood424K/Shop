@@ -45,7 +45,7 @@ public class UpdateChecker {
     private static final String DEV_VERSION_MSG = "&l&e[ShopRevanced] &r&6Running development version &l&c{runningVersion}&r&6. If you encounter bugs, please roll back to the latest stable version.";
     //PermissionDefault.FALSE == OPs need the permission to be notified.
     //PermissionDefault.TRUE == all OPs are notified regardless of having the permission.
-    private static final Permission UPDATE_PERM = new Permission("ShopRevanced.update", PermissionDefault.FALSE);
+    private static final Permission UPDATE_PERM = new Permission("shop.update", PermissionDefault.FALSE);
     private static final long CHECK_INTERVAL = 12_000; //In ticks.
     private WrappedTask task;
 

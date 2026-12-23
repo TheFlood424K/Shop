@@ -64,3 +64,12 @@ permissions:
     shop.operator:
         description: Allows access to operator actions like setting currency, setting the gamble item, reloading configs, creating gamble/admin shops, etc.
         default: op
+    shop.arclight:
+        description: Allows player to bypass Arclight protection checks when creating shops.
+        default: op
+    shop.residence:
+        description: Allows player to bypass Residence protection checks when creating shops.
+        default: op
+    shop.update:
+        description: Allows player to receive ShopRevanced update notifications.
+        default: op
