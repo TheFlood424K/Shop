@@ -54,16 +54,16 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         player.setName("Toby");
         player.setOp(false);
         player.addAttachment(getPlugin(), "ShopRevanced.create.sell", true);
-        player.addAttachment(getPlugin(), "ShopRevanced.destroy", false);
-        player.addAttachment(getPlugin(), "ShopRevanced.operator", false);
+        player.addAttachment(getPlugin(), "shop.destroy", false);
+        player.addAttachment(getPlugin(), "shop.operator", false);
         // create the ShopRevanced
         AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 18, 65, 0, new ItemStack(Material.DIRT), "sell", 8, "1");
         PlayerSimulation simulation = new PlayerSimulation(player);
         simulation.simulateBlockBreak(shop.getSignLocation().getBlock());
-        assertEquals("§cYou are not authorized to destroy your own shops.", waitForNextMessage(player), "Player should be sent dialog denying own ShopRevanced destroy without ShopRevanced.destroy permission");
+        assertEquals("§cYou are not authorized to destroy your own shops.", waitForNextMessage(player), "Player should be sent dialog denying own shop destroy without shop.destroy permission");
         assertEquals(Material.OAK_WALL_SIGN, world.getBlockAt(shop.getSignLocation()).getType(), "ShopRevanced should still exist when player lacks destroy permission");
 
-        player.addAttachment(getPlugin(), "ShopRevanced.destroy", true);
+        player.addAttachment(getPlugin(), "shop.destroy", true);
         simulation.simulateBlockBreak(shop.getSignLocation().getBlock());
         assertEquals("§7You have destroyed your selling shop.", waitForNextMessage(player), "Player should be sent dialog after destroying ShopRevanced sign");
         assertEquals(Material.AIR, world.getBlockAt(shop.getSignLocation()).getType(), "ShopRevanced should be deleted when player has destroy permission");
@@ -126,7 +126,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
 
         PlayerMock playerThree = server.addPlayer();
         playerThree.setOp(false);
-        playerThree.addAttachment(getPlugin(), "ShopRevanced.destroy.other", true);
+        playerThree.addAttachment(getPlugin(), "shop.destroy.other", true);
         PlayerSimulation simulationThree = new PlayerSimulation(playerThree);
         simulationThree.simulateBlockBreak(shop.getSignLocation().getBlock());
         assertEquals("§7You have destroyed a selling shop owned by Toby.", waitForNextMessage(playerThree), "Player three should be sent dialog allowing shop destruction");
@@ -217,7 +217,7 @@ public class ShopDestroyTest extends BaseMockBukkitTest {
         assertNotNull(getPlugin().getShopRevancedHandler().getShopByChest(primary.getBlock()), "ShopRevanced should still exist after unauthorized attempt");
 
         // Grant destroy.other and allow breaking expansion chest
-        other.addAttachment(getPlugin(), "ShopRevanced.destroy.other", true);
+        other.addAttachment(getPlugin(), "shop.destroy.other", true);
         simOther.simulateBlockBreak(expansion);
         while (waitForNextMessage(other) != null) {}
         assertEquals(Material.AIR, expansion.getType(), "Expansion chest should break for authorized non-owner");
