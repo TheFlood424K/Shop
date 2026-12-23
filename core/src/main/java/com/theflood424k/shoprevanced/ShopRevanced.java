@@ -924,6 +924,16 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     public String getCurrencyName() {
+        // For ITEM currency, derive the display name from itemCurrency (the stack actually charged
+        // in trades) so it stays in sync after setItemCurrency() and across reload(), instead of
+        // reflecting the static currency.name from config.yml which setcurrency never updates.
+        // VAULT / EXPERIENCE keep using the configured currency.name.
+        if (currencyType == CurrencyType.ITEM && itemCurrency != null && itemNameUtil != null) {
+            String plain = PlainTextComponentSerializer.plainText().serialize(itemNameUtil.getName(itemCurrency));
+            if (plain != null && !plain.isBlank()) {
+                return plain;
+            }
+        }
         return currencyName;
     }
 
@@ -939,7 +949,7 @@ public class ShopRevanced extends JavaPlugin {
         String format = currencyFormat;
 
         if(format.contains("[name]")){
-            format = format.replace("[name]", currencyName);
+            format = format.replace("[name]", getCurrencyName());
         }
         if(format.contains("[price]")){
             if(currencyType == CurrencyType.VAULT) {
@@ -964,7 +974,7 @@ public class ShopRevanced extends JavaPlugin {
         String format = currencyFormat;
 
         if(format.contains("[name]")){
-            format = format.replace("[name]", currencyName);
+            format = format.replace("[name]", getCurrencyName());
         }
         if(format.contains("[price]")){
             if(currencyType == CurrencyType.VAULT)
