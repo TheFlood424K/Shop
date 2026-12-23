@@ -30,6 +30,7 @@ Version **v2.0** is a complete modernization of the original plugin: PaperMC 26.
 - **Modern server support:** PaperMC 26.2+ (base distribution), DivineMC 26.2–26.3, and Folia through separate compatibility distributions
 - **Platform compatibility modules:** `shop-compat-api` is shared by the Paper base, while `shop-compat-folia` and `shop-compat-divinemc` are packaged only by their respective distributions
 - **No NMS modules:** Version-specific server internals and `org.spigotmc.*` imports were removed in v2.0
+- **Spawner shops:** Sell crate keys through spawner-based shop entries (configurable via `spawnerShops`)
 
 ## Shop Types
 
@@ -38,6 +39,59 @@ Version **v2.0** is a complete modernization of the original plugin: PaperMC 26.
 - **Barter shops:** Exchange one item for another
 - **Combo shops:** Buy and sell the same item from one shop
 - **Gamble shops:** Let players risk currency for a configured random item
+
+## Economy Commands
+
+ShopRevanced includes a comprehensive economy system with the following commands:
+
+### `/daily` — Daily Rewards
+Claim your daily reward with streak tracking and cooldown.
+- `/daily` — Claim your daily reward
+- `/daily streak` — View your current streak
+- `/daily info` — Check when your next reward is available
+- **Permission:** `eco.daily` (default: true)
+
+### `/leaderboard` — Economy Leaderboards
+View top players across 6 leaderboard types.
+- `/leaderboard <type> [page]` — View leaderboard (GUI or text)
+- **Types:** `balance`, `earners`, `spenders`, `sellers`, `buyers`, `traders`
+- **Aliases:** `/lb`
+- **Permission:** `eco.leaderboard` (default: true)
+
+### `/balance` — Balance & Sidebar
+Check your balance or toggle the sidebar display.
+- `/balance` — View your balance
+- `/balance <player>` — View another player's balance (requires `eco.balance.other`)
+- `/balance sidebar on|off` — Toggle sidebar display
+- **Aliases:** `/bal`, `/money`, `/eco`
+- **Permission:** `eco.balance` (default: true)
+
+### `/shop transactions` — Transaction History
+View your personal transaction history with filters.
+- `/shop transactions [page] [all|income|expense]` — Open transaction history GUI
+- **Aliases:** `/shop txhistory`
+- **Permission:** `eco.transactions` (default: true)
+
+### `/shop tx lookup` — Admin Transaction Lookup
+Look up any transaction by ID or player (admin only).
+- `/shop tx lookup <transaction_id|player> [page]` — Look up transaction details
+- **Permission:** `eco.tx.lookup` (default: op)
+
+## PlaceholderAPI Placeholders
+
+When PlaceholderAPI is installed, ShopRevanced provides the following economy placeholders:
+
+| Placeholder | Description |
+|-------------|-------------|
+| `%economy_balance%` | Player's raw balance |
+| `%economy_balance_fmt%` | Player's formatted balance (with currency symbol) |
+| `%economy_daily_streak%` | Player's current daily reward streak |
+| `%economy_daily_cooldown%` | Minutes until next daily claim (0 if available) |
+| `%economy_daily_sell_limit%` | Daily sell limit (if configured) |
+| `%economy_leaderboard_<type>_<rank>%` | Leaderboard entry (e.g., `%economy_leaderboard_balance_1%`) |
+
+**Leaderboard types:** `balance`, `earners`, `spenders`, `sellers`, `buyers`, `traders`
+**Ranks:** 1-10
 
 ## Usage
 
