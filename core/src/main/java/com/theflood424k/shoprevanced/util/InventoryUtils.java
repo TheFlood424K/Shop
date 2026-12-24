@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.util;
 
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import io.papermc.paper.datacomponent.DataComponentTypes;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
@@ -188,6 +189,14 @@ public class InventoryUtils {
             itemStack1.setItemMeta(i1Meta);
             itemStack2.setItemMeta(i2Meta);
         }
+
+        // Ignore minecraft:tooltip_display drift: items captured under older
+        // component defaults carry different hidden_components lists than freshly
+        // created items. tooltip_display is purely presentational and must not
+        // affect stock counting or trade matching. Strip it from both sides before
+        // the final similarity check; every other component must still match exactly.
+        itemStack1.unsetData(DataComponentTypes.TOOLTIP_DISPLAY);
+        itemStack2.unsetData(DataComponentTypes.TOOLTIP_DISPLAY);
 
         return itemStack1.isSimilar(itemStack2);
     }
