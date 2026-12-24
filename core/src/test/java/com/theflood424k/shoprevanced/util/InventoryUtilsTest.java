@@ -4,14 +4,19 @@ import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemEnchantments;
+import io.papermc.paper.datacomponent.item.ItemLore;
 import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -138,6 +143,95 @@ class InventoryUtilsTest extends BaseMockBukkitTest {
 
         assertFalse(InventoryUtils.itemstacksAreSimilar(stored, plain),
                 "an enchanted item must not match an unenchanted one");
+    }
+
+    // ---------- D16: item-name / lore component-structure drift ----------
+
+    /**
+     * Stored-form VoteKey: name and lore carried as an empty-text root component
+     * with the visible text in `extra` children (as produced by older capture
+     * generations), short tooltip_display list.
+     */
+    private static ItemStack storedVoteKey() {
+        ItemStack item = new ItemStack(Material.TRIAL_KEY);
+        item.setData(DataComponentTypes.CUSTOM_NAME,
+                Component.text("").append(Component.text("Vote Key")));
+        item.setData(DataComponentTypes.LORE,
+                ItemLore.lore(List.of(
+                        Component.text("").append(Component.text("CAN BE REDEEMED AT SPAWN")))));
+        item.setData(DataComponentTypes.TOOLTIP_DISPLAY,
+                TooltipDisplay.tooltipDisplay()
+                        .hiddenComponents(Set.of(DataComponentTypes.CAN_PLACE_ON))
+                        .build());
+        return item;
+    }
+
+    /**
+     * Live-form VoteKey: name and lore carried as plain text components,
+     * long tooltip_display list.
+     */
+    private static ItemStack liveVoteKey() {
+        ItemStack item = new ItemStack(Material.TRIAL_KEY);
+        item.setData(DataComponentTypes.CUSTOM_NAME, Component.text("Vote Key"));
+        item.setData(DataComponentTypes.LORE,
+                ItemLore.lore(List.of(Component.text("CAN BE REDEEMED AT SPAWN"))));
+        item.setData(DataComponentTypes.TOOLTIP_DISPLAY,
+                TooltipDisplay.tooltipDisplay()
+                        .hiddenComponents(Set.of(DataComponentTypes.JUKEBOX_PLAYABLE))
+                        .build());
+        return item;
+    }
+
+    @Test
+    void storedFormAndLiveFormVoteKeysMatch() {
+        // Same visible name ("Vote Key") and lore ("CAN BE REDEEMED AT SPAWN"),
+        // different component structure and different tooltip_display → match.
+        assertTrue(InventoryUtils.itemstacksAreSimilar(storedVoteKey(), liveVoteKey()),
+                "stored-form and live-form VoteKeys with the same visible name/lore should match");
+    }
+
+    @Test
+    void differentLoreTextDoesNotMatch() {
+        ItemStack stored = storedVoteKey();
+        ItemStack live = liveVoteKey();
+        live.setData(DataComponentTypes.LORE,
+                ItemLore.lore(List.of(Component.text("Different lore text"))));
+
+        assertFalse(InventoryUtils.itemstacksAreSimilar(stored, live),
+                "items differing in lore visible text must not match");
+    }
+
+    @Test
+    void differentCustomDataDoesNotMatch() {
+        ItemStack a = storedVoteKey();
+        ItemStack b = liveVoteKey();
+        ItemMeta ma = a.getItemMeta();
+        ma.getPersistentDataContainer()
+                .set(NamespacedKey.minecraft("shoprevanced_test"), PersistentDataType.STRING, "a");
+        a.setItemMeta(ma);
+        ItemMeta mb = b.getItemMeta();
+        mb.getPersistentDataContainer()
+                .set(NamespacedKey.minecraft("shoprevanced_test"), PersistentDataType.STRING, "b");
+        b.setItemMeta(mb);
+
+        assertFalse(InventoryUtils.itemstacksAreSimilar(a, b),
+                "items differing in custom_data must not match");
+    }
+
+    @Test
+    void nameUnderItemNameVersusCustomNameSameVisibleTextMatches() {
+        ItemStack customNameSide = liveVoteKey(); // name under CUSTOM_NAME
+        ItemStack itemNameSide = new ItemStack(Material.TRIAL_KEY);
+        itemNameSide.setData(DataComponentTypes.ITEM_NAME, Component.text("Vote Key"));
+        itemNameSide.setData(DataComponentTypes.LORE,
+                ItemLore.lore(List.of(Component.text("CAN BE REDEEMED AT SPAWN"))));
+        itemNameSide.setData(DataComponentTypes.TOOLTIP_DISPLAY,
+                TooltipDisplay.tooltipDisplay()
+                        .hiddenComponents(Set.of(DataComponentTypes.JUKEBOX_PLAYABLE))
+                        .build());
+
+        assertTrue(InventoryUtils.itemstacksAreSimilar(customNameSide, itemNameSide),
+                "name under ITEM_NAME vs CUSTOM_NAME with the same visible text should match");
     }
 }
 

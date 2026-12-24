@@ -4,6 +4,9 @@ package com.theflood424k.shoprevanced.util;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.ItemEnchantments;
+import io.papermc.paper.datacomponent.item.ItemLore;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
@@ -231,7 +234,67 @@ public class InventoryUtils {
         itemStack1.unsetData(DataComponentTypes.TOOLTIP_DISPLAY);
         itemStack2.unsetData(DataComponentTypes.TOOLTIP_DISPLAY);
 
+        // Normalize item-name and lore component-structure drift: items captured
+        // under older component defaults may carry the visible name/lore as an
+        // empty-text root component with the real text in `extra` children, while
+        // freshly captured items carry them as plain text components. The raw
+        // component structure must not affect matching — only the visible text.
+        // custom_data and all other components stay strict.
+        if (!nameMatches(i1, i2)) {
+            return false;
+        }
+        if (!loreMatches(i1, i2)) {
+            return false;
+        }
+        itemStack1.unsetData(DataComponentTypes.CUSTOM_NAME);
+        itemStack1.unsetData(DataComponentTypes.ITEM_NAME);
+        itemStack1.unsetData(DataComponentTypes.LORE);
+        itemStack2.unsetData(DataComponentTypes.CUSTOM_NAME);
+        itemStack2.unsetData(DataComponentTypes.ITEM_NAME);
+        itemStack2.unsetData(DataComponentTypes.LORE);
+
         return itemStack1.isSimilar(itemStack2);
+    }
+
+    /**
+     * Returns true when the visible item name of both stacks is equal. The name
+     * may be carried under {@link DataComponentTypes#CUSTOM_NAME} or under
+     * {@link DataComponentTypes#ITEM_NAME}; a placement difference alone does not
+     * fail the match — only a difference in the visible text does. Reads from the
+     * originals, since some server implementations' {@code clone()} drops data
+     * components.
+     */
+    private static boolean nameMatches(ItemStack i1, ItemStack i2) {
+        return visibleName(i1).equals(visibleName(i2));
+    }
+
+    /**
+     * Returns true when the visible lore lines of both stacks are equal as a list
+     * of plain-text lines. Raw component structure (empty-text wrapper plus extra
+     * children versus a plain component) does not matter — only the visible text
+     * of each line. Reads from the originals.
+     */
+    private static boolean loreMatches(ItemStack i1, ItemStack i2) {
+        return visibleLoreLines(i1).equals(visibleLoreLines(i2));
+    }
+
+    private static String visibleName(ItemStack item) {
+        Component customName = item.getData(DataComponentTypes.CUSTOM_NAME);
+        Component itemName = item.getData(DataComponentTypes.ITEM_NAME);
+        Component name = customName != null ? customName : itemName;
+        return name != null ? PlainTextComponentSerializer.plainText().serialize(name) : "";
+    }
+
+    private static List<String> visibleLoreLines(ItemStack item) {
+        ItemLore lore = item.getData(DataComponentTypes.LORE);
+        if (lore == null) {
+            return List.of();
+        }
+        List<String> lines = new ArrayList<>();
+        for (Component line : lore.lines()) {
+            lines.add(PlainTextComponentSerializer.plainText().serialize(line));
+        }
+        return lines;
     }
 
     /**
