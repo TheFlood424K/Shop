@@ -252,33 +252,32 @@ public class ConfigManager {
 
         hookTowny = config.getBoolean("hookTowny");
 
-        try {
-            displayType = com.theflood424k.shoprevanced.display.DisplayType.valueOf(config.getString("displayType"));
-        } catch (Exception e) {
-            displayType = com.theflood424k.shoprevanced.display.DisplayType.ITEM;
-        }
+        displayType = enumConstantCaseInsensitive(
+                com.theflood424k.shoprevanced.display.DisplayType.class,
+                config.getString("displayType"),
+                com.theflood424k.shoprevanced.display.DisplayType.ITEM);
 
-        try {
-            displayTagOption = com.theflood424k.shoprevanced.display.DisplayTagOption.valueOf(config.getString("displayNameTags"));
-        } catch (Exception e) {
-            displayTagOption = com.theflood424k.shoprevanced.display.DisplayTagOption.NONE;
-        }
+        displayTagOption = enumConstantCaseInsensitive(
+                com.theflood424k.shoprevanced.display.DisplayTagOption.class,
+                config.getString("displayNameTags"),
+                com.theflood424k.shoprevanced.display.DisplayTagOption.NONE);
 
-        try {
-            List<String> cycle = config.getStringList("displayCycle");
-            if (cycle.isEmpty()) {
-                for (com.theflood424k.shoprevanced.display.DisplayType dt : com.theflood424k.shoprevanced.display.DisplayType.values()) {
-                    cycle.add(dt.name());
-                }
+        List<String> cycle = config.getStringList("displayCycle");
+        if (cycle.isEmpty()) {
+            for (com.theflood424k.shoprevanced.display.DisplayType dt : com.theflood424k.shoprevanced.display.DisplayType.values()) {
+                cycle.add(dt.name());
             }
-
-            displayCycle = new com.theflood424k.shoprevanced.display.DisplayType[cycle.size()];
-            for (int i = 0; i < cycle.size(); i++) {
-                displayCycle[i] = com.theflood424k.shoprevanced.display.DisplayType.valueOf(cycle.get(i));
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
         }
+
+        List<com.theflood424k.shoprevanced.display.DisplayType> parsedCycle = new ArrayList<>();
+        for (String entry : cycle) {
+            com.theflood424k.shoprevanced.display.DisplayType parsed =
+                    enumConstantCaseInsensitive(com.theflood424k.shoprevanced.display.DisplayType.class, entry);
+            if (parsed != null) {
+                parsedCycle.add(parsed);
+            }
+        }
+        displayCycle = parsedCycle.toArray(new com.theflood424k.shoprevanced.display.DisplayType[0]);
 
         checkItemDurability = config.getBoolean("checkItemDurability");
         ignoreItemRepairCost = config.getBoolean("ignoreItemRepairCost");
@@ -306,11 +305,8 @@ public class ConfigManager {
 
         destroyShopRequiresSneak = config.getBoolean("destroyShopRequiresSneak");
 
-        try {
-            currencyType = CurrencyType.valueOf(config.getString("currency.type"));
-        } catch (Exception e) {
-            currencyType = CurrencyType.ITEM;
-        }
+        currencyType = enumConstantCaseInsensitive(
+                CurrencyType.class, config.getString("currency.type"), CurrencyType.ITEM);
 
         if (currencyType == CurrencyType.VAULT) {
             allowFractionalCurrency = config.getBoolean("allowFractionalCurrency");
@@ -411,10 +407,9 @@ public class ConfigManager {
 
         enabledContainers = new ArrayList<>();
         for (String materialString : config.getStringList("enabledContainers")) {
-            try {
-                enabledContainers.add(Material.valueOf(materialString));
-            } catch (IllegalArgumentException e) {
-                // skip invalid material
+            Material material = enumConstantCaseInsensitive(Material.class, materialString);
+            if (material != null) {
+                enabledContainers.add(material);
             }
         }
 
@@ -427,11 +422,8 @@ public class ConfigManager {
         returnCreationCost = config.getBoolean("returnCreationCost");
         allowPartialSales = config.getBoolean("allowPartialSales");
 
-        try {
-            itemListType = ItemListType.valueOf(config.getString("itemList"));
-        } catch (Exception e) {
-            itemListType = ItemListType.NONE;
-        }
+        itemListType = enumConstantCaseInsensitive(
+                ItemListType.class, config.getString("itemList"), ItemListType.NONE);
 
         worldBlackList = config.getStringList("worldBlacklist");
         for (String world : config.getStringList("worldBlacklist")) {
@@ -439,10 +431,18 @@ public class ConfigManager {
         }
 
         clickTypeActionMap = new HashMap<>();
-        clickTypeActionMap.put(com.theflood424k.shoprevanced.util.ShopClickType.valueOf(config.getString("actionMappings.transactWithShop")), com.theflood424k.shoprevanced.util.ShopAction.TRANSACT);
-        clickTypeActionMap.put(com.theflood424k.shoprevanced.util.ShopClickType.valueOf(config.getString("actionMappings.transactWithShopFullStack")), com.theflood424k.shoprevanced.util.ShopAction.TRANSACT_FULLSTACK);
-        clickTypeActionMap.put(com.theflood424k.shoprevanced.util.ShopClickType.valueOf(config.getString("actionMappings.viewShopDetails")), com.theflood424k.shoprevanced.util.ShopAction.VIEW_DETAILS);
-        clickTypeActionMap.put(com.theflood424k.shoprevanced.util.ShopClickType.valueOf(config.getString("actionMappings.cycleShopDisplay")), com.theflood424k.shoprevanced.util.ShopAction.CYCLE_DISPLAY);
+        clickTypeActionMap.put(
+                enumConstantCaseInsensitive(com.theflood424k.shoprevanced.util.ShopClickType.class, config.getString("actionMappings.transactWithShop")),
+                com.theflood424k.shoprevanced.util.ShopAction.TRANSACT);
+        clickTypeActionMap.put(
+                enumConstantCaseInsensitive(com.theflood424k.shoprevanced.util.ShopClickType.class, config.getString("actionMappings.transactWithShopFullStack")),
+                com.theflood424k.shoprevanced.util.ShopAction.TRANSACT_FULLSTACK);
+        clickTypeActionMap.put(
+                enumConstantCaseInsensitive(com.theflood424k.shoprevanced.util.ShopClickType.class, config.getString("actionMappings.viewShopDetails")),
+                com.theflood424k.shoprevanced.util.ShopAction.VIEW_DETAILS);
+        clickTypeActionMap.put(
+                enumConstantCaseInsensitive(com.theflood424k.shoprevanced.util.ShopClickType.class, config.getString("actionMappings.cycleShopDisplay")),
+                com.theflood424k.shoprevanced.util.ShopAction.CYCLE_DISPLAY);
 
         // Load ShopRevanced display optimization settings
         displayProcessInterval = config.getDouble("displayProcessInterval");
@@ -940,6 +940,42 @@ public class ConfigManager {
         } catch (Exception e) {
             e.printStackTrace();
         }
+    }
+
+    /**
+     * Looks up an enum constant by name, case-insensitively.
+     * Returns {@code defaultValue} when no constant matches (case-insensitively).
+     *
+     * @param <T>          the enum type
+     * @param enumType     the enum class
+     * @param name         the config value to match against constant names
+     * @param defaultValue the fallback when the value does not match any constant
+     * @return the matching enum constant, or {@code defaultValue}
+     */
+    private static <T extends Enum<T>> T enumConstantCaseInsensitive(
+            Class<T> enumType, String name, T defaultValue) {
+        if (name == null || name.isBlank()) {
+            return defaultValue;
+        }
+        for (T constant : enumType.getEnumConstants()) {
+            if (constant.name().equalsIgnoreCase(name)) {
+                return constant;
+            }
+        }
+        return defaultValue;
+    }
+
+    /**
+     * Looks up an enum constant by name, case-insensitively.
+     * Returns {@code null} when no constant matches (case-insensitively).
+     *
+     * @param <T>   the enum type
+     * @param enumType the enum class
+     * @param name  the config value to match against constant names
+     * @return the matching enum constant, or {@code null}
+     */
+    private static <T extends Enum<T>> T enumConstantCaseInsensitive(Class<T> enumType, String name) {
+        return enumConstantCaseInsensitive(enumType, name, null);
     }
 }
 

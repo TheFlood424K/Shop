@@ -358,6 +358,72 @@ class ConfigValidatorTest {
         }
 
         @Test
+        @DisplayName("itemListType lowercase 'none' -> accepted as NONE")
+        void itemListTypeLowercaseIsAccepted() {
+            assertDoesNotThrow(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "none", "NONE"));
+        }
+
+        @Test
+        @DisplayName("itemListType mixed-case 'Deny_List' -> accepted as DENY_LIST")
+        void itemListTypeMixedCaseIsAccepted() {
+            assertDoesNotThrow(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "Deny_List", "NONE"));
+        }
+
+        @Test
+        @DisplayName("displayNameTags lowercase 'none' -> accepted as NONE")
+        void displayNameTagsLowercaseIsAccepted() {
+            assertDoesNotThrow(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "NONE", "none"));
+        }
+
+        @Test
+        @DisplayName("displayNameTags mixed-case 'View_Sign' -> accepted as VIEW_SIGN")
+        void displayNameTagsMixedCaseIsAccepted() {
+            assertDoesNotThrow(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "NONE", "View_Sign"));
+        }
+
+        @Test
+        @DisplayName("genuinely invalid itemListType still throws -> BOGUS")
+        void invalidItemListTypeStillThrows() {
+            expectInvalid(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "BOGUS", "NONE"), "itemListType", "ItemListType");
+        }
+
+        @Test
+        @DisplayName("genuinely invalid displayNameTags still throws -> BOGUS")
+        void invalidDisplayNameTagsStillThrows() {
+            expectInvalid(() -> validator.validate(
+                VALID_CREATION_COST, VALID_DESTRUCTION_COST, VALID_TELEPORT_COST, VALID_TELEPORT_COOLDOWN,
+                VALID_DISPLAY_PROCESS_INTERVAL, VALID_MAX_SHOP_DISPLAY_DISTANCE,
+                VALID_SHOP_SEARCH_RADIUS, VALID_DISPLAY_BATCH_SIZE, VALID_DISPLAY_BATCH_DELAY,
+                validPriceSuffixes(), VALID_PRICE_SUFFIX_MINIMUM_VALUE, CurrencyType.ITEM, null,
+                validClickTypeActionMap(), "ITEM", "BOGUS"), "displayNameTags", "DisplayTagOption");
+        }
+
+        @Test
         @DisplayName("blank or null itemListType -> IllegalStateException")
         void blankOrNullItemListType() {
             expectInvalid(() -> validator.validate(
@@ -458,6 +524,28 @@ class ConfigValidatorTest {
         void itemWithoutEconomyViaConfigManagerNoException() {
             ConfigManager config = validConfigMock();
             when(config.getCurrencyType()).thenReturn(CurrencyType.ITEM);
+            assertDoesNotThrow(() -> validator.validate(config, null));
+        }
+
+        @Test
+        @DisplayName("legacy lowercase itemListType 'none' and displayNameTags 'none' -> accepted")
+        void legacyLowercaseEnumValuesAcceptedViaConfigManager() {
+            ConfigManager config = validConfigMock();
+            YamlConfiguration yaml = mock(YamlConfiguration.class);
+            when(yaml.getString("itemList")).thenReturn("none");
+            when(yaml.getString("displayNameTags")).thenReturn("none");
+            when(config.getConfig()).thenReturn(yaml);
+            assertDoesNotThrow(() -> validator.validate(config, null));
+        }
+
+        @Test
+        @DisplayName("legacy mixed-case itemListType 'Deny_List' and displayNameTags 'View_Sign' -> accepted")
+        void legacyMixedCaseEnumValuesAcceptedViaConfigManager() {
+            ConfigManager config = validConfigMock();
+            YamlConfiguration yaml = mock(YamlConfiguration.class);
+            when(yaml.getString("itemList")).thenReturn("Deny_List");
+            when(yaml.getString("displayNameTags")).thenReturn("View_Sign");
+            when(config.getConfig()).thenReturn(yaml);
             assertDoesNotThrow(() -> validator.validate(config, null));
         }
     }

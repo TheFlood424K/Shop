@@ -212,11 +212,15 @@ public class ConfigValidator {
             return null;
         }
 
-        try {
-            return Enum.valueOf(enumType, value);
-        } catch (IllegalArgumentException e) {
-            problems.append(fieldName).append(" must be a valid ").append(enumType.getSimpleName()).append("\n");
-            return null;
+        // Case-insensitive match so legacy configs (e.g. 'none' instead of 'NONE')
+        // are accepted instead of hard-disabling the plugin.
+        for (T constant : enumType.getEnumConstants()) {
+            if (constant.name().equalsIgnoreCase(value)) {
+                return constant;
+            }
         }
+
+        problems.append(fieldName).append(" must be a valid ").append(enumType.getSimpleName()).append("\n");
+        return null;
     }
 }
