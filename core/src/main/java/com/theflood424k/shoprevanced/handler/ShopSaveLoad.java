@@ -5,6 +5,10 @@ import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ComboShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.display.DisplayType;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.theflood424k.shoprevanced.util.ItemStackUtils;
 import com.theflood424k.shoprevanced.util.PlayerHeadCache;
 import com.theflood424k.shoprevanced.util.PlayerNameCache;
 import com.theflood424k.shoprevanced.util.ShopRevancedLogger;
@@ -15,6 +19,8 @@ import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
 import java.io.File;
 import java.io.IOException;
@@ -142,7 +148,12 @@ public class ShopSaveLoad {
                     if (shop.getType() == ShopType.GAMBLE) {
                         itemStack = new ItemStack(org.bukkit.Material.AIR);
                     }
-                    config.set("shops." + owner + "." + shopNumber + ".item", itemStack);
+                    // Save items as lossless component-based JSON so text components (lore,
+                    // custom_name, custom_data, ...) round-trip byte-for-byte instead of being
+                    // re-emitted by legacy YAML deserialization in expanded/mutated form.
+                    ItemStack saveStack = stripUnresolvedSkullProfile(itemStack, shop);
+                    config.set("shops." + owner + "." + shopNumber + ".item",
+                            ItemStackUtils.serializeItemAsJson(saveStack).toString());
                     if (shop.getType() != ShopType.GAMBLE && shop.getPendingHeadOwner() != null) {
                         config.set("shops." + owner + "." + shopNumber + ".itemHeadOwner", shop.getPendingHeadOwner().toString());
                     }
@@ -150,7 +161,9 @@ public class ShopSaveLoad {
                     if (shop.getType() == ShopType.BARTER) {
                         ItemStack barterItemStack = shop.getSecondaryItemStack();
                         barterItemStack.setAmount(1);
-                        config.set("shops." + owner + "." + shopNumber + ".itemBarter", barterItemStack);
+                        ItemStack saveBarterStack = stripUnresolvedSkullProfile(barterItemStack, shop);
+                        config.set("shops." + owner + "." + shopNumber + ".itemBarter",
+                                ItemStackUtils.serializeItemAsJson(saveBarterStack).toString());
                         if (shop.getPendingBarterHeadOwner() != null) {
                             config.set("shops." + owner + "." + shopNumber + ".itemBarterHeadOwner", shop.getPendingBarterHeadOwner().toString());
                         }
@@ -457,7 +470,7 @@ public class ShopSaveLoad {
 
                         String itemPath = "shops." + shopOwner + "." + shopNumber + ".item";
                         rejectNestedUnresolvedHeads(strippedHeadOwners, itemPath, shopOwner, shopNumber);
-                        ItemStack itemStack = config.getItemStack(itemPath);
+                        ItemStack itemStack = loadItemStack(config, itemPath);
                         if (shopType == ShopType.GAMBLE) {
                             itemStack = plugin.getGambleDisplayItem();
                         }
@@ -481,7 +494,7 @@ public class ShopSaveLoad {
                             shop.setPendingHeadOwner(pendingOwner);
                         }
                         if (shop.getType() == ShopType.BARTER) {
-                            ItemStack barterItemStack = config.getItemStack("shops." + shopOwner + "." + shopNumber + ".itemBarter");
+                            ItemStack barterItemStack = loadItemStack(config, "shops." + shopOwner + "." + shopNumber + ".itemBarter");
                             shop.setSecondaryItemStack(barterItemStack);
                             UUID pendingBarterOwner = strippedHeadOwners.get(itemPath + "Barter");
                             if (pendingBarterOwner == null) pendingBarterOwner = parseUuid(config.getString(itemPath + "BarterHeadOwner"));
@@ -554,6 +567,54 @@ public class ShopSaveLoad {
                 }
             }
         }
+    }
+
+    /**
+     * Removes an unresolved player-head profile from the stack being saved so a partial profile
+     * is never serialized into the shop file (which would trigger an eager Mojang lookup on the
+     * next load). The unresolved owner is re-attached lazily via {@link AbstractShop#setPendingHeadOwner}.
+     * <p>
+     * The passed stack is a clone and is mutated; the shop's own stack is unaffected.
+     *
+     * @param itemStack the stack clone to sanitize before serialization
+     * @param shop      the shop whose pending-head-owner metadata records the unresolved owner
+     * @return the (mutated) clone with any unresolved skull profile cleared
+     */
+    private ItemStack stripUnresolvedSkullProfile(ItemStack itemStack, AbstractShop shop) {
+        ItemMeta meta = itemStack.getItemMeta();
+        if (meta instanceof SkullMeta skullMeta) {
+            PlayerProfile profile = skullMeta.getPlayerProfile();
+            if (profile != null && !profile.isComplete()) {
+                skullMeta.setPlayerProfile(null);
+                itemStack.setItemMeta(skullMeta);
+                UUID owner = shop.getPendingHeadOwner();
+                if (owner == null && skullMeta.getOwningPlayer() != null) {
+                    owner = skullMeta.getOwningPlayer().getUniqueId();
+                }
+                if (owner != null) {
+                    shop.setPendingHeadOwner(owner);
+                }
+            }
+        }
+        return itemStack;
+    }
+
+    /**
+     * Loads a shop item from configuration, preferring the lossless JSON form written by
+     * {@link #saveShops()} under the same path, and falling back to the legacy YAML-map form
+     * (`config.getItemStack`) so existing production shop files keep loading unchanged.
+     *
+     * @param config the shop configuration
+     * @param path   the configuration path of the item (e.g. {@code shops.owner.number.item})
+     * @return the deserialized item, or {@code null} when no item is stored at {@code path}
+     */
+    private ItemStack loadItemStack(YamlConfiguration config, String path) {
+        Object raw = config.get(path);
+        if (raw instanceof String json) {
+            JsonObject object = JsonParser.parseString(json).getAsJsonObject();
+            return ItemStackUtils.deserializeItemFromJson(object);
+        }
+        return config.getItemStack(path);
     }
 
     /**
