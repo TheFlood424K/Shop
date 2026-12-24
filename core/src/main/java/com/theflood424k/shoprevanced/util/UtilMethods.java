@@ -27,6 +27,7 @@ import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.block.Sign;
+import org.bukkit.configuration.file.YamlConfiguration;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -37,11 +38,9 @@ import java.util.*;
 import java.io.ByteArrayOutputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import org.bukkit.util.io.BukkitObjectOutputStream;
-import org.bukkit.util.io.BukkitObjectInputStream;
 
 public class UtilMethods {
 
@@ -1108,30 +1107,54 @@ public class UtilMethods {
         }
     }
 
+    private static final byte[] YAML_ITEM_PREFIX = "shop-yaml-v1\n".getBytes(StandardCharsets.UTF_8);
+
     public static String itemStackToBase64(ItemStack item) throws IOException {
-        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        BukkitObjectOutputStream dataOutput = new BukkitObjectOutputStream(outputStream);
+        ItemStack copy = item.clone();
+        if (copy.getAmount() > 64) copy.setAmount(64);
 
-        // Set max item stack size to 64 if its higher than 64
-        // Otherwise the serialization complains...
-        if (item.getAmount() > 64) { item.setAmount(64); }
-
-        // Write the ItemStack to the ObjectOutputStream
-        dataOutput.writeObject(item);
-        dataOutput.close();
-
-        // Encode the byte array to a Base64 string
-        return Base64.getEncoder().encodeToString(outputStream.toByteArray());
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("item", copy);
+        byte[] yaml = config.saveToString().getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream output = new ByteArrayOutputStream(YAML_ITEM_PREFIX.length + yaml.length);
+        output.write(YAML_ITEM_PREFIX);
+        output.write(yaml);
+        return Base64.getEncoder().encodeToString(output.toByteArray());
     }
 
     public static ItemStack itemStackFromBase64(String data) throws IOException, ClassNotFoundException {
-        ByteArrayInputStream inputStream = new ByteArrayInputStream(Base64.getDecoder().decode(data));
-        BukkitObjectInputStream dataInput = new BukkitObjectInputStream(inputStream);
+        byte[] serialized = Base64.getDecoder().decode(data);
+        if (startsWith(serialized, YAML_ITEM_PREFIX)) {
+            String yaml = new String(serialized, YAML_ITEM_PREFIX.length,
+                    serialized.length - YAML_ITEM_PREFIX.length, StandardCharsets.UTF_8);
+            SkullConfigSanitizer.SanitizedYaml sanitized = SkullConfigSanitizer.parse(yaml);
+            if (!sanitized.loadSucceeded()) throw new IOException("Unable to read serialized transaction item");
+            ItemStack item = sanitized.config().getItemStack("item");
+            if (item == null) throw new IOException("Serialized transaction item is missing");
+            if (!sanitized.strippedHeadOwners().isEmpty()) {
+                UUID owner = sanitized.strippedHeadOwners().get("item");
+                if (owner == null || sanitized.strippedHeadOwners().size() != 1) {
+                    throw new IOException("Serialized transaction contains a nested unresolved player head");
+                }
+                if (!PlayerHeadCache.attachCompleteProfile(item, owner)) {
+                    PlayerHeadCache.requestResolution(owner);
+                    throw new IOException("Serialized transaction player head is not resolved yet");
+                }
+            }
+            return item;
+        }
 
-        // Read the ItemStack from the ObjectInputStream
-        ItemStack item = (ItemStack) dataInput.readObject();
-        dataInput.close();
-        return item;
+        // Java serialization can construct skull metadata during readObject(). There is no safe
+        // byte-level way to distinguish a complete profile from one that queues a remote lookup.
+        throw new IOException("Legacy Java-serialized transaction items require an explicit safe migration");
+    }
+
+    private static boolean startsWith(byte[] value, byte[] prefix) {
+        if (value.length < prefix.length) return false;
+        for (int i = 0; i < prefix.length; i++) {
+            if (value[i] != prefix[i]) return false;
+        }
+        return true;
     }
 
     public static List<String> splitStringIntoLines(String text, int maxLineLength) {

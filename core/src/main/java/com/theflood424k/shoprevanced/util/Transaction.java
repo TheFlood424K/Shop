@@ -38,6 +38,8 @@ public class Transaction {
 
     // The item that is being sold in the transaction
     private ItemStack itemBeingSold;
+    private ItemStack paymentItem;
+    private boolean unresolvedHead;
     // The original amount of the item being sold (single qty)
     private int originalAmountBeingSold;
     // The amount of the item being sold in the tx, might be a higher or lower quantity than originalAmountBeingSold
@@ -53,7 +55,14 @@ public class Transaction {
 
         this.price = shop.getPrice();
         this.itemBeingSold = shop.getItemStack();
+        if (shop.getType() != ShopType.GAMBLE) {
+            resolveHeadIdentity(this.itemBeingSold, shop.getPendingHeadOwner());
+        }
         this.amountBeingSold = shop.getAmount();
+        if (shop.getType() == ShopType.BARTER) {
+            this.paymentItem = shop.getSecondaryItemStack();
+            resolveHeadIdentity(this.paymentItem, shop.getPendingBarterHeadOwner());
+        }
 
         if (shop instanceof ComboShop) {
             // From players perspective, they are selling to the ShopRevanced
@@ -82,8 +91,8 @@ public class Transaction {
         else if (shop.getType() == ShopType.BARTER) {
             // Player is buying from the ShopRevanced!
             // The buyer is going to use an item for their currency/payment
-            this.buyer = new TransactionParty(true, false, player, player.getInventory(), shop.getSecondaryItemStack());
-            this.seller = new TransactionParty(false, shop.isAdmin(), shop.getOwner(), shop.getInventory(), shop.getSecondaryItemStack());
+            this.buyer = new TransactionParty(true, false, player, player.getInventory(), this.paymentItem);
+            this.seller = new TransactionParty(false, shop.isAdmin(), shop.getOwner(), shop.getInventory(), this.paymentItem);
         }
         else if (transactionType == ShopType.BUY) {
             // ShopRevanced is buying from the player
@@ -101,6 +110,15 @@ public class Transaction {
         // i.e. a partial sale, or a sale of a full stack of items
         this.originalPrice = this.price;
         this.originalAmountBeingSold = this.amountBeingSold;
+        if (this.unresolvedHead) this.error = TransactionError.CANCELLED;
+    }
+
+    private void resolveHeadIdentity(ItemStack item, java.util.UUID owner) {
+        if (owner == null) return;
+        if (!PlayerHeadCache.attachCompleteProfile(item, owner)) {
+            unresolvedHead = true;
+            PlayerHeadCache.requestResolution(owner);
+        }
     }
 
     public void negotiatePurchase() {
@@ -109,6 +127,10 @@ public class Transaction {
 
     // Calculate the maximum amount the transaction can spend/purchase
     public void negotiatePurchase(int desiredAmount) {
+        if (unresolvedHead) {
+            setError(TransactionError.CANCELLED);
+            return;
+        }
         // Don't perform this processing if we are a gamble ShopRevanced!
         if (shop.getType() == ShopType.GAMBLE) { return; }
         // Handle free transactions
@@ -336,7 +358,7 @@ public class Transaction {
     public Map<ItemStack, Integer> getItems() {
         Map<ItemStack, Integer> items = new HashMap<>();
         items.put(this.itemBeingSold, this.amountBeingSold);
-        if (shop.getSecondaryItemStack() != null) { items.put(shop.getSecondaryItemStack(), (int) this.price); }
+        if (this.paymentItem != null) { items.put(this.paymentItem, (int) this.price); }
         return items;
     }
 

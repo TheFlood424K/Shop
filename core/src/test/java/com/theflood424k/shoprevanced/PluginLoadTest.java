@@ -17,4 +17,23 @@ public class PluginLoadTest extends BaseMockBukkitTest {
         assertNotNull(getPlugin(), "Plugin should be loaded by MockBukkit");
         assertTrue(getPlugin().isEnabled(), "Plugin should be enabled inside MockBukkit environment");
     }
+
+    @Test
+    void configuredCommandAliasShouldRegisterBaseCommand() {
+        assertEquals("shop", getPlugin().getConfigManager().getCommandAlias());
+        assertNotNull(getServer().getCommandMap().getCommand("shop"),
+                "Plugin startup must register the configured base command");
+    }
+
+    @Test
+    void namespacedKeysShouldBeAvailableBeforeShopLoading() {
+        assertSame(getPlugin().getConfigManager().getSignLocationNameSpacedKey(),
+                getPlugin().getSignLocationNameSpacedKey());
+        assertSame(getPlugin().getConfigManager().getPlayerUUIDNameSpacedKey(),
+                getPlugin().getPlayerUUIDNameSpacedKey());
+        assertNotNull(getPlugin().getSignLocationNameSpacedKey(),
+                "Shop loading must be able to tag GUI icons with their sign location");
+        assertNotNull(getPlugin().getPlayerUUIDNameSpacedKey(),
+                "Player GUIs must be able to tag heads with their owner UUID");
+    }
 }

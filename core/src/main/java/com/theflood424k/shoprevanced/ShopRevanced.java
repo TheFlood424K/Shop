@@ -25,7 +25,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.event.HandlerList;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 import com.tcoded.folialib.FoliaLib;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -73,7 +72,8 @@ public class ShopRevanced extends JavaPlugin {
     private CurrencyType currencyType;
     private boolean allowFractionalCurrency;
     private boolean offlinePurchaseNotificationsEnabled;
-    private ItemStack itemCurrency;
+    private volatile ItemStack itemCurrency;
+    private volatile UUID itemCurrencyHeadOwner;
     private ItemStack gambleDisplayItem;
     private String currencyName;
     private String currencyFormat;
@@ -131,7 +131,6 @@ public class ShopRevanced extends JavaPlugin {
     private boolean arclightExists;
     private boolean ignoreItemRepairCost;
     private int shopCreationTimeout;
-    private double taxPercent;
 
     // Economy
     private Economy econ;
@@ -140,10 +139,6 @@ public class ShopRevanced extends JavaPlugin {
     private DisplayType displayType;
     private DisplayTagOption displayTagOption;
     private DisplayType[] displayCycle;
-
-    // Namespaced keys
-    private NamespacedKey signLocationNameSpacedKey;
-    private NamespacedKey playerUUIDNameSpacedKey;
 
     public static ShopRevanced getPlugin() {
         return plugin;
@@ -199,7 +194,7 @@ public class ShopRevanced extends JavaPlugin {
 
             // v1.10.0
             // Check if offlinePurchaseNotifications.enabled is a new value
-            YamlConfiguration oldConfig = YamlConfiguration.loadConfiguration(configFile);
+            YamlConfiguration oldConfig = SkullConfigSanitizer.load(configFile).config();
             // One time update if the Offline Purchase Notifications feature is being started up for the very first time
             // Previous default OFF, new default FILE
             if (oldConfig.get("offlinePurchaseNotifications") == null && oldConfig.getString("logging.type").equals("OFF")) {
@@ -298,8 +293,8 @@ public class ShopRevanced extends JavaPlugin {
         enableGUI = configManager.useGUI();
         
         hookTowny = configManager.hookTowny();
-        bluemapEnabled = config.getBoolean("bluemap.enabled", false);
-        dynmapEnabled = config.getBoolean("dynmap.enabled", false);
+        bluemapEnabled = config.getBoolean("bluemap-marker.enabled", false);
+        dynmapEnabled = config.getBoolean("dynmap-marker.enabled", false);
         commandAlias = configManager.getCommandAlias();
 
         // Initialize IntegrationManager with config-detected flags
@@ -338,6 +333,7 @@ public class ShopRevanced extends JavaPlugin {
             offlinePurchaseNotificationsEnabled = false;
         }
         itemCurrency = configManager.getItemCurrency();
+        itemCurrencyHeadOwner = configManager.getItemCurrencyHeadOwner();
         gambleDisplayItem = configManager.getGambleDisplayItem();
         currencyName = configManager.getCurrencyName();
         currencyFormat = configManager.getCurrencyFormat();
@@ -406,15 +402,15 @@ public class ShopRevanced extends JavaPlugin {
         allowCreateMethodChest = configManager.getAllowCreationMethodChest();
         ignoreItemRepairCost = configManager.ignoreItemRepairCost();
         shopCreationTimeout = configManager.getShopCreationTimeout();
-        taxPercent = configManager.getTaxPercent();
 
         // Check if we should load VAULT economy
         if (configManager.getCurrencyType() == CurrencyType.VAULT) {
             if (configManager.setupEconomy()) {
-                this.getLogger().info("Shops will use the VaultUnlocked economy (" + configManager.getCurrencyName() + ") as currency on the server.");
+                var providerName = getServer().getPluginManager().getPlugin("VaultUnlocked") != null ? "VaultUnlocked" : "Vault";
+                this.getLogger().info("Shops will use the " + providerName + " economy (" + configManager.getCurrencyName() + ") as currency on the server.");
             } else {
-                this.getLogger().severe("Unable to connect to VaultUnlocked Economy! Are both VaultUnlocked AND an Economy plugin installed?");
-                this.getLogger().severe("Plugin Disabled: Invalid configuration value `economy.type` config.yml. If you do not wish to use Vault with ShopRevanced, make sure to set `economy.type` in the config file to `ITEM`.");
+                this.getLogger().severe("Unable to connect to Vault Economy! Are both Vault AND an Economy plugin installed?");
+                this.getLogger().severe("Plugin Disabled: Invalid configuration value `currency.type` in config.yml. If you do not wish to use Vault with ShopRevanced, set `currency.type` to `ITEM`.");
                 getServer().getPluginManager().disablePlugin(plugin);
                 return;
             }
@@ -437,7 +433,6 @@ public class ShopRevanced extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(displayListener, this);
         getServer().getPluginManager().registerEvents(shopRevancedListener, this);
-        getServer().getPluginManager().registerEvents(miscListener, this);
         getServer().getPluginManager().registerEvents(shopCreationListener, this);
         getServer().getPluginManager().registerEvents(creativeSelectionListener, this);
         getServer().getPluginManager().registerEvents(guiListener, this);
@@ -664,16 +659,9 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     private boolean setupEconomy() {
-        if (getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
-            return false;
-        }
-        this.getLogger().notice("VaultUnlocked is installed, creating VaultUnlocked integration for Economy support");
-        RegisteredServiceProvider<Economy> rsp = getServer().getServicesManager().getRegistration(Economy.class);
-        if (rsp == null) {
-            return false;
-        }
-        econ = rsp.getProvider();
-        return econ != null;
+        boolean connected = configManager.setupEconomy();
+        econ = connected ? configManager.getEconomy() : null;
+        return connected;
     }
 
     public ShopRevancedListener getShopRevancedListener() {
@@ -840,6 +828,33 @@ public class ShopRevanced extends JavaPlugin {
         return itemCurrency;
     }
 
+    /**
+     * Returns the deferred owner of the configured player-head currency.
+     *
+     * @return the owner UUID, or {@code null} when no profile restoration is required
+     */
+    public UUID getItemCurrencyHeadOwner() {
+        return itemCurrencyHeadOwner;
+    }
+
+    /**
+     * Creates a private currency stack without discarding a deferred player-head identity.
+     * An unresolved identity fails closed and schedules at most the cache's deduplicated lookup.
+     *
+     * @return a resolved currency copy, or {@code null} when the currency cannot be used safely
+     */
+    public ItemStack getResolvedItemCurrency() {
+        ItemStack configured = itemCurrency;
+        if (configured == null) return null;
+        ItemStack resolved = configured.clone();
+        UUID owner = itemCurrencyHeadOwner;
+        if (owner != null && !PlayerHeadCache.attachCompleteProfile(resolved, owner)) {
+            PlayerHeadCache.requestResolution(owner);
+            return null;
+        }
+        return resolved;
+    }
+
     public boolean offlinePurchaseNotificationsEnabled() {
         return offlinePurchaseNotificationsEnabled;
     }
@@ -857,13 +872,17 @@ public class ShopRevanced extends JavaPlugin {
     public boolean getDebug_forceResaveAll() { return debug_forceResaveAll; }
 
     public void setItemCurrency(ItemStack itemCurrency){
-        this.itemCurrency = itemCurrency;
+        ItemStack normalized = itemCurrency == null ? null : itemCurrency.clone();
+        UUID pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        this.itemCurrency = normalized;
+        this.itemCurrencyHeadOwner = pendingOwner;
 
         try {
             File fileDirectory = new File(getDataFolder(), "Data");
             File itemCurrencyFile = new File(fileDirectory, "itemCurrency.yml");
-            YamlConfiguration currencyConfig = YamlConfiguration.loadConfiguration(itemCurrencyFile);
+            YamlConfiguration currencyConfig = SkullConfigSanitizer.load(itemCurrencyFile).config();
             currencyConfig.set("item", plugin.getItemCurrency());
+            currencyConfig.set("itemHeadOwner", itemCurrencyHeadOwner == null ? null : itemCurrencyHeadOwner.toString());
             currencyConfig.save(itemCurrencyFile);
         } catch (Exception e) {
             e.printStackTrace();
@@ -871,7 +890,20 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     public void setGambleDisplayItem(ItemStack is){
-        this.gambleDisplayItem = is;
+        ItemStack normalized = is == null ? null : is.clone();
+        UUID pendingOwner;
+        try {
+            pendingOwner = PlayerHeadCache.normalizeRuntimeHead(normalized);
+        } catch (IllegalArgumentException e) {
+            getLogger().warning("Gamble display was not changed: " + e.getMessage());
+            return;
+        }
+        if (pendingOwner != null) {
+            getLogger().warning("Gamble display was not changed because its player-head profile is unresolved. "
+                    + "Use a fully textured head and try again.");
+            return;
+        }
+        this.gambleDisplayItem = normalized;
 
         try{
             File fileDirectory = new File(plugin.getDataFolder(), "Data");
@@ -880,9 +912,9 @@ public class ShopRevanced extends JavaPlugin {
                 gambleDisplayFile.getParentFile().mkdirs();
                 gambleDisplayFile.createNewFile();
             }
-            YamlConfiguration config = YamlConfiguration.loadConfiguration(gambleDisplayFile);
+            YamlConfiguration config = SkullConfigSanitizer.load(gambleDisplayFile).config();
 
-            config.set("GAMBLE_DISPLAY", is);
+            config.set("GAMBLE_DISPLAY", normalized);
             config.save(gambleDisplayFile);
 
             plugin.reload();
@@ -892,6 +924,16 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     public String getCurrencyName() {
+        // For ITEM currency, derive the display name from itemCurrency (the stack actually charged
+        // in trades) so it stays in sync after setItemCurrency() and across reload(), instead of
+        // reflecting the static currency.name from config.yml which setcurrency never updates.
+        // VAULT / EXPERIENCE keep using the configured currency.name.
+        if (currencyType == CurrencyType.ITEM && itemCurrency != null && itemNameUtil != null) {
+            String plain = PlainTextComponentSerializer.plainText().serialize(itemNameUtil.getName(itemCurrency));
+            if (plain != null && !plain.isBlank()) {
+                return plain;
+            }
+        }
         return currencyName;
     }
 
@@ -907,7 +949,7 @@ public class ShopRevanced extends JavaPlugin {
         String format = currencyFormat;
 
         if(format.contains("[name]")){
-            format = format.replace("[name]", currencyName);
+            format = format.replace("[name]", getCurrencyName());
         }
         if(format.contains("[price]")){
             if(currencyType == CurrencyType.VAULT) {
@@ -932,7 +974,7 @@ public class ShopRevanced extends JavaPlugin {
         String format = currencyFormat;
 
         if(format.contains("[name]")){
-            format = format.replace("[name]", currencyName);
+            format = format.replace("[name]", getCurrencyName());
         }
         if(format.contains("[price]")){
             if(currencyType == CurrencyType.VAULT)
@@ -945,10 +987,6 @@ public class ShopRevanced extends JavaPlugin {
                 return format.replace("[price]", ""+(int)price+"/"+(int)priceSell);
         }
         return format;
-    }
-
-    public double getTaxPercent(){
-        return taxPercent;
     }
 
     public Economy getEconomy() {
@@ -1021,12 +1059,22 @@ public class ShopRevanced extends JavaPlugin {
         return clickTypeActionMap.get(shopClickType);
     }
 
+    /**
+     * Returns the persistent-data key used to identify a shop GUI icon's sign location.
+     *
+     * @return the initialized sign-location key
+     */
     public NamespacedKey getSignLocationNameSpacedKey(){
-        return signLocationNameSpacedKey;
+        return configManager.getSignLocationNameSpacedKey();
     }
 
+    /**
+     * Returns the persistent-data key used to identify a player GUI head's owner.
+     *
+     * @return the initialized player-UUID key
+     */
     public NamespacedKey getPlayerUUIDNameSpacedKey(){
-        return playerUUIDNameSpacedKey;
+        return configManager.getPlayerUUIDNameSpacedKey();
     }
 
     public LogHandler getLogHandler(){

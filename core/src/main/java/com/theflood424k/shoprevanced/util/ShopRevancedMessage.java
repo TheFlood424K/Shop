@@ -75,11 +75,11 @@ public class ShopRevancedMessage {
         ShopRevancedMessage.plugin = plugin;
 
         File chatConfigFile = new File(plugin.getDataFolder(), "chatConfig.yml");
-        chatConfig = YamlConfiguration.loadConfiguration(chatConfigFile);
+        chatConfig = SkullConfigSanitizer.load(chatConfigFile).config();
         File signConfigFile = new File(plugin.getDataFolder(), "signConfig.yml");
-        signConfig = YamlConfiguration.loadConfiguration(signConfigFile);
+        signConfig = SkullConfigSanitizer.load(signConfigFile).config();
         File displayConfigFile = new File(plugin.getDataFolder(), "displayConfig.yml");
-        displayConfig = YamlConfiguration.loadConfiguration(displayConfigFile);
+        displayConfig = SkullConfigSanitizer.load(displayConfigFile).config();
 
         loadMessagesFromConfig();
         loadSignTextFromConfig();
@@ -578,6 +578,11 @@ public class ShopRevancedMessage {
             if (context.getShop() != null) return Component.text(ShopRevancedMessage.getCreationWord(context.getShop().getType().toString().toUpperCase()));
             return null;
         });
+        registerPlaceholder("[shop type]", context -> {
+            if (context.getProcess() != null && context.getProcess().getShopType() != null) return Component.text(context.getProcess().getShopType().toString());
+            if (context.getShop() != null) return Component.text(ShopRevancedMessage.getCreationWord(context.getShop().getType().toString().toUpperCase()));
+            return null;
+        });
         registerPlaceholder("[ShopRevanced types]", ShopRevancedMessage::getShopTypesPlaceholder);
         registerPlaceholder("[total shops]", context -> Component.text(String.valueOf(plugin.getShopRevancedHandler().getNumberOfShops())));
 
@@ -893,7 +898,7 @@ public class ShopRevancedMessage {
         List<ShopType> typeList = new ArrayList<>(Arrays.asList(ShopType.values()));
         Player player = context.getPlayer();
 
-        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
             typeList.remove(ShopType.GAMBLE);
         }
 
@@ -902,9 +907,9 @@ public class ShopRevancedMessage {
             while (typeIterator.hasNext()) {
                 ShopType type = typeIterator.next();
                 if (
-                    !player.hasPermission("ShopRevanced.operator") 
-                    && !player.hasPermission("ShopRevanced.create." + type.toString()) 
-                    && !player.hasPermission("ShopRevanced.create")) {
+                    !player.hasPermission("shop.operator") 
+                    && !player.hasPermission("shop.create." + type.toString()) 
+                    && !player.hasPermission("shop.create")) {
                     typeIterator.remove();
                 }
             }

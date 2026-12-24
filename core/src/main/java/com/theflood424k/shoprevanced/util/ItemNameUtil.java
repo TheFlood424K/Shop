@@ -13,6 +13,7 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.profile.PlayerProfile;
 
 import java.util.Locale;
 
@@ -31,10 +32,10 @@ public class ItemNameUtil {
         }
 
         // Add custom formatting for player heads
-        if(item.getItemMeta() != null && item.getItemMeta() instanceof SkullMeta){
-            SkullMeta skullMeta = (SkullMeta) item.getItemMeta();
-            if (skullMeta.getOwningPlayer() != null) {
-                return Component.text(skullMeta.getOwnerProfile().getName() + "'s Head");
+        if(item.getItemMeta() != null && item.getItemMeta() instanceof SkullMeta skullMeta){
+            PlayerProfile profile = skullMeta.getPlayerProfile();
+            if (profile != null && profile.getName() != null) {
+                return Component.text(profile.getName() + "'s Head");
             }
         }
 

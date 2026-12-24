@@ -5,7 +5,7 @@ version: ${project.version}
 api-version: '26.2'
 folia-supported: true
 main: com.theflood424k.shoprevanced.ShopRevanced
-softdepend: [NBTAPI, VaultUnlocked, WorldGuard, Towny, LWC, DynMap, BlueMap, BentoBox, AdvancedRegionMarket, Multiverse-Core, Bolt, BlockProt]
+softdepend: [NBTAPI, Vault, VaultUnlocked, GriefPrevention, GriefPrevention3D, WorldGuard, Towny, LWC, DynMap, BlueMap, BentoBox, AdvancedRegionMarket, Multiverse-Core, Bolt, BlockProt]
 permissions:
     shop.use:
         description: Allows player to use all shops.
@@ -63,4 +63,13 @@ permissions:
         default: op
     shop.operator:
         description: Allows access to operator actions like setting currency, setting the gamble item, reloading configs, creating gamble/admin shops, etc.
+        default: op
+    shop.arclight:
+        description: Allows player to bypass Arclight protection checks when creating shops.
+        default: op
+    shop.residence:
+        description: Allows player to bypass Residence protection checks when creating shops.
+        default: op
+    shop.update:
+        description: Allows player to receive ShopRevanced update notifications.
         default: op

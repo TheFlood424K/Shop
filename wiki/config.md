@@ -17,8 +17,6 @@
     * [teleportCooldown](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#teleportCooldown)
     * [returnCreationCost](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#returnCreationCost)
     * [priceSuffixes](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#priceSuffixes)
-* **Spawner Shops**
-    * [spawnerShops](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#spawnerShops)
 * **Shop Display**
     * [displayType](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayType)
     * [displayNameTags](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#displayNameTags)
@@ -71,10 +69,6 @@
     * [logLevel](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#logLevel)
     * [enableLogColor](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#enableLogColor)
     * [debug](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#debug)
-* **Daily Rewards**
-    * [dailyRewards](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#dailyRewards)
-* **Leaderboards**
-    * [leaderboards](https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#leaderboards)
 
 # General Settings
 
@@ -109,10 +103,11 @@ This setting enables or disables update notifications for server operators when 
 checkUpdates: true
 ```
 
-This setting controls whether the plugin checks for and notifies about available updates. When enabled, Shop will connect to SpigotMC.org to check if a newer version is available.
+This setting controls whether the plugin checks for and notifies about available updates. When enabled, Shop checks the latest stable release published in the `TheFlood424K/Shop` GitHub repository.
 
 When set to `true`:
-- The plugin will check SpigotMC.org for updates at regular intervals
+- The plugin will check GitHub Releases for updates
+- If no stable release has been published, the plugin records an informational message and skips update notifications
 - If a newer version is found, a notification will be sent to the console
 - Server operators (OPs) will receive a clickable notification when they log in, with a link to download the update
 - If you're running a development or pre-release version (higher version number than the latest stable release), a different notification will indicate you're using a development build
@@ -594,24 +589,6 @@ Server owners can:
 - Disable specific suffixes by setting `enabled: false`
 
 This feature significantly improves user experience by making large numbers more readable and shop signs more compact, especially important on servers with inflated economies or high-value items.
-
-# Spawner Shops
-
-## spawnerShops
-
-Specialty spawner-based shop entries that award crate keys for spawner purchases.
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `spawnerShops.enabled` | boolean | `true` | Whether spawner shops are enabled. |
-| `spawnerShops.crateKeyType` | string | `""` | Default crate key type given as reward for spawner purchases (NamespacedKey format, e.g. `"myplugin:spawner_key"`). |
-| `spawnerShops.crateKeyAmount` | int | `1` | Default amount of crate keys given per spawner purchase. |
-| `spawnerShops.validatePlacement` | boolean | `true` | Whether to validate placed spawners match the purchased configuration. |
-| `spawnerShops.creativeTabPreview` | boolean | `true` | Whether spawner entries show in the creative tab / JEI. |
-
-### Requirements
-- Spawner shops require crate keys to be available on the server (via a crates plugin or equivalent).
-- When `validatePlacement` is enabled, spawner blocks must be placeable in the target world.
 
 # Shop Display
 
@@ -1102,7 +1079,7 @@ Defines which database system the plugin should use for logging shop activity:
   - Requires no additional setup or external database
   - Perfect for small to medium-sized servers
   - Automatically manages data with minimal performance impact
-  - Files are stored in the `plugins/Shop/database/` directory
+  - Files are stored in the `plugins/Shop/data/` directory
 
 - `MYSQL`: Uses a remote MySQL database for logging
   - Requires an existing MySQL server and database
@@ -1115,6 +1092,21 @@ Defines which database system the plugin should use for logging shop activity:
   - Configuration is identical to MySQL option
 
 For servers using the default `FILE` option, no additional configuration is needed. The plugin will automatically create and manage the necessary database files.
+
+### Legacy H2 Migration and Recovery
+
+**ShopRevanced is a breaking update that requires migration.** Stop the server and back up all of `plugins/Shop/` before upgrading. The FILE transaction database is `plugins/Shop/data/<logging.databaseName>.mv.db`.
+
+On startup, Shop detects a supported legacy H2 database, snapshots its bytes before any driver opens it, and preserves a backup named `<databaseName>.mv.db.pre-h2-migration-yyyyMMdd-HHmmss`. An isolated legacy H2 driver exports the data; the current driver imports it into a temporary database. Shop verifies the result before replacing the active file and removes temporary migration files afterward. A migration journal supports recovery and retry after interruption.
+
+If migration fails, Shop attempts to restore the exact original file and disables only database logging and offline purchase notifications. Normal shops remain available. A corrupt or unsupported database is not automatically repaired, and this process does not migrate an economy plugin's database.
+
+For manual recovery:
+
+1. Stop the server and preserve the original `.mv.db`, every `.pre-h2-migration-*` backup, and any `.h2-migration-in-progress` journal.
+2. Restore the full pre-upgrade backup when possible. Otherwise, copy the timestamped backup to the exact original `.mv.db` filename while the server is stopped.
+3. Verify the restored copy before removing a migration journal. If automatic recovery could not restore the original, leave the journal and backups intact for diagnosis.
+4. Restart, check for the migration success message and backup path, verify shops and transaction history, and test a transaction and offline notification before discarding backups.
 
 For servers using `MYSQL` or `MARIADB`, you'll need to configure the following additional settings:
 
@@ -2076,63 +2068,3 @@ The force resave process:
 - Logs each conversion for verification
 
 This is a powerful maintenance tool that should be used with caution, as it makes permanent changes to your shop data files. In rare cases, if the conversion process encounters severely corrupted data, it might result in item data loss.
-
-# Daily Rewards
-
-## dailyRewards
-
-Configures the daily reward system that grants players a base reward amount, increasing with claim streaks.
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `dailyRewards.enabled` | boolean | `true` | Whether the daily rewards system is enabled. |
-| `dailyRewards.baseReward` | double | `100.0` | Base reward amount for the daily claim. |
-| `dailyRewards.streakMultiplier` | double | `0.1` | Multiplier applied to the base reward for each streak day (e.g. `0.1` = 10% increase per day). Formula: `baseReward * (1 + (streak - 1) * streakMultiplier)`. |
-| `dailyRewards.cooldownHours` | int | `20` | Cooldown in hours before a player can claim again. |
-
-Example:
-
-```yaml
-dailyRewards:
-  enabled: true
-  baseReward: 100.0
-  streakMultiplier: 0.1
-  cooldownHours: 20
-```
-
-### Requirements
-- Rewards are tracked per-player with a timestamp-based cooldown.
-- The daily reward command is registered only when `enabled: true`.
-
-# Leaderboards
-
-## leaderboards
-
-Configures the economy leaderboards that rank players by shop activity (balance, earners, spenders, sellers, buyers, traders).
-
-| Key | Type | Default | Description |
-|-----|------|---------|-------------|
-| `leaderboards.enabled` | boolean | `true` | Whether the leaderboard system is enabled. |
-| `leaderboards.cacheDurationSeconds` | int | `60` | How long leaderboard data is cached before refreshing (seconds). |
-| `leaderboards.pageSize` | int | `10` | Number of entries shown per leaderboard page. |
-| `leaderboards.types` | map | all `true` | Leaderboard types to enable: `balance`, `earners`, `spenders`, `sellers`, `buyers`, `traders`. |
-
-Example:
-
-```yaml
-leaderboards:
-  enabled: true
-  cacheDurationSeconds: 60
-  pageSize: 10
-  types:
-    balance: true
-    earners: true
-    spenders: true
-    sellers: true
-    buyers: true
-    traders: true
-```
-
-### Requirements
-- Leaderboard data is computed asynchronously from shop transaction records.
-- Individual leaderboard types can be disabled by setting their entry to `false`.

@@ -46,7 +46,7 @@ public class ShopRevancedCreationUtil {
         int numberOfShops = plugin.getShopRevancedHandler().getNumberOfShops(player);
         int buildPermissionNumber = plugin.getShopRevancedListener().getBuildLimit(player);
 
-        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+        if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
             if (numberOfShops >= buildPermissionNumber) {
                 ShopRevancedMessage.sendMessage("permission", "buildLimit", player, null);
                 return false;
@@ -54,17 +54,17 @@ public class ShopRevancedCreationUtil {
         }
 
         if (plugin.getWorldBlacklist().contains(chest.getWorld().getName())) {
-            if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+            if ((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
                 ShopRevancedMessage.sendMessage("interactionIssue", "worldBlacklist", player, null);
                 return false;
             }
         }
 
-        if (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) {
+        if (plugin.usePerms() && !player.hasPermission("shop.operator")) {
             boolean canCreate = false;
-            if(!player.hasPermission("ShopRevanced.create")){
+            if(!player.hasPermission("shop.create")){
                 for(ShopType shopType : ShopType.values()){
-                    if(player.hasPermission("ShopRevanced.create."+shopType.toString().toLowerCase()))
+                    if(player.hasPermission("shop.create."+shopType.toString().toLowerCase()))
                         canCreate = true;
                 }
             }
@@ -115,14 +115,14 @@ public class ShopRevancedCreationUtil {
         shop.setFakeSign(isFakeSign);
 
         if (plugin.usePerms()) {
-            if (!(player.hasPermission("ShopRevanced.create." + type.toString().toLowerCase()) || player.hasPermission("ShopRevanced.create")))
+            if (!(player.hasPermission("shop.create." + type.toString().toLowerCase()) || player.hasPermission("shop.create")))
                 playerMessage = ShopRevancedMessage.getUnformattedMessage("permission", "create");
         }
 
         if (type == ShopType.GAMBLE) {
             isAdmin = true;
             shop.setAdmin(true);
-            if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && !player.isOp())) {
+            if ((plugin.usePerms() && !player.hasPermission("shop.operator")) || (!plugin.usePerms() && !player.isOp())) {
                 playerMessage = ShopRevancedMessage.getUnformattedMessage("permission", "create");
             }
         }
@@ -131,7 +131,7 @@ public class ShopRevancedCreationUtil {
         // This covers non-GAMBLE admin shops created via the admin keyword on a sign or in chat.
         if (isAdmin) {
             boolean isOperator = (!plugin.usePerms() && player.isOp())
-                    || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"));
+                    || (plugin.usePerms() && player.hasPermission("shop.operator"));
             if (!isOperator) {
                 playerMessage = ShopRevancedMessage.getUnformattedMessage("permission", "create");
             }
@@ -150,7 +150,7 @@ public class ShopRevancedCreationUtil {
                 // shop: an operator bypasses the admin gate, and a non-admin shop type is permitted for
                 // anyone who already passed the create-permission check (playerMessage == null there).
                 boolean isOperator = (!plugin.usePerms() && player.isOp())
-                        || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"));
+                        || (plugin.usePerms() && player.hasPermission("shop.operator"));
                 if (isOperator && !isAdmin) {
             playerMessage = null;
         }
@@ -264,7 +264,7 @@ public class ShopRevancedCreationUtil {
     }
 
     public boolean itemsCanBeInitialized(Player player, ItemStack itemStack, ItemStack barterItemStack){
-        boolean isAdmin = (!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"));
+        boolean isAdmin = (!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("shop.operator"));
 
         //if the item is on the DENY LIST or the item is not on the ALLOW LIST, don't let player initialize with it
         // Only perform this check for non admins
@@ -287,7 +287,7 @@ public class ShopRevancedCreationUtil {
     public boolean initializeShop(AbstractShop shop, Player player , ItemStack item, ItemStack barterItem){
         if (!player.getUniqueId().equals(shop.getOwnerUUID())) {
             //do not allow non operators to initialize other player's shops
-            if((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+            if((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
                 ShopRevancedMessage.sendMessage("interactionIssue", "initialize", player, shop);
                 shop.sendEffects(false, player);
                 return false;

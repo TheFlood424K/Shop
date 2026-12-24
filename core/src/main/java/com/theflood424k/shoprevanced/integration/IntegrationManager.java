@@ -4,7 +4,6 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.handler.ShopRevancedHandler;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import net.milkbowl.vault.economy.Economy;
-import org.bukkit.plugin.RegisteredServiceProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.logging.Level;
@@ -336,14 +335,24 @@ public class IntegrationManager {
      * ---------------------------------------------------------------- */
 
     private void initGriefPrevention() {
-        if (plugin.getServer().getPluginManager().getPlugin("GriefPrevention3D") != null) {
-            if (griefPreventionIntegrationEnabled) {
+        var gpPlugin = plugin.getServer().getPluginManager().getPlugin("GriefPrevention");
+        var gp3dPlugin = plugin.getServer().getPluginManager().getPlugin("GriefPrevention3D");
+        var gpDetected = gpPlugin != null || gp3dPlugin != null;
+        if (!gpDetected) {
+            return;
+        }
+        if (griefPreventionIntegrationEnabled) {
+            try {
                 griefPreventionHookListener = new GriefPreventionHookListener(plugin);
                 plugin.getServer().getPluginManager().registerEvents(griefPreventionHookListener, plugin);
-                plugin.getLogger().notice("GriefPrevention3D is installed, enabling grief prevention integration");
-            } else {
-                plugin.getLogger().notice("GriefPrevention3D detected, but ShopRevanced GriefPrevention3D integration is disabled via `griefprevention.enabled: false`");
+                var providerName = gp3dPlugin != null ? "GriefPrevention3D" : "GriefPrevention";
+                plugin.getLogger().notice(providerName + " is installed, enabling grief prevention integration");
+            } catch (NoClassDefFoundError | NoSuchMethodError e) {
+                plugin.getLogger().warning("GriefPrevention detected but ShopRevanced cannot load standard GriefPrevention classes (" + e.getMessage() + "). GP3d may require a dedicated integration module.");
             }
+        } else {
+            var providerName = gp3dPlugin != null ? "GriefPrevention3D" : "GriefPrevention";
+            plugin.getLogger().notice(providerName + " detected, but ShopRevanced GriefPrevention integration is disabled via `griefprevention.enabled: false`");
         }
     }
 
@@ -395,10 +404,11 @@ public class IntegrationManager {
     private void initEconomy() {
         if (plugin.getConfigManager().getCurrencyType() == CurrencyType.VAULT) {
             if (setupEconomy()) {
-                plugin.getLogger().info("Shops will use the VaultUnlocked economy (" + plugin.getConfigManager().getCurrencyName() + ") as currency on the server.");
+                var providerName = plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") != null ? "VaultUnlocked" : "Vault";
+                plugin.getLogger().info("Shops will use the " + providerName + " economy (" + plugin.getConfigManager().getCurrencyName() + ") as currency on the server.");
             } else {
-                plugin.getLogger().severe("Unable to connect to VaultUnlocked Economy! Are both VaultUnlocked AND an Economy plugin installed?");
-                plugin.getLogger().severe("Plugin Disabled: Invalid configuration value `economy.type` config.yml. If you do not wish to use Vault with ShopRevanced, make sure to set `economy.type` in the config file to `ITEM`.");
+                plugin.getLogger().severe("Unable to connect to Vault Economy! Are both Vault AND an Economy plugin installed?");
+                plugin.getLogger().severe("Plugin Disabled: Invalid configuration value `currency.type` in config.yml. If you do not wish to use Vault with ShopRevanced, set `currency.type` to `ITEM`.");
                 plugin.getServer().getPluginManager().disablePlugin(plugin);
                 return;
             }
@@ -416,16 +426,9 @@ public class IntegrationManager {
     }
 
     private boolean setupEconomy() {
-        if (plugin.getServer().getPluginManager().getPlugin("VaultUnlocked") == null) {
-            return false;
-        }
-        plugin.getLogger().notice("VaultUnlocked is installed, creating VaultUnlocked integration for Economy support");
-        RegisteredServiceProvider<Economy> rsp = plugin.getServer().getServicesManager().getRegistration(Economy.class);
-        if (rsp == null) {
-            return false;
-        }
-        econ = rsp.getProvider();
-        return econ != null;
+        boolean connected = plugin.getConfigManager().setupEconomy();
+        econ = connected ? plugin.getConfigManager().getEconomy() : null;
+        return connected;
     }
 
     /* ---------------------------------------------------------------- *

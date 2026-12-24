@@ -17,11 +17,14 @@ import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.scheduler.BukkitRunnable;
 import com.tcoded.folialib.wrapper.task.WrappedTask;
 
-import javax.net.ssl.HttpsURLConnection;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.URL;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 
 //author: Benz56
 //https://github.com/Benz56/Async-Update-Checker/blob/master/UpdateChecker.java
@@ -31,22 +34,28 @@ public class UpdateChecker {
 
     private final ShopRevanced plugin;
     private final String localPluginVersion;
-    private String githubReleaseVersion;
+    private final HttpClient httpClient;
 
     //Constants. Customize to your liking.
-    private static final String REPO_OWNER = "TheFlood424K";
-    private static final String REPO_NAME = "ShopRevanced";
+    private static final String LATEST_RELEASE_API_URL = "https://api.github.com/repos/TheFlood424K/Shop/releases/latest";
+    private static final String RELEASES_URL = "https://github.com/TheFlood424K/Shop/releases";
+    private static final Duration HTTP_TIMEOUT = Duration.ofSeconds(5);
     private static final String ERR_MSG = "&cShop update checker failed!";
-    private static final String UPDATE_MSG = "&fNew ShopRevanced update &av{latestReleasedVersion} &fis available &f(your running: &ev{runningVersion}&f)\n&bhttps://github.com/TheFlood424K/ShopRevanced/releases";
+    private static final String UPDATE_MSG = "&fNew ShopRevanced update &av{latestReleasedVersion} &fis available &f(your running: &ev{runningVersion}&f)\n&b" + RELEASES_URL;
     private static final String DEV_VERSION_MSG = "&l&e[ShopRevanced] &r&6Running development version &l&c{runningVersion}&r&6. If you encounter bugs, please roll back to the latest stable version.";
     //PermissionDefault.FALSE == OPs need the permission to be notified.
     //PermissionDefault.TRUE == all OPs are notified regardless of having the permission.
-    private static final Permission UPDATE_PERM = new Permission("ShopRevanced.update", PermissionDefault.FALSE);
+    private static final Permission UPDATE_PERM = new Permission("shop.update", PermissionDefault.FALSE);
     private static final long CHECK_INTERVAL = 12_000; //In ticks.
     private WrappedTask task;
 
     public UpdateChecker(final ShopRevanced plugin) {
+        this(plugin, HttpClient.newBuilder().connectTimeout(HTTP_TIMEOUT).build());
+    }
+
+    UpdateChecker(final ShopRevanced plugin, final HttpClient httpClient) {
         this.plugin = plugin;
+        this.httpClient = httpClient;
         this.localPluginVersion = plugin.getDescription().getVersion();
     }
 
@@ -57,23 +66,18 @@ public class UpdateChecker {
                 //The request is executed asynchronously as to not block the main thread.
                 plugin.getFoliaLib().getScheduler().runAsync(task -> {
                     //Request the latest stable release from GitHub Releases API.
+                    final String tagName;
                     try {
-                        final URL url = new URL("https://api.github.com/repos/" + REPO_OWNER + "/" + REPO_NAME + "/releases/latest");
-                        final HttpsURLConnection connection = (HttpsURLConnection) url.openConnection();
-                        connection.setRequestMethod("GET");
-                        connection.setRequestProperty("User-Agent", "ShopRevanced-UpdateChecker");
-                        githubReleaseVersion = new BufferedReader(new InputStreamReader(connection.getInputStream())).readLine();
+                        tagName = fetchLatestReleaseTag();
                     } catch (final IOException e) {
                         Bukkit.getServer().getConsoleSender().sendMessage(LegacyComponentSerializer.legacy('&').deserialize(ERR_MSG));
-                        e.printStackTrace();
+                        plugin.getLogger().warning("Shop update checker could not query GitHub releases: " + e.getMessage());
                         cancelTask();
                         return;
                     }
 
-                    // Parse the tag_name from the GitHub release JSON response.
-                    String tagName = parseTagName(githubReleaseVersion);
                     if (tagName == null) {
-                        Bukkit.getServer().getConsoleSender().sendMessage(LegacyComponentSerializer.legacy('&').deserialize(ERR_MSG));
+                        plugin.getLogger().info("No stable Shop release is published; skipping update notifications.");
                         cancelTask();
                         return;
                     }
@@ -95,7 +99,7 @@ public class UpdateChecker {
                                 if (!player.isOp()) return;
                                 Component updateMsg = LegacyComponentSerializer.legacy('&').deserialize(embedVersions(UPDATE_MSG, localPluginVersion, latestVersion));
                                 updateMsg = updateMsg.hoverEvent(HoverEvent.showText(Component.text("Click to open ShopRevanced plugin page")));
-                                updateMsg = updateMsg.clickEvent(ClickEvent.openUrl("https://github.com/TheFlood424K/ShopRevanced/releases"));
+                                updateMsg = updateMsg.clickEvent(ClickEvent.openUrl(RELEASES_URL));
                                 player.sendMessage(updateMsg);
                             }
                         }, plugin));
@@ -119,6 +123,35 @@ public class UpdateChecker {
                 });
             }
         }, 1, CHECK_INTERVAL);
+    }
+
+    String fetchLatestReleaseTag() throws IOException {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(LATEST_RELEASE_API_URL))
+                .timeout(HTTP_TIMEOUT)
+                .header("User-Agent", "Shop-UpdateChecker")
+                .GET()
+                .build();
+
+        final HttpResponse<String> response;
+        try {
+            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while querying GitHub releases", e);
+        }
+
+        if (response.statusCode() == HttpURLConnection.HTTP_NOT_FOUND) {
+            return null;
+        }
+        if (response.statusCode() != HttpURLConnection.HTTP_OK) {
+            throw new IOException("GitHub releases returned HTTP " + response.statusCode());
+        }
+
+        String tagName = parseTagName(response.body());
+        if (tagName == null || tagName.isBlank()) {
+            throw new IOException("GitHub release response did not contain a tag name");
+        }
+        return tagName;
     }
 
     public void cancelTask() {

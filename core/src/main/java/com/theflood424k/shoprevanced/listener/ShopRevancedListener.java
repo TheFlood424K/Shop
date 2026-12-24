@@ -47,9 +47,11 @@ public class ShopRevancedListener implements Listener {
 
     @EventHandler
     public void onPlayerJoin(PlayerJoinEvent event){
-        plugin.getFoliaLib().getScheduler().runLater(() -> {
+        plugin.getFoliaLib().getScheduler().runAtEntityLater(event.getPlayer(), () -> {
+            if (!event.getPlayer().isOnline()) return;
             // Cache player name for performance optimization
             PlayerNameCache.cacheName(event.getPlayer().getUniqueId(), event.getPlayer().getName());
+            PlayerHeadCache.primeFromPlayer(event.getPlayer());
         }, 5);
     }
 
@@ -67,10 +69,10 @@ public class ShopRevancedListener implements Listener {
         for(PermissionAttachmentInfo permInfo : permissions){
             String perm = permInfo.getPermission();
             // Skip if not a ShopRevanced permission
-            if (!perm.startsWith("ShopRevanced.")) { continue; }
+            if (!perm.startsWith("shop.")) { continue; }
 
             // If it's a base build limit permission, parse the number
-            if (perm.startsWith("ShopRevanced.buildlimit.")){
+            if (perm.startsWith("shop.buildlimit.")){
                 try {
                     int tempNum = Integer.parseInt(perm.substring(perm.lastIndexOf(".") + 1));
                     if(tempNum > baseBuildLimit) {
@@ -80,7 +82,7 @@ public class ShopRevancedListener implements Listener {
             }
 
             // If it's an extra build limit permission, parse the number
-            else if (perm.startsWith("ShopRevanced.buildlimitextra.")){
+            else if (perm.startsWith("shop.buildlimitextra.")){
                 try {
                     int extraNum = Integer.parseInt(perm.substring(perm.lastIndexOf(".") + 1));
                     extraBuildLimit += extraNum;
@@ -203,7 +205,7 @@ public class ShopRevancedListener implements Listener {
                         return;
                     }
 
-                    if ((plugin.usePerms() && player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && player.isOp())) {
+                    if ((plugin.usePerms() && player.hasPermission("shop.operator")) || (!plugin.usePerms() && player.isOp())) {
                         if (shop.isAdmin()) {
                             if (shop.getType() == ShopType.GAMBLE) {
                                 //allow gamble shops to be opened by operators

@@ -159,7 +159,7 @@ public class BoltTrustIntegrationTest extends BaseMockBukkitTest {
 
         PlayerMock creator = server.addPlayer();
         creator.setOp(false);
-        creator.addAttachment(plugin, "ShopRevanced.create", true);
+        creator.addAttachment(plugin, "shop.create", true);
 
         Location chestLoc = new Location(world, 30, 65, 10);
         Block chestBlock = world.getBlockAt(chestLoc);
@@ -212,7 +212,7 @@ public class BoltTrustIntegrationTest extends BaseMockBukkitTest {
 
         PlayerMock creator = server.addPlayer();
         creator.setOp(false);
-        creator.addAttachment(plugin, "ShopRevanced.create", true);
+        creator.addAttachment(plugin, "shop.create", true);
 
         Location chestLoc = new Location(world, 31, 65, 10);
 

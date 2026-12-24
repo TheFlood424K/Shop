@@ -143,6 +143,28 @@ Optional integrations are detected at runtime and are not required to run Shop.
 
 > **Upgrading:** v2.0 is a breaking overhaul. Review the [migration plan](MIGRATION_PLAN.md) and back up shop data before upgrading from an earlier release line.
 
+## Required ShopRevanced Migration
+
+**ShopRevanced is a breaking update that requires migration. Do not replace the old JAR and start a production server without a backup and migration check.** Shop definitions, configuration, messages, item currency, and the optional transaction database can have different migration requirements; the automatic H2 step below does not replace a full backup or post-upgrade verification.
+
+1. Stop the server and copy the entire `plugins/Shop/` directory and the previous Shop JAR to a location outside the plugin directory. Back up any external MySQL/MariaDB logging database separately.
+2. Confirm the server meets the Java and supported-server baseline, then replace the old JAR. Never run the legacy and ShopRevanced JARs together.
+3. Review configuration changes before startup. Virtual currency uses `currency.type: VAULT` and requires both VaultUnlocked and a compatible economy provider.
+4. Start once on a production-like copy when possible. Review all migration messages and errors, confirm the expected shops load, and test buying, selling, stock, displays, and offline purchase notifications.
+5. Keep the backup until the migrated server has been verified. Do not delete timestamped H2 backups or migration-journal files while troubleshooting.
+
+### Legacy H2 Transaction Database
+
+For `logging.type: FILE`, Shop stores its transaction database at `plugins/Shop/data/<logging.databaseName>.mv.db`. On startup, a supported legacy H2 database is exported with an isolated legacy driver and imported into the current H2 format. The original file is preserved beside the database as:
+
+```text
+<databaseName>.mv.db.pre-h2-migration-yyyyMMdd-HHmmss
+```
+
+The migrator snapshots the original before opening it, verifies the imported database, and retries safely after an interrupted migration. A failed migration disables only database logging and offline purchase notifications; normal shops remain available. Shop logs the error and does not claim to repair a generally corrupt database.
+
+If migration fails, stop the server. Keep the original `.mv.db`, any `.pre-h2-migration-*` backup, and any `.h2-migration-in-progress` journal. Restore your full backup, or copy the timestamped backup back to the exact original `.mv.db` filename while the server is stopped. Remove a migration journal only after the original file has been restored and verified; otherwise Shop can use it to recover on the next startup. See the [migration plan](MIGRATION_PLAN.md) and [database configuration guide](wiki/config.md#legacy-h2-migration-and-recovery) for details.
+
 ## Building from Source
 
 From PowerShell at the repository root:

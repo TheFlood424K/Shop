@@ -31,7 +31,6 @@ public class ConfigValidator {
      * @param destructionCost          cost to destroy a shop
      * @param teleportCost             cost to teleport to a shop
      * @param teleportCooldown         cooldown between teleports
-     * @param taxPercent               tax percentage (0-100)
      * @param displayProcessInterval   interval between display updates
      * @param maxShopDisplayDistance   max distance for shop displays
      * @param shopSearchRadius         radius for shop searches
@@ -51,7 +50,6 @@ public class ConfigValidator {
             double destructionCost,
             double teleportCost,
             double teleportCooldown,
-            double taxPercent,
             double displayProcessInterval,
             double maxShopDisplayDistance,
             int shopSearchRadius,
@@ -79,9 +77,6 @@ public class ConfigValidator {
         if (teleportCooldown < 0) {
             problems.append("teleportCooldown must not be negative\n");
         }
-        if (taxPercent < 0 || taxPercent > 100) {
-            problems.append("taxPercent must be between 0 and 100\n");
-        }
         if (displayProcessInterval <= 0) {
             problems.append("displayProcessInterval must be positive\n");
         }
@@ -99,10 +94,6 @@ public class ConfigValidator {
         }
 
         validatePriceSuffixes(priceSuffixes, priceSuffixMinimumValue, problems);
-
-        if (currencyType == CurrencyType.VAULT && itemCurrency == null) {
-            problems.append("Economy provider is required when economy.type is VAULT\n");
-        }
 
         if (clickTypeActionMap == null || clickTypeActionMap.isEmpty()) {
             problems.append("actionMappings must not be null or empty\n");
@@ -147,7 +138,6 @@ public class ConfigValidator {
                 config.getDestructionCost(),
                 config.getTeleportCost(),
                 config.getTeleportCooldown(),
-                config.getTaxPercent(),
                 config.getDisplayProcessInterval(),
                 config.getMaxShopDisplayDistance(),
                 config.getShopSearchRadius(),
@@ -163,7 +153,7 @@ public class ConfigValidator {
         );
 
         if (currencyType == CurrencyType.VAULT && economy == null) {
-            throw new IllegalStateException("Economy provider is required when economy.type is VAULT");
+            throw new IllegalStateException("Economy provider is required when currency.type is VAULT");
         }
     }
 
@@ -222,11 +212,15 @@ public class ConfigValidator {
             return null;
         }
 
-        try {
-            return Enum.valueOf(enumType, value);
-        } catch (IllegalArgumentException e) {
-            problems.append(fieldName).append(" must be a valid ").append(enumType.getSimpleName()).append("\n");
-            return null;
+        // Case-insensitive match so legacy configs (e.g. 'none' instead of 'NONE')
+        // are accepted instead of hard-disabling the plugin.
+        for (T constant : enumType.getEnumConstants()) {
+            if (constant.name().equalsIgnoreCase(value)) {
+                return constant;
+            }
         }
+
+        problems.append(fieldName).append(" must be a valid ").append(enumType.getSimpleName()).append("\n");
+        return null;
     }
 }
