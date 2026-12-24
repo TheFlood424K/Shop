@@ -578,6 +578,11 @@ public class ShopRevancedMessage {
             if (context.getShop() != null) return Component.text(ShopRevancedMessage.getCreationWord(context.getShop().getType().toString().toUpperCase()));
             return null;
         });
+        registerPlaceholder("[shop type]", context -> {
+            if (context.getProcess() != null && context.getProcess().getShopType() != null) return Component.text(context.getProcess().getShopType().toString());
+            if (context.getShop() != null) return Component.text(ShopRevancedMessage.getCreationWord(context.getShop().getType().toString().toUpperCase()));
+            return null;
+        });
         registerPlaceholder("[ShopRevanced types]", ShopRevancedMessage::getShopTypesPlaceholder);
         registerPlaceholder("[total shops]", context -> Component.text(String.valueOf(plugin.getShopRevancedHandler().getNumberOfShops())));
 
