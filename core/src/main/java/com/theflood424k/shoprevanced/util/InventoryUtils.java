@@ -3,9 +3,11 @@ package com.theflood424k.shoprevanced.util;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemEnchantments;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
@@ -190,6 +192,37 @@ public class InventoryUtils {
             itemStack2.setItemMeta(i2Meta);
         }
 
+        // Normalize enchantment capture drift: the same enchantments may be stored
+        // under DataComponentTypes.ENCHANTMENTS (directly enchanted) or under
+        // DataComponentTypes.STORED_ENCHANTMENTS (anvil/applied, older component
+        // defaults) depending on how the item was obtained. If both sides carry the
+        // same enchantment map, strip both components so isSimilar() compares the
+        // rest; if the maps differ, or only one side is enchanted, the items do
+        // not match. Lore, custom name, custom data and every other component stay
+        // strict.
+        //
+        // Read from the originals (i1/i2), not the clones: some server
+        // implementations' ItemStack.clone() does not preserve data components, and
+        // the clones are only used for the final isSimilar() comparison.
+        Map<Enchantment, Integer> enchantments1 = enchantments(i1);
+        Map<Enchantment, Integer> enchantments2 = enchantments(i2);
+        boolean hasEnchantments1 = i1.getData(DataComponentTypes.ENCHANTMENTS) != null
+                || i1.getData(DataComponentTypes.STORED_ENCHANTMENTS) != null;
+        boolean hasEnchantments2 = i2.getData(DataComponentTypes.ENCHANTMENTS) != null
+                || i2.getData(DataComponentTypes.STORED_ENCHANTMENTS) != null;
+
+        if (hasEnchantments1 && hasEnchantments2) {
+            if (!enchantments1.equals(enchantments2)) {
+                return false;
+            }
+            itemStack1.unsetData(DataComponentTypes.ENCHANTMENTS);
+            itemStack1.unsetData(DataComponentTypes.STORED_ENCHANTMENTS);
+            itemStack2.unsetData(DataComponentTypes.ENCHANTMENTS);
+            itemStack2.unsetData(DataComponentTypes.STORED_ENCHANTMENTS);
+        } else if (hasEnchantments1 != hasEnchantments2) {
+            return false;
+        }
+
         // Ignore minecraft:tooltip_display drift: items captured under older
         // component defaults carry different hidden_components lists than freshly
         // created items. tooltip_display is purely presentational and must not
@@ -199,6 +232,24 @@ public class InventoryUtils {
         itemStack2.unsetData(DataComponentTypes.TOOLTIP_DISPLAY);
 
         return itemStack1.isSimilar(itemStack2);
+    }
+
+    /**
+     * Merges the enchantments carried under {@link DataComponentTypes#ENCHANTMENTS}
+     * and {@link DataComponentTypes#STORED_ENCHANTMENTS} into a single map, so the
+     * two capture styles can be compared regardless of which component holds them.
+     */
+    private static Map<Enchantment, Integer> enchantments(ItemStack item) {
+        Map<Enchantment, Integer> map = new HashMap<>();
+        ItemEnchantments current = item.getData(DataComponentTypes.ENCHANTMENTS);
+        if (current != null) {
+            map.putAll(current.enchantments());
+        }
+        ItemEnchantments stored = item.getData(DataComponentTypes.STORED_ENCHANTMENTS);
+        if (stored != null) {
+            map.putAll(stored.enchantments());
+        }
+        return map;
     }
 
     public static boolean isEmpty(Inventory inv){

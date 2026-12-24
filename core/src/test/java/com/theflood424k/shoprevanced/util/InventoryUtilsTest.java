@@ -3,14 +3,17 @@ package com.theflood424k.shoprevanced.util;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import io.papermc.paper.datacomponent.DataComponentType;
 import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ItemEnchantments;
 import io.papermc.paper.datacomponent.item.TooltipDisplay;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,4 +85,59 @@ class InventoryUtilsTest extends BaseMockBukkitTest {
         assertFalse(InventoryUtils.itemstacksAreSimilar(a, b),
                 "items differing in a non-tooltip component must not match");
     }
+
+    // ---------- D15: enchantment capture-drift diagnostics / regressions ----------
+
+    /** VoteKey-like item: identical custom_name + lore on every variant. */
+    private static ItemStack voteKey() {
+        ItemStack item = new ItemStack(Material.TRIAL_KEY);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text("Vote Key"));
+        meta.lore(List.of(Component.text("CAN BE REDEEMED AT SPAWN")));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    @Test
+    void enchantmentsSplitAcrossEnchantmentsAndStoredEnchantmentsMatch() {
+        // stored-style VoteKey: Unbreaking 1 carried under STORED_ENCHANTMENTS
+        ItemStack stored = voteKey();
+        stored.setData(DataComponentTypes.STORED_ENCHANTMENTS,
+                ItemEnchantments.itemEnchantments(Map.of(Enchantment.UNBREAKING, 1)));
+
+        // live-style VoteKey: Unbreaking 1 carried under ENCHANTMENTS
+        ItemStack live = voteKey();
+        live.setData(DataComponentTypes.ENCHANTMENTS,
+                ItemEnchantments.itemEnchantments(Map.of(Enchantment.UNBREAKING, 1)));
+
+        assertTrue(InventoryUtils.itemstacksAreSimilar(stored, live),
+                "identical enchantments split across ENCHANTMENTS / STORED_ENCHANTMENTS should match");
+    }
+
+    @Test
+    void genuinelyDifferentEnchantmentsDoNotMatch() {
+        ItemStack stored = voteKey();
+        stored.setData(DataComponentTypes.STORED_ENCHANTMENTS,
+                ItemEnchantments.itemEnchantments(Map.of(Enchantment.UNBREAKING, 1)));
+
+        ItemStack live = voteKey();
+        live.setData(DataComponentTypes.ENCHANTMENTS,
+                ItemEnchantments.itemEnchantments(Map.of(Enchantment.UNBREAKING, 2)));
+
+        assertFalse(InventoryUtils.itemstacksAreSimilar(stored, live),
+                "different enchantment levels must not match");
+    }
+
+    @Test
+    void enchantmentsVersusNoEnchantmentsDoNotMatch() {
+        ItemStack stored = voteKey();
+        stored.setData(DataComponentTypes.STORED_ENCHANTMENTS,
+                ItemEnchantments.itemEnchantments(Map.of(Enchantment.UNBREAKING, 1)));
+
+        ItemStack plain = voteKey();
+
+        assertFalse(InventoryUtils.itemstacksAreSimilar(stored, plain),
+                "an enchanted item must not match an unenchanted one");
+    }
 }
+
