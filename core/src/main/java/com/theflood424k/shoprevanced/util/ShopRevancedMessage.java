@@ -1516,47 +1516,57 @@ public class ShopRevancedMessage {
      * to its corresponding creation word used for sign display.
      */
     private void loadCreationWords(){
-        String shopString = signConfig.getString("sign_creation.ShopRevanced");
-        if(shopString != null)
-            creationWords.put("ShopRevanced", shopString.toLowerCase());
-        else
-            creationWords.put("ShopRevanced", "[ShopRevanced]");
+        creationWords = loadCreationWords(signConfig);
+    }
 
-        String sellString = signConfig.getString("sign_creation.SELL");
-        if(sellString != null)
-            creationWords.put("SELL", sellString.toLowerCase());
-        else
-            creationWords.put("SELL", "sell");
+    /**
+     * Resolves all sign creation words from the given configuration.
+     * <p>
+     * The generic shop type resolves {@code sign_creation.ShopRevanced} first (an
+     * explicitly configured value is honored), then falls back to the shipped
+     * default key {@code sign_creation.SHOP}, and finally to the literal
+     * {@code "[ShopRevanced]"}. All other types read their own key with their
+     * shipped default as fallback.
+     *
+     * @param config the sign configuration
+     * @return the resolved creation words keyed by shop type
+     */
+    static HashMap<String, String> loadCreationWords(YamlConfiguration config) {
+        HashMap<String, String> words = new HashMap<>(7);
+        words.put("ShopRevanced", resolveShopCreationWord(config));
+        words.put("SELL", resolveCreationWord(config, "sign_creation.SELL", "sell"));
+        words.put("BUY", resolveCreationWord(config, "sign_creation.BUY", "buy"));
+        words.put("BARTER", resolveCreationWord(config, "sign_creation.BARTER", "barter"));
+        words.put("GAMBLE", resolveCreationWord(config, "sign_creation.GAMBLE", "gamble"));
+        words.put("ADMIN", resolveCreationWord(config, "sign_creation.ADMIN", "admin"));
+        words.put("COMBO", resolveCreationWord(config, "sign_creation.COMBO", "combo"));
+        return words;
+    }
 
-        String buyString = signConfig.getString("sign_creation.BUY");
-        if(buyString != null)
-            creationWords.put("BUY", buyString.toLowerCase());
-        else
-            creationWords.put("BUY", "buy");
+    private static String resolveCreationWord(YamlConfiguration config, String path, String fallback) {
+        String value = config.getString(path);
+        return value != null ? value.toLowerCase() : fallback;
+    }
 
-        String barterString = signConfig.getString("sign_creation.BARTER");
-        if(barterString != null)
-            creationWords.put("BARTER", barterString.toLowerCase());
-        else
-            creationWords.put("BARTER", "barter");
-
-        String gambleString = signConfig.getString("sign_creation.GAMBLE");
-        if(gambleString != null)
-            creationWords.put("GAMBLE", gambleString.toLowerCase());
-        else
-            creationWords.put("GAMBLE", "gamble");
-
-        String adminString = signConfig.getString("sign_creation.ADMIN");
-        if(adminString != null)
-            creationWords.put("ADMIN", adminString.toLowerCase());
-        else
-            creationWords.put("ADMIN", "admin");
-
-        String comboString = signConfig.getString("sign_creation.COMBO");
-        if(comboString != null)
-            creationWords.put("COMBO", comboString.toLowerCase());
-        else
-            creationWords.put("COMBO", "combo");
+    /**
+     * Resolves the creation word for the generic "shop" sign type.
+     * <p>
+     * Precedence: an explicitly configured {@code sign_creation.ShopRevanced}
+     * wins; otherwise the shipped default key {@code sign_creation.SHOP} is used;
+     * otherwise the last-resort literal {@code "[ShopRevanced]"}. This keeps a
+     * stock signConfig.yml (which defines {@code sign_creation.SHOP: "shop"})
+     * working while never silently changing a server that set
+     * {@code sign_creation.ShopRevanced}.
+     *
+     * @param config the sign configuration
+     * @return the resolved creation word (lowercased)
+     */
+    static String resolveShopCreationWord(YamlConfiguration config) {
+        String value = config.getString("sign_creation.ShopRevanced");
+        if (value == null) {
+            value = config.getString("sign_creation.SHOP");
+        }
+        return value != null ? value.toLowerCase() : "[ShopRevanced]";
     }
 
     /**
