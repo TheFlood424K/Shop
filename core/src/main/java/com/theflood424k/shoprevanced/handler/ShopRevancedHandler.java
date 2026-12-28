@@ -379,6 +379,39 @@ public class ShopRevancedHandler {
     }
 
     /**
+     * Runs a task scoped to the player's entity. On Folia servers this uses
+     * FoliaLib's region/entity-owned scheduling so world/entity access stays on
+     * the correct region thread. On non-Folia (Paper/DivineMC) servers,
+     * FoliaLib's {@code runAtEntityLater} silently no-ops (there is no entity
+     * region), so the task is run synchronously instead so displays actually
+     * spawn and reveal.
+     *
+     * @param player   The player/entity to scope the task to
+     * @param task     The task to run
+     * @param delayTicks Delay in ticks; honored on Folia, ignored otherwise
+     */
+    private void runEntityTask(Player player, Runnable task, long delayTicks) {
+        if (isFolia()) {
+            plugin.getFoliaLib().getScheduler().runAtEntityLater(player, task, delayTicks);
+        } else {
+            task.run();
+        }
+    }
+
+    /**
+     * Detects whether the plugin is running on a Folia server using FoliaLib's
+     * own implementation-type detection. Paper-family servers (including
+     * DivineMC) report {@code PAPER}, not {@code FOLIA}, so their display
+     * tasks are run synchronously instead of being deferred to FoliaLib's
+     * {@code runAtEntityLater}, which would not execute on a non-Folia server.
+     *
+     * @return true if running on Folia, false on Paper/DivineMC/other
+     */
+    private boolean isFolia() {
+        return plugin.getFoliaLib() != null && plugin.getFoliaLib().isFolia();
+    }
+
+    /**
      * Processes ShopRevanced displays near the specified player.
      *
      * @param player The player to update displays for
@@ -406,8 +439,8 @@ public class ShopRevancedHandler {
         // Mark player as being processed to prevent concurrent processing
         playersProcessingShopDisplays.add(player.getUniqueId());
         
-        // Schedule display processing task at the player's entity
-        plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+        // Process displays on the player's entity (Folia) or synchronously (non-Folia)
+        runEntityTask(player, () -> {
             try {
                 // Use a local variable for current location to avoid race conditions
                 Location playerLocation = player.getLocation();
@@ -492,7 +525,7 @@ public class ShopRevancedHandler {
         
         // Short delay before processing additions to ensure removals are complete
         // This helps prevent the visual "refresh" effect
-        plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+        runEntityTask(player, () -> {
             // Now process additions in priority order (closest first)
             List<Map.Entry<Location, Double>> sortedLocations = new ArrayList<>();
             
@@ -518,7 +551,7 @@ public class ShopRevancedHandler {
                 final int currentBatch = batch;
                 
                 // Add a configurable delay between batches
-                plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+                runEntityTask(player, () -> {
                     if (!player.isOnline()) return;
                     
                     int startIndex = currentBatch * batchSize;
