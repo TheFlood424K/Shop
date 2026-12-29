@@ -202,7 +202,8 @@ public abstract class AbstractDisplay {
         }
 
         Location chestLocation = shop.getChestLocation().clone();
-        if (!executeAtLocation(chestLocation, () -> buildSharedGeneration(next, shop))) {
+        boolean sched = executeAtLocation(chestLocation, () -> buildSharedGeneration(next, shop));
+        if (!sched) {
             next.complete = true;
             next.failed = true;
         }
@@ -405,7 +406,7 @@ public abstract class AbstractDisplay {
         armorStand.setGravity(false);
         armorStand.setPersistent(false);
         armorStand.setInvulnerable(true);
-        armorStand.setVisibleByDefault(false);
+        setVisibleByDefault(armorStand, false);
         armorStand.setCanMove(false);
         armorStand.setCanTick(false);
         armorStand.setAI(false);
@@ -445,16 +446,32 @@ public abstract class AbstractDisplay {
         itemFrame.setGravity(false);
         itemFrame.setPersistent(false);
         itemFrame.setInvulnerable(true);
-        itemFrame.setVisibleByDefault(false);
+        setVisibleByDefault(itemFrame, false);
         itemFrame.setSilent(true);
         PaperDisplayMarker.mark(itemFrame);
+    }
+
+    /**
+     * Marks the entity as hidden by default, tolerating server implementations that do not
+     * implement {@link Entity#setVisibleByDefault}. Visibility is still granted per-player
+     * through {@link #revealSharedEntity}, so a server lacking this method can still reveal
+     * displays through the per-player visibility API.
+     */
+    private static void setVisibleByDefault(Entity entity, boolean visible) {
+        try {
+            entity.setVisibleByDefault(visible);
+        } catch (RuntimeException exception) {
+            ShopRevanced.getPlugin().getLogger().fine(
+                    "Unable to set default visibility on " + entity.getClass().getSimpleName()
+                            + ": " + exception.getMessage());
+        }
     }
 
     private void configureBaseEntity(Entity entity) {
         entity.setGravity(false);
         entity.setPersistent(false);
         entity.setInvulnerable(true);
-        entity.setVisibleByDefault(false);
+        setVisibleByDefault(entity, false);
         entity.setSilent(true);
         PaperDisplayMarker.mark(entity);
     }
@@ -747,7 +764,7 @@ public abstract class AbstractDisplay {
                 textDisplay.setGravity(false);
                 textDisplay.setPersistent(false);
                 textDisplay.setInvulnerable(true);
-                textDisplay.setVisibleByDefault(false);
+                setVisibleByDefault(textDisplay, false);
                 textDisplay.setSilent(true);
                 PaperDisplayMarker.mark(textDisplay);
             });
@@ -1173,13 +1190,33 @@ public abstract class AbstractDisplay {
         return item.getType().getKey().getKey();
     }
 
+    /**
+     * Detects whether the plugin is running on a Folia server using FoliaLib's own
+     * implementation-type detection. Paper-family servers (including DivineMC) report
+     * {@code PAPER}, not {@code FOLIA}, so their display work is run synchronously
+     * instead of being deferred to FoliaLib's schedulers, which do not execute on a
+     * non-Folia server.
+     *
+     * @return true if running on Folia, false on Paper/DivineMC/other
+     */
+    private boolean isFolia() {
+        return ShopRevanced.getPlugin().getFoliaLib() != null
+                && ShopRevanced.getPlugin().getFoliaLib().isFolia();
+    }
+
     private boolean executeAtLocation(Location location, Runnable task) {
         if (location == null || location.getWorld() == null) {
             return false;
         }
 
         try {
-            Bukkit.getRegionScheduler().execute(ShopRevanced.getPlugin(), location, task);
+            if (isFolia()) {
+                Bukkit.getRegionScheduler().execute(ShopRevanced.getPlugin(), location, task);
+            } else {
+                // On non-Folia servers FoliaLib's region scheduler does not execute the
+                // task, so run it synchronously so the display entity actually spawns.
+                task.run();
+            }
             return true;
         } catch (RuntimeException exception) {
             ShopRevanced.getPlugin().getLogger().fine("Unable to schedule ShopRevanced display work: " + exception.getMessage());
@@ -1193,7 +1230,13 @@ public abstract class AbstractDisplay {
         }
 
         try {
-            entity.getScheduler().execute(ShopRevanced.getPlugin(), task, retiredTask, 1L);
+            if (isFolia()) {
+                entity.getScheduler().execute(ShopRevanced.getPlugin(), task, retiredTask, 1L);
+            } else {
+                // On non-Folia servers the entity scheduler may not execute the task, so
+                // run it synchronously so the display is actually revealed/hidden.
+                task.run();
+            }
         } catch (RuntimeException exception) {
             ShopRevanced.getPlugin().getLogger().fine("Unable to schedule ShopRevanced display entity work: " + exception.getMessage());
         }

@@ -864,8 +864,13 @@ public class UtilMethods {
 
     private static void initializeNonIntrusiveMaterials(){
         for(Material m : Material.values()){
-            if(!m.isSolid())
-                nonIntrusiveMaterials.add(m);
+            try {
+                if(!m.isSolid())
+                    nonIntrusiveMaterials.add(m);
+            } catch (RuntimeException exception) {
+                // Some server implementations (e.g. MockBukkit in tests) do not
+                // implement Material.isSolid(); treat the material as intrusive.
+            }
         }
         nonIntrusiveMaterials.add(Material.WARPED_WALL_SIGN);
         nonIntrusiveMaterials.add(Material.ACACIA_WALL_SIGN);

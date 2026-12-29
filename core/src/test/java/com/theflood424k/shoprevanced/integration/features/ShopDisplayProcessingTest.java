@@ -10,6 +10,7 @@ import org.bukkit.Material;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.WallSign;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Tag;
@@ -85,6 +86,64 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
         // Instead, assert the user-visible effect: the player has an active
         // display, which requires ShopRevancedHandler#processShopDisplaysNearPlayer
         // to have actually run the (previously FoliaLib-deferred) spawn path.
+        assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                "Expected player to have an active shop display after processing");
+    }
+
+    /**
+     * Regression test for D20: on non-Folia (Paper/DivineMC) servers the display
+     * entity must be spawned the moment {@link
+     * com.theflood424k.shoprevanced.handler.ShopRevancedHandler#processShopDisplaysNearPlayer}
+     * returns, with no scheduler deferral to wait for.
+     * <p>
+     * Uses {@link DisplayType#ITEM_FRAME} because MockBukkit rejects {@link World#spawn}
+     * for {@link Item} entities. Asserts immediately (no {@code performTicks}), so the
+     * test fails if the entity spawn is deferred to a scheduler tick instead of running
+     * synchronously.
+     */
+    @Test
+    void processShopDisplaysNearPlayer_spawnsItemFrameDisplayImmediatelyForRuntimeCreatedShop() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        // Force the real Display implementation (MockBukkit would get DisplayDisabled).
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM_FRAME);
+        setConfig("maxShopDisplayDistance", 20.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+        AbstractShop shop = AbstractShop.create(
+                signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        // Player stands right at the chest, well within display range.
+        player.teleport(chestLoc);
+
+        // No item frame exists before processing.
+        assertTrue(world.getEntitiesByClass(ItemFrame.class).isEmpty());
+
+        // Process synchronously (non-Folia path): the display entity must exist the
+        // moment this returns -- there is no scheduler deferral to wait for.
+        plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+
+        assertEquals(1, world.getEntitiesByClass(ItemFrame.class).size(),
+                "Expected the floating item-frame display to be spawned above the chest");
         assertTrue(shop.getDisplay().hasActiveDisplay(player),
                 "Expected player to have an active shop display after processing");
     }
