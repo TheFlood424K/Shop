@@ -399,6 +399,22 @@ public class ShopRevanced extends JavaPlugin {
         allowCreativeSelection = config.getBoolean("allowCreativeSelection");
         forceDisplayToNoneIfBlocked = config.getBoolean("forceDisplayToNoneIfBlocked");
         allowCreateMethodSign = configManager.getAllowCreationMethodSign();
+
+        // [ShopDisplayDebug] Log the effective display configuration once at startup.
+        // Note: the pipeline reads displayType/displayCycle/displayTagOption via
+        // ShopRevanced.getPlugin().getDisplayType()/getDisplayCycle()/getDisplayTagOption(),
+        // fields which are declared but never assigned from config (always null) unless
+        // a separate fix assigns them.
+        this.getLogger().info("[ShopDisplayDebug] Effective display config: displayType=" + configManager.getDisplayType()
+            + ", displayCycle=" + java.util.Arrays.toString(configManager.getDisplayCycle())
+            + ", cycleShopDisplay=" + config.getString("actionMappings.cycleShopDisplay")
+            + ", displayNameTags=" + configManager.getDisplayTagOption()
+            + ", forceDisplayToNoneIfBlocked=" + configManager.forceDisplayToNoneIfBlocked()
+            + ", displayProcessInterval=" + configManager.getDisplayProcessInterval()
+            + ", maxShopDisplayDistance=" + configManager.getMaxShopDisplayDistance()
+            + ", shopSearchRadius=" + configManager.getShopSearchRadius()
+            + ", displayBatchSize=" + configManager.getDisplayBatchSize()
+            + ", displayBatchDelay=" + configManager.getDisplayBatchDelay());
         allowCreateMethodChest = configManager.getAllowCreationMethodChest();
         ignoreItemRepairCost = configManager.ignoreItemRepairCost();
         shopCreationTimeout = configManager.getShopCreationTimeout();

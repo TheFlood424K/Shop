@@ -419,6 +419,7 @@ public class ShopRevancedHandler {
     public void processShopDisplaysNearPlayer(Player player){
         // If the player is already being processed, don't start another process
         if (playersProcessingShopDisplays.contains(player.getUniqueId())) {
+            plugin.getLogger().info("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=already_processing_shop_displays");
             return;
         }
         
@@ -433,6 +434,7 @@ public class ShopRevancedHandler {
         if (lastLocation != null && 
             lastLocation.getWorld().equals(currentLocation.getWorld()) && 
             lastLocation.distanceSquared(currentLocation) < (movementThreshold * movementThreshold)) {
+            plugin.getLogger().info("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=movement_threshold distanceSquared=" + lastLocation.distanceSquared(currentLocation) + " thresholdSquared=" + (movementThreshold * movementThreshold));
             return;
         }
         
@@ -454,6 +456,13 @@ public class ShopRevancedHandler {
                     plugin.getShopSearchRadius(), 
                     plugin.getMaxShopDisplayDistance() * plugin.getMaxShopDisplayDistance()
                 );
+                
+                plugin.getLogger().info("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+                    + " shopsConsidered=" + nearbyShopLocations.size()
+                    + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
+                    + " searchRadius=" + plugin.getShopSearchRadius()
+                    + " interval=" + plugin.getDisplayProcessInterval()
+                    + " movementThreshold=" + movementThreshold);
                 
                 // Create a batch operation for all displays to minimize interference
                 // This helps prevent the "bouncing" effect when displays are created one by one
@@ -477,12 +486,17 @@ public class ShopRevancedHandler {
      */
     private void processBatchDisplayUpdates(Player player, Location playerLocation, HashSet<Location> shopLocations) {
         if (!player.isOnline()) return;
-        
-        // Log the processing if in debug mode
-        plugin.getLogger().debug("Processing batch display update for " + player.getName() + 
-            " at " + playerLocation.getWorld().getName() + 
-            " [" + playerLocation.getBlockX() + "," + playerLocation.getBlockY() + "," + playerLocation.getBlockZ() + "]" +
-            " with " + shopLocations.size() + " nearby shops");
+
+        java.util.concurrent.atomic.AtomicInteger nullShopSkips = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger distanceSkips = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger spawnAttempts = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger removalCount = new java.util.concurrent.atomic.AtomicInteger(0);
+
+        plugin.getLogger().info("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+            + " shopsConsidered=" + shopLocations.size()
+            + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
+            + " searchRadius=" + plugin.getShopSearchRadius()
+            + " interval=" + plugin.getDisplayProcessInterval());
         
         // First, collect all displays that need to be shown and those that need to be removed
         HashSet<Location> displaysToShow = new HashSet<>();
@@ -491,15 +505,43 @@ public class ShopRevancedHandler {
         // Determine which displays to show and which to remove
         for (Location shopLocation : shopLocations) {
             AbstractShop shop = getShop(shopLocation);
-            if (shop == null) continue;
-            
+            if (shop == null) {
+                nullShopSkips.incrementAndGet();
+                plugin.getLogger().info("[ShopDisplayDebug] Skip shopLocation=" + shopLocation + " reason=null_shop");
+                continue;
+            }
+
             double distance = playerLocation.distance(shop.getSignLocation());
-            
+
+            // Per-shop detail for shops within 32 blocks of the player
+            if (distance <= 32.0) {
+                DisplayType displayType = null;
+                boolean blocked = false;
+                boolean isSolidChestTop = false;
+                try {
+                    displayType = shop.getDisplay().getType();
+                    Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
+                    Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
+                    isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
+                    blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
+                } catch (Exception exception) {
+                    plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
+                }
+                plugin.getLogger().info("[ShopDisplayDebug] Shop signLocation=" + shopLocation
+                    + " chestLocation=" + shop.getChestLocation()
+                    + " displayType=" + displayType
+                    + " cycle=" + java.util.Arrays.toString(plugin.getDisplayCycle())
+                    + " blocked=" + blocked + " isSolidChestTop=" + isSolidChestTop
+                    + " distance=" + String.format("%.2f", distance)
+                    + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
+            }
+
             if (distance < plugin.getMaxShopDisplayDistance()) {
                 // Within display distance, should be shown
                 displaysToShow.add(shopLocation);
             } else {
                 // Too far, should be removed
+                distanceSkips.incrementAndGet();
                 displaysToRemove.add(shopLocation);
             }
         }
@@ -520,6 +562,8 @@ public class ShopRevancedHandler {
             if (shop != null) {
                 shop.getDisplay().remove(player);
                 removeActiveShopDisplay(player, locationToRemove);
+                removalCount.incrementAndGet();
+                plugin.getLogger().info("[ShopDisplayDebug] Removal shop=" + locationToRemove + " result=removed");
             }
         }
         
@@ -561,13 +605,32 @@ public class ShopRevancedHandler {
                         Location locationToShow = sortedLocations.get(i).getKey();
                         AbstractShop shop = getShop(locationToShow);
                         
-                        if (shop != null && player.isOnline()) {
+                        if (shop == null) {
+                            plugin.getLogger().info("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=null_shop");
+                            continue;
+                        }
+                        if (!player.isOnline()) {
+                            plugin.getLogger().info("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=player_offline");
+                            break;
+                        }
+                        spawnAttempts.incrementAndGet();
+                        try {
                             shop.getDisplay().spawn(player);
                             addActiveShopDisplay(player, locationToShow);
+                            plugin.getLogger().info("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
+                        } catch (Exception exception) {
+                            plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
                         }
                     }
                 }, batch * batchDelay); // Configurable delay between batches
             }
+            
+            plugin.getLogger().info("[ShopDisplayDebug] Batch summary player=" + player.getName()
+                + " shopsConsidered=" + shopLocations.size()
+                + " nullShopSkips=" + nullShopSkips.get()
+                + " distanceSkips=" + distanceSkips.get()
+                + " spawnAttempts=" + spawnAttempts.get()
+                + " removals=" + removalCount.get());
         }, 2); // 2 tick delay after removals
     }
 
