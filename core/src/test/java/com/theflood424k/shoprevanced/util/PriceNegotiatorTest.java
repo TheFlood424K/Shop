@@ -4,9 +4,25 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 public class PriceNegotiatorTest {
+
+    /**
+     * The deprecated four-argument constructor must keep behaving exactly like the
+     * current three-argument constructor so pre-split integrations keep working.
+     */
+    @Test
+    @SuppressWarnings("deprecation")
+    public void deprecatedConstructorDelegatesToCurrentConstructor() {
+        PriceNegotiator negotiator = new PriceNegotiator(true, 16, 64, false);
+
+        negotiator.negotiatePurchase(false, 16, 64, -1);
+
+        Assertions.assertEquals(negotiator.getNegotiatedPrice(), 16);
+        Assertions.assertEquals(negotiator.getNegotiatedAmountBeingSold(), 64);
+    }
+
     @Test
     public void noPurchase() {
-        PriceNegotiator negotiator = new PriceNegotiator(false, 16, 64, false);
+        PriceNegotiator negotiator = new PriceNegotiator(16, 64, false);
 
         // No Funds
         negotiator.negotiatePurchase(false, 0, 128, -1);
@@ -47,7 +63,7 @@ public class PriceNegotiatorTest {
 
     @Test
     public void normalPurchase() {
-        PriceNegotiator negotiator = new PriceNegotiator(false,16,64, false);
+        PriceNegotiator negotiator = new PriceNegotiator(16,64, false);
 
         // More funds
         negotiator.negotiatePurchase(false,32,128,-1);
@@ -71,7 +87,7 @@ public class PriceNegotiatorTest {
     @Test
     public void partialPurchaseBuyer() {
         // Test out whole division, price per unit = 4
-        PriceNegotiator negotiator = new PriceNegotiator(false,16,64, false);
+        PriceNegotiator negotiator = new PriceNegotiator(16,64, false);
 
         // Exact Funds Sale
         negotiator.negotiatePurchase(true,16,128,-1);
@@ -113,7 +129,7 @@ public class PriceNegotiatorTest {
     @Test
     public void partialPurchaseBuyer_priceFraction() {
         // Test out fractional price division, price per unit = 3.2
-        PriceNegotiator negotiator = new PriceNegotiator(false,10,32, false);
+        PriceNegotiator negotiator = new PriceNegotiator(10,32, false);
 
         // Exact Funds Sale
         negotiator.negotiatePurchase(true,10,128,-1);
@@ -155,7 +171,7 @@ public class PriceNegotiatorTest {
     @Test
     public void partialPurchaseBuyer_priceFractionFlipped() {
         // Test out fractional price division, price per unit = 3.2
-        PriceNegotiator negotiator = new PriceNegotiator(false,32,10, false);
+        PriceNegotiator negotiator = new PriceNegotiator(32,10, false);
 
         // Exact Funds Sale
         negotiator.negotiatePurchase(true,32,64,-1);
@@ -218,7 +234,7 @@ public class PriceNegotiatorTest {
         // and a player tries to buy 64 items with a full stack purchase
         
         // With default integer payments, this will round up to 1
-        PriceNegotiator negotiator = new PriceNegotiator(false, 1, 128, false);
+        PriceNegotiator negotiator = new PriceNegotiator(1, 128, false);
         
         // Full stack purchase (64 items) should cost 1 diamond with integer payments (rounded up)
         negotiator.negotiatePurchase(true, 1, 128, 64);
@@ -228,7 +244,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(128, negotiator.getNegotiatedAmountBeingSold());
         
         // Try with different ratios
-        negotiator = new PriceNegotiator(false, 10, 100, false);
+        negotiator = new PriceNegotiator(10, 100, false);
         
         // Full stack purchase (64 items) should cost 6 diamonds with integer payments (rounded up)
         negotiator.negotiatePurchase(true, 10, 100, 64);
@@ -243,19 +259,19 @@ public class PriceNegotiatorTest {
     @Test
     public void partialPurchaseWithFractionalPrice() {
         // Simulate a FRACTIONAL currency partial purchase of 0.5
-        PriceNegotiator negotiator = new PriceNegotiator(true, 1.5, 3, true);        
+        PriceNegotiator negotiator = new PriceNegotiator(1.5, 3, true);
         negotiator.negotiatePurchase(true, 0.5, 128, -1);
         Assertions.assertEquals(0.5, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         // Simulate an INTEGER currency partial purchase of 0.5
-        negotiator = new PriceNegotiator(true, 1.5, 3, false);        
+        negotiator = new PriceNegotiator(1.5, 3, false);
         negotiator.negotiatePurchase(true, 0.5, 128, -1);
         Assertions.assertEquals(-1, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
 
 
         // Simulate a partial purchase for fractions of 0.01
-        negotiator = new PriceNegotiator(true, 1, 100, true);
+        negotiator = new PriceNegotiator(1, 100, true);
         negotiator.negotiatePurchase(true, 0.01, 1000, -1);
         Assertions.assertEquals(0.01, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
@@ -272,23 +288,23 @@ public class PriceNegotiatorTest {
 
 
         // Simulate a partial purchase for fractions of 1.72
-        negotiator = new PriceNegotiator(true, 2, 200, true);
+        negotiator = new PriceNegotiator(2, 200, true);
         negotiator.negotiatePurchase(true, 1.72, 1000, -1);
         Assertions.assertEquals(1.72, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(172, negotiator.getNegotiatedAmountBeingSold());
         // INTEGER currency partial purchase of 1.72
-        negotiator = new PriceNegotiator(true, 2, 200, false);
+        negotiator = new PriceNegotiator(2, 200, false);
         negotiator.negotiatePurchase(true, 1.72, 1000, -1);
         Assertions.assertEquals(1, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(100, negotiator.getNegotiatedAmountBeingSold());
 
         // Simulate a partial purchase for fractions of 1.72
-        negotiator = new PriceNegotiator(true, 10, 1000, true);
+        negotiator = new PriceNegotiator(10, 1000, true);
         negotiator.negotiatePurchase(true, 1.72, 1000, -1);
         Assertions.assertEquals(1.72, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(172, negotiator.getNegotiatedAmountBeingSold());
 
-        negotiator = new PriceNegotiator(true, 1.5, 1, true);
+        negotiator = new PriceNegotiator(1.5, 1, true);
         negotiator.negotiatePurchase(true, 3, 1000, -1);
         Assertions.assertEquals(1.5, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
@@ -298,7 +314,7 @@ public class PriceNegotiatorTest {
     public void fullStackPurchaseTest() {
         // Test case 1: ShopRevanced sells 32 items for 10 currency
         // Full stack purchase (64 items) should cost 20 currency (proportionally calculated)
-        PriceNegotiator negotiator = new PriceNegotiator(false, 10, 32, false);
+        PriceNegotiator negotiator = new PriceNegotiator(10, 32, false);
         
         // Simulate a full stack purchase (64 items)
         negotiator.negotiatePurchase(true, 20, 128, 64);
@@ -308,7 +324,7 @@ public class PriceNegotiatorTest {
         
         // Test case 2: ShopRevanced sells 128 items for 1 currency
         // Full stack purchase (128 items) should cost 1 currency
-        negotiator = new PriceNegotiator(false, 1, 128, false);
+        negotiator = new PriceNegotiator(1, 128, false);
         
         // Simulate a full stack purchase (128 items)
         negotiator.negotiatePurchase(true, 1, 128, 128);
@@ -318,7 +334,7 @@ public class PriceNegotiatorTest {
         
         // Test case 3: ShopRevanced sells 16 items for 4 currency
         // Full stack purchase (64 items) should cost 16 currency
-        negotiator = new PriceNegotiator(false, 4, 16, false);
+        negotiator = new PriceNegotiator(4, 16, false);
         
         // Simulate a full stack purchase (64 items)
         negotiator.negotiatePurchase(true, 16, 128, 64);
@@ -330,7 +346,7 @@ public class PriceNegotiatorTest {
     @Test
     public void fractionalPaymentTest() {
         // Test with fractional payments enabled
-        PriceNegotiator negotiator = new PriceNegotiator(false, 10, 32, true);
+        PriceNegotiator negotiator = new PriceNegotiator(10, 32, true);
         
         // Exact Funds Sale
         negotiator.negotiatePurchase(true, 10, 128, -1);
@@ -357,10 +373,10 @@ public class PriceNegotiatorTest {
     @Test
     public void compareIntegerVsFractionalPayments() {
         // Test with integer payments (original behavior)
-        PriceNegotiator integerNegotiator = new PriceNegotiator(false, 10, 32, false);
+        PriceNegotiator integerNegotiator = new PriceNegotiator(10, 32, false);
         
         // Test with fractional payments
-        PriceNegotiator fractionalNegotiator = new PriceNegotiator(false, 10, 32, true);
+        PriceNegotiator fractionalNegotiator = new PriceNegotiator(10, 32, true);
         
         // For full purchases, both should be the same
         integerNegotiator.negotiatePurchase(true, 10, 128, -1);
@@ -386,7 +402,7 @@ public class PriceNegotiatorTest {
     @Test
     public void fractionalPaymentPrecisionTest() {
         // Test specifically for cent precision
-        PriceNegotiator negotiator = new PriceNegotiator(false, 1, 3, true);
+        PriceNegotiator negotiator = new PriceNegotiator(1, 3, true);
         
         // Exact division: 1/3 = 0.33333...
         negotiator.negotiatePurchase(true, 1, 10, 1);
@@ -396,7 +412,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test with decimal result that needs rounding
-        negotiator = new PriceNegotiator(false, 10, 7, true);
+        negotiator = new PriceNegotiator(10, 7, true);
         
         // Price per item = 10/7 = 1.428571...
         negotiator.negotiatePurchase(true, 5, 100, 3);
@@ -412,7 +428,7 @@ public class PriceNegotiatorTest {
         
         // Test the scenario where a ShopRevanced sells 128 items for 1 diamond
         // and a player tries to buy 64 items with a full stack purchase
-        PriceNegotiator negotiator = new PriceNegotiator(false, 1, 128, true);
+        PriceNegotiator negotiator = new PriceNegotiator(1, 128, true);
         
         // Full stack purchase (64 items) should cost 0.5 diamonds
         negotiator.negotiatePurchase(true, 1, 128, 64);
@@ -422,7 +438,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(64, negotiator.getNegotiatedAmountBeingSold());
         
         // Try with different ratios
-        negotiator = new PriceNegotiator(false, 10, 100, true);
+        negotiator = new PriceNegotiator(10, 100, true);
         
         // Full stack purchase (64 items) should cost 6.4 diamonds
         negotiator.negotiatePurchase(true, 10, 100, 64);
@@ -436,7 +452,7 @@ public class PriceNegotiatorTest {
         // Tests for common ShopRevanced scenarios with smaller decimal prices
         
         // Test Case 1: ShopRevanced selling 64 dirt for $1.50
-        PriceNegotiator negotiator = new PriceNegotiator(false, 1.50, 64, true);
+        PriceNegotiator negotiator = new PriceNegotiator(1.50, 64, true);
         
         // Buy the full stack
         negotiator.negotiatePurchase(true, 2.00, 128, -1);
@@ -454,7 +470,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(10, negotiator.getNegotiatedAmountBeingSold());
         
         // Test Case 2: ShopRevanced selling 8 logs for $0.75 
-        negotiator = new PriceNegotiator(false, 0.75, 8, true);
+        negotiator = new PriceNegotiator(0.75, 8, true);
         
         // Buy full stack
         negotiator.negotiatePurchase(true, 1.00, 64, -1);
@@ -472,7 +488,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test Case 3: ShopRevanced selling 2 axes for $2.75
-        negotiator = new PriceNegotiator(false, 2.75, 2, true);
+        negotiator = new PriceNegotiator(2.75, 2, true);
         
         // Buy both axes
         negotiator.negotiatePurchase(true, 3.00, 10, -1);
@@ -485,7 +501,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test Case 4: Edge case - very low price (1 cent per item)
-        negotiator = new PriceNegotiator(false, 0.64, 64, true);
+        negotiator = new PriceNegotiator(0.64, 64, true);
         
         // Buy full stack (should be exactly 0.64)
         negotiator.negotiatePurchase(true, 1.00, 128, -1);
@@ -498,7 +514,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test Case 5: Edge case - non-standard division (17 items for $2.49)
-        negotiator = new PriceNegotiator(false, 2.49, 17, true);
+        negotiator = new PriceNegotiator(2.49, 17, true);
         
         // Buy full amount
         negotiator.negotiatePurchase(true, 3.00, 34, -1);
@@ -517,7 +533,7 @@ public class PriceNegotiatorTest {
         // This ensures that the price calculations are accurate for fractional payments
         
         // ShopRevanced selling 20 items for $5.00
-        PriceNegotiator negotiator = new PriceNegotiator(false, 5.00, 20, true);
+        PriceNegotiator negotiator = new PriceNegotiator(5.00, 20, true);
         
         // Exact manual calculation for 7 items: (7/20) * 5.00 = 1.75
         negotiator.negotiatePurchase(true, 2.00, 50, 7);
@@ -525,7 +541,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(7, negotiator.getNegotiatedAmountBeingSold());
         
         // ShopRevanced selling 7 items for $3.49
-        negotiator = new PriceNegotiator(false, 3.49, 7, true);
+        negotiator = new PriceNegotiator(3.49, 7, true);
         
         // Exact manual calculation for 3 items: (3/7) * 3.49 = 1.496 rounds to 1.50
         negotiator.negotiatePurchase(true, 1.50, 20, 3);
@@ -533,7 +549,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(3, negotiator.getNegotiatedAmountBeingSold());
         
         // ShopRevanced selling 1 item for $0.33
-        negotiator = new PriceNegotiator(false, 0.33, 1, true);
+        negotiator = new PriceNegotiator(0.33, 1, true);
         
         // When buying multiple items, calculation should be exact
         // 5 items: 5 * 0.33 = 1.65
@@ -547,7 +563,7 @@ public class PriceNegotiatorTest {
         // Test specifically focused on avoiding common floating-point rounding errors
         
         // ShopRevanced selling 3 items for $0.99
-        PriceNegotiator negotiator = new PriceNegotiator(false, 0.99, 3, true);
+        PriceNegotiator negotiator = new PriceNegotiator(0.99, 3, true);
         
         // Buying 1 item should be exactly $0.33 (not 0.329999...)
         negotiator.negotiatePurchase(true, 0.35, 10, 1);
@@ -555,7 +571,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // ShopRevanced selling 100 items for $33.33
-        negotiator = new PriceNegotiator(false, 33.33, 100, true);
+        negotiator = new PriceNegotiator(33.33, 100, true);
         
         // Buying 1 item should be exactly $0.33 (not 0.3333...)
         negotiator.negotiatePurchase(true, 0.35, 200, 1);
@@ -563,7 +579,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // ShopRevanced with a price that has many decimal places: $9.99 for 7 items
-        negotiator = new PriceNegotiator(false, 9.99, 7, true);
+        negotiator = new PriceNegotiator(9.99, 7, true);
         
         // Buying 3 items should be exactly $4.28 (rounded from 4.2814...)
         negotiator.negotiatePurchase(true, 4.30, 20, 3);
@@ -572,7 +588,7 @@ public class PriceNegotiatorTest {
         
         // Test to ensure we properly handle repeating decimals
         // ShopRevanced selling 3 items for $1.00
-        negotiator = new PriceNegotiator(false, 1.00, 3, true);
+        negotiator = new PriceNegotiator(1.00, 3, true);
         
         // Buying 1 item should be exactly $0.33 (rounded from 0.3333...)
         negotiator.negotiatePurchase(true, 0.35, 10, 1);
@@ -583,7 +599,7 @@ public class PriceNegotiatorTest {
     @Test
     public void extremeValueTest() {
         // Tiny price - 0.01 for 1000 items (fractional price = 0.00001 per item)
-        PriceNegotiator negotiator = new PriceNegotiator(false, 0.01, 1000, true);
+        PriceNegotiator negotiator = new PriceNegotiator(0.01, 1000, true);
         
         // Buy all items (1000) - this is a valid transaction
         negotiator.negotiatePurchase(true, 0.01, 1000, 1000);
@@ -598,13 +614,13 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
         
         // Huge price - 1,000,000 for 1 item
-        negotiator = new PriceNegotiator(false, 1000000.0, 1, true);
+        negotiator = new PriceNegotiator(1000000.0, 1, true);
         negotiator.negotiatePurchase(true, 1000000.0, 10, 1);
         Assertions.assertEquals(1000000.0, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Testing with very large quantities
-        negotiator = new PriceNegotiator(false, 100.0, 100000, true);
+        negotiator = new PriceNegotiator(100.0, 100000, true);
         negotiator.negotiatePurchase(true, 100.0, 100000, 100000);
         Assertions.assertEquals(100.0, negotiator.getNegotiatedPrice(), 0.001);
         Assertions.assertEquals(100000, negotiator.getNegotiatedAmountBeingSold());
@@ -613,7 +629,7 @@ public class PriceNegotiatorTest {
     @Test
     public void unusualRatioTest() {
         // Prime number ratio - 17 items for 13 currency
-        PriceNegotiator negotiator = new PriceNegotiator(false, 13.0, 17, true);
+        PriceNegotiator negotiator = new PriceNegotiator(13.0, 17, true);
         
         // Buy full amount
         negotiator.negotiatePurchase(true, 13.0, 34, 17);
@@ -628,7 +644,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(5, negotiator.getNegotiatedAmountBeingSold());
         
         // Repeating decimal test - 1 currency for 3 items
-        negotiator = new PriceNegotiator(false, 1.0, 3, true);
+        negotiator = new PriceNegotiator(1.0, 3, true);
         
         // Buy full amount
         negotiator.negotiatePurchase(true, 1.0, 6, 3);
@@ -641,7 +657,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test a complex ratio - 19 items for 7.35 currency
-        negotiator = new PriceNegotiator(false, 7.35, 19, true);
+        negotiator = new PriceNegotiator(7.35, 19, true);
         
         // Buy 6 items - should calculate exact proportion
         negotiator.negotiatePurchase(true, 3.0, 19, 6);
@@ -654,7 +670,7 @@ public class PriceNegotiatorTest {
     @Test
     public void extremeRatioTest() {
         // Very small price per item: 0.01 for 1000 items
-        PriceNegotiator negotiator = new PriceNegotiator(false, 0.01, 1000, true);
+        PriceNegotiator negotiator = new PriceNegotiator(0.01, 1000, true);
         
         // Buy half - ensure we specify the exact amount to buy
         negotiator.negotiatePurchase(true, 0.01, 1000, 500);
@@ -662,7 +678,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
         
         // Very large price per item: 1000 for 1 item
-        negotiator = new PriceNegotiator(false, 1000.0, 1, true);
+        negotiator = new PriceNegotiator(1000.0, 1, true);
         
         // Buy 3 items - make sure we have enough funds
         negotiator.negotiatePurchase(true, 3000.0, 10, 3);
@@ -670,8 +686,8 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(3, negotiator.getNegotiatedAmountBeingSold());
         
         // Extreme difference: 1 for 2000 vs 1000 for 1
-        PriceNegotiator negotiator1 = new PriceNegotiator(false, 1.0, 2000, true);
-        PriceNegotiator negotiator2 = new PriceNegotiator(false, 1000.0, 1, true);
+        PriceNegotiator negotiator1 = new PriceNegotiator(1.0, 2000, true);
+        PriceNegotiator negotiator2 = new PriceNegotiator(1000.0, 1, true);
         
         // Test negotiator1 - specify the exact amount and ensure enough funds
         negotiator1.negotiatePurchase(true, 0.1, 2000, 200);
@@ -687,7 +703,7 @@ public class PriceNegotiatorTest {
     @Test
     public void boundaryConditionTest() {
         // Test with the smallest possible price (0.01)
-        PriceNegotiator negotiator = new PriceNegotiator(false, 0.01, 1, true);
+        PriceNegotiator negotiator = new PriceNegotiator(0.01, 1, true);
         
         // Explicitly specify the desired amount and provide sufficient funds
         negotiator.negotiatePurchase(true, 0.01, 10, 1);
@@ -696,7 +712,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test very small positive values - too small to be a valid purchase
-        negotiator = new PriceNegotiator(false, 0.01, 100, true);
+        negotiator = new PriceNegotiator(0.01, 100, true);
         
         // Buying a tiny amount should result in "no purchase" when price would be < 0.01
         negotiator.negotiatePurchase(true, 0.01, 100, 1);
@@ -705,7 +721,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
         
         // Testing with very precise decimal values
-        negotiator = new PriceNegotiator(false, 13.37, 42, true);
+        negotiator = new PriceNegotiator(13.37, 42, true);
         
         // Buy 7 items - should handle the decimal calculation correctly
         negotiator.negotiatePurchase(true, 3.0, 42, 7);
@@ -719,7 +735,7 @@ public class PriceNegotiatorTest {
     public void errorConditionTest() {
         // Test with very small price (almost zero but valid)
         // This is an extreme edge case that should result in "no purchase"
-        PriceNegotiator negotiator = new PriceNegotiator(false, 0.001, 10, true);
+        PriceNegotiator negotiator = new PriceNegotiator(0.001, 10, true);
         negotiator.negotiatePurchase(true, 0.01, 10, 1);
         
         // Should result in "no purchase" as the price is too small
@@ -727,7 +743,7 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(-1, negotiator.getNegotiatedAmountBeingSold());
         
         // Test with insufficient funds - should still allow partial purchase
-        negotiator = new PriceNegotiator(false, 10.0, 10, true);
+        negotiator = new PriceNegotiator(10.0, 10, true);
         negotiator.negotiatePurchase(true, 1.0, 10, 1);
         
         // Should purchase 1 item with 1 currency (partial purchase)
@@ -740,8 +756,8 @@ public class PriceNegotiatorTest {
         // Test how integer and fractional modes handle unusual values differently
         
         // Test with non-integer optimal price: 1.5 for 3 items
-        PriceNegotiator integerNegotiator = new PriceNegotiator(false, 1.5, 3, false);
-        PriceNegotiator fractionalNegotiator = new PriceNegotiator(false, 1.5, 3, true);
+        PriceNegotiator integerNegotiator = new PriceNegotiator(1.5, 3, false);
+        PriceNegotiator fractionalNegotiator = new PriceNegotiator(1.5, 3, true);
         
         // Buy 1 item - integer mode should round up, fractional should be exact
         // Make sure we specify enough funds
@@ -755,8 +771,8 @@ public class PriceNegotiatorTest {
         Assertions.assertEquals(1, fractionalNegotiator.getNegotiatedAmountBeingSold());
         
         // Test with very small ratio: 0.01 for 10 items
-        integerNegotiator = new PriceNegotiator(false, 0.01, 10, false);
-        fractionalNegotiator = new PriceNegotiator(false, 0.01, 10, true);
+        integerNegotiator = new PriceNegotiator(0.01, 10, false);
+        fractionalNegotiator = new PriceNegotiator(0.01, 10, true);
         
         // Buy 1 item with integer mode - for very small values
         integerNegotiator.negotiatePurchase(true, 1.0, 10, 1);

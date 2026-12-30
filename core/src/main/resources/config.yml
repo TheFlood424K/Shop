@@ -447,6 +447,12 @@ displayBatchDelay: 2
 #
 # If you are running into issues, or doing a lot of testing, you can enable these debug settings
 # in order to speed up your debugging!
+#
+# NOTE: These developer tools are only active in the Shop-Debug jar (Shop-Debug-<version>.jar).
+# The standard production jar ignores this entire section, so enabling debug settings there has
+# no effect. The Shop-Debug jar supports PaperMC 26.2+, Folia, and DivineMC 26.2-26.3, and is
+# published alongside the regular jar on the GitHub Releases page
+# (https://github.com/TheFlood424K/Shop/releases).
 
 # To get more visibility into Shop actions, you can increase the log level to see more!
 # Available Log Levels:
@@ -471,4 +477,18 @@ debug:
    #                  Can be helpful if you have very old nbt data or items that are incompatible in player files.
    # Note: MAKE BACKUP BEFORE USING THIS!
    forceResaveAll: false
+
+   # =================================================================== #
+   #                         GLOBAL SHOP SEARCH                          #
+   # =================================================================== #
+   # https://github.com/snowgears/shop/wiki/Configuration-(config.yml)#shop-search
+   #
+   # Configuration for the /shop search feature which allows players to search
+   # items across all shop catalogs from a single entry point.
+
+   shopSearch:
+      # (default: 10) Number of search results shown per page
+      resultsPerPage: 10
+      # (default: true) Whether to include admin shops (infinite stock) in search results
+      includeAdminShops: true
 

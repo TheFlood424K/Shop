@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.listener;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.debug.DebugBridge;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.*;
@@ -254,7 +255,7 @@ public class ShopCreationListener implements Listener {
                             return;
                         } else if (currentProcess == null && player.isSneaking()) {
                             //if the player has created a new process in the last 5 seconds, block them from creating another
-                            if (lastCreatedProcess != null && (new Date().getTime() - lastCreatedProcess) < plugin.getDebug_shopCreateCooldown()) {
+                            if (lastCreatedProcess != null && (new Date().getTime() - lastCreatedProcess) < DebugBridge.get().shopCreateCooldown()) {
                                 ShopRevancedMessage.sendMessage("interactionIssue", "createCooldown", player, null);
                                 return;
                             }
@@ -293,7 +294,7 @@ public class ShopCreationListener implements Listener {
                 if (lastCreatedProcess != null) {
                     //if the player has created a new process in the last 5 seconds, block them from creating another
                     long diff = (new Date().getTime() - lastCreatedProcess);
-                    if (diff < plugin.getDebug_shopCreateCooldown()) {
+                    if (diff < DebugBridge.get().shopCreateCooldown()) {
                         ShopRevancedMessage.sendMessage("interactionIssue", "createCooldown", player, null);
                         return;
                     }

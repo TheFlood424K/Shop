@@ -66,12 +66,31 @@ jobs:
           ARTIFACT_ID="$(printf '%s' "$ARTIFACTS_JSON" | jq -sr '.[0].id')"
           ARTIFACT_NAME="$(printf '%s' "$ARTIFACTS_JSON" | jq -sr '.[0].name')"
 
+          DEBUG_ARTIFACTS_JSON="$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" \
+            --paginate \
+            --jq '.artifacts[] | select(.expired == false and (.name | startswith("Shop-Debug-")) and (.name | endswith(".jar")))')"
+
+          DEBUG_ARTIFACT_COUNT="$(printf '%s' "$DEBUG_ARTIFACTS_JSON" | jq -s 'length')"
+          if [[ "$DEBUG_ARTIFACT_COUNT" -gt 1 ]]; then
+            echo "Expected at most one non-expired Shop Debug JAR in run $RUN_ID, found $DEBUG_ARTIFACT_COUNT." >&2
+            exit 1
+          fi
+
+          DEBUG_ARTIFACT_ID=""
+          if [[ "$DEBUG_ARTIFACT_COUNT" -eq 1 ]]; then
+            DEBUG_ARTIFACT_ID="$(printf '%s' "$DEBUG_ARTIFACTS_JSON" | jq -sr '.[0].id')"
+          else
+            echo "Warning: no Shop Debug JAR was found in run $RUN_ID; it will not be attached to the release."
+          fi
+
           {
             echo "run_id=$RUN_ID"
             echo "source_sha=$SOURCE_SHA"
             echo "run_url=$RUN_URL"
             echo "artifact_id=$ARTIFACT_ID"
             echo "artifact_name=$ARTIFACT_NAME"
+            echo "debug_artifact_id=$DEBUG_ARTIFACT_ID"
           } >> "$GITHUB_OUTPUT"
 
           echo "Using artifact $ARTIFACT_NAME from $RUN_URL"
@@ -118,6 +137,7 @@ jobs:
             echo "short_sha=$SHORT_SHA"
             echo "tag=$TAG"
             echo "jar_name=Shop-${SOURCE_REVISION}-${SHORT_SHA}.jar"
+            echo "debug_jar_name=Shop-Debug-${SOURCE_REVISION}-${SHORT_SHA}.jar"
           } >> "$GITHUB_OUTPUT"
 
       - name: Download latest artifact
@@ -126,6 +146,16 @@ jobs:
           artifact-ids: ${{ steps.locate.outputs.artifact_id }}
           run-id: ${{ steps.locate.outputs.run_id }}
           path: release-files
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+
+      - name: Download latest debug artifact
+        if: steps.locate.outputs.debug_artifact_id != ''
+        uses: actions/download-artifact@v8.0.2
+        with:
+          artifact-ids: ${{ steps.locate.outputs.debug_artifact_id }}
+          run-id: ${{ steps.locate.outputs.run_id }}
+          path: release-debug-files
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
 
@@ -151,6 +181,30 @@ jobs:
           mkdir -p release-assets
           cp "$JAR_PATH" "release-assets/$EXPECTED_JAR"
           echo "jar_path=release-assets/$EXPECTED_JAR" >> "$GITHUB_OUTPUT"
+
+      - name: Verify downloaded debug distribution
+        id: debug-artifact
+        if: steps.locate.outputs.debug_artifact_id != ''
+        env:
+          EXPECTED_DEBUG_JAR: ${{ steps.validate.outputs.debug_jar_name }}
+        run: |
+          set -euo pipefail
+
+          mapfile -t DEBUG_JARS < <(find release-debug-files -type f -name 'Shop-Debug-*.jar' -print)
+          if [[ "${#DEBUG_JARS[@]}" -ne 1 ]]; then
+            echo "Expected exactly one debug distribution JAR, found ${#DEBUG_JARS[@]}." >&2
+            exit 1
+          fi
+
+          DEBUG_JAR_PATH="${DEBUG_JARS[0]}"
+          if [[ "$(basename "$DEBUG_JAR_PATH")" != "$EXPECTED_DEBUG_JAR" ]]; then
+            echo "Downloaded debug JAR $(basename "$DEBUG_JAR_PATH") does not match $EXPECTED_DEBUG_JAR." >&2
+            exit 1
+          fi
+
+          mkdir -p release-assets
+          cp "$DEBUG_JAR_PATH" "release-assets/$EXPECTED_DEBUG_JAR"
+          echo "debug_jar_path=release-assets/$EXPECTED_DEBUG_JAR" >> "$GITHUB_OUTPUT"
 
       - name: Create and push version tag
         env:
@@ -219,6 +273,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.validate.outputs.tag }}
           JAR_PATH: ${{ steps.artifact.outputs.jar_path }}
+          DEBUG_JAR_PATH: ${{ steps.debug-artifact.outputs.debug_jar_path }}
           SOURCE_SHA: ${{ steps.locate.outputs.source_sha }}
         run: |
           set -euo pipefail
@@ -228,8 +283,13 @@ jobs:
             exit 1
           fi
 
+          RELEASE_ASSETS=("$JAR_PATH")
+          if [[ -n "$DEBUG_JAR_PATH" ]]; then
+            RELEASE_ASSETS+=("$DEBUG_JAR_PATH")
+          fi
+
           gh release create "$TAG" \
-            "$JAR_PATH" \
+            "${RELEASE_ASSETS[@]}" \
             CHANGELOG.md \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
