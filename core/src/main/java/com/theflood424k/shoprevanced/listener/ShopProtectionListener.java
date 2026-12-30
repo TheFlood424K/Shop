@@ -5,6 +5,8 @@ import com.theflood424k.shoprevanced.event.PlayerDestroyShopEvent;
 import com.theflood424k.shoprevanced.event.PlayerResizeShopEvent;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
 import com.theflood424k.shoprevanced.util.EconomyUtils;
@@ -13,6 +15,7 @@ import com.theflood424k.shoprevanced.util.ShopRevancedCreationProcess;
 import com.theflood424k.shoprevanced.util.ShopRevancedMessage;
 import com.theflood424k.shoprevanced.util.ShopActionType;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.WallSign;
@@ -139,7 +142,8 @@ public class ShopProtectionListener implements Listener {
                 if (plugin.worldGuardExists()) {
                     isRegionOwner = WorldGuardHook.isRegionOwner(player, shop.getSignLocation());
                 }
-                if (isRegionOwner || player.isOp() || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
+                //claim owners can remove foreign shops located on their own claim
+                if (isRegionOwner || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
                     PlayerDestroyShopEvent e = new PlayerDestroyShopEvent(player, shop);
                     plugin.getServer().getPluginManager().callEvent(e);
 
@@ -200,7 +204,7 @@ public class ShopProtectionListener implements Listener {
             InventoryHolder ih = ((InventoryHolder) b.getState()).getInventory().getHolder();
 
             if (ih instanceof DoubleChest) {
-                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
+                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
 
                     // the broken block was the initial chest with the sign
                     if (shop.getChestLocation().equals(b.getLocation())) {
@@ -226,7 +230,7 @@ public class ShopProtectionListener implements Listener {
                     // event.setCancelled(true);
                 }
             } else {
-                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
+                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
                     ShopRevancedMessage.sendMessage("interactionIssue", "destroyChest", player, shop);
                     shop.sendEffects(false, player);
                 } else {
@@ -234,6 +238,31 @@ public class ShopProtectionListener implements Listener {
                 }
                 // event.setCancelled(true);
             }
+        }
+    }
+
+    /**
+     * Returns true when {@code player} owns the GriefPrevention3D/GriefPrevention
+     * claim that contains {@code location}. GriefPrevention is a soft integration:
+     * this returns false when the integration is disabled, GP is absent from the
+     * runtime classpath, or no claim exists at the location.
+     * <p>
+     * GP3D and GriefPrevention share the {@code me.ryanhamshire.GriefPrevention}
+     * package, so one code path covers both forks.
+     */
+    private boolean isClaimOwner(Player player, Location location) {
+        if (player == null || location == null || !plugin.isGriefPreventionIntegrationEnabled()) {
+            return false;
+        }
+        try {
+            if (GriefPrevention.instance == null || GriefPrevention.instance.dataStore == null) {
+                return false;
+            }
+            Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
+            return claim != null && claim.getOwnerID().equals(player.getUniqueId());
+        } catch (LinkageError e) {
+            // GriefPrevention not present at runtime (covers NoClassDefFoundError)
+            return false;
         }
     }
 
