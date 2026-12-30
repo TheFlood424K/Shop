@@ -67,7 +67,7 @@ class CommandHandlerTest extends BaseMockBukkitTest {
         when(player.isOp()).thenReturn(true);
         when(player.getInventory()).thenReturn(Mockito.mock(org.bukkit.inventory.PlayerInventory.class));
 
-        handler = new CommandHandler(plugin, "ShopRevanced.operator", "shop",
+        handler = new CommandHandler(plugin, "shop.operator", "shop",
                 "Shop command", "/shop", List.of("shop"));
     }
 
@@ -150,7 +150,7 @@ class CommandHandlerTest extends BaseMockBukkitTest {
         @DisplayName("player without permission → sends not_authorized")
         @Test
         void player_withoutPermission_sendsNotAuthorized() {
-            when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+            when(player.hasPermission("shop.operator")).thenReturn(false);
             when(player.isOp()).thenReturn(false);
 
             try (MockedStatic<ShopRevancedMessage> msg = mockStatic(ShopRevancedMessage.class)) {

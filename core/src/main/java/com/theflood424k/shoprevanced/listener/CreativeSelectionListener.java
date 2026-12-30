@@ -73,7 +73,7 @@ public class CreativeSelectionListener implements Listener {
                 }
                 String message = null;
                 if (!player.getUniqueId().equals(shop.getOwnerUUID())) {
-                    if((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+                    if((!plugin.usePerms() && !player.isOp()) || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
                         ShopRevancedMessage.sendMessage("interactionIssue", "initialize", player, shop);
                         shop.sendEffects(false, player);
                         event.setCancelled(true);

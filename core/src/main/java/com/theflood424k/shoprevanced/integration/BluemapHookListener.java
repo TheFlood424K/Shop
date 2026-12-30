@@ -4,6 +4,7 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.event.PlayerDestroyShopEvent;
 import com.theflood424k.shoprevanced.handler.ShopRevancedHandler;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
+import com.theflood424k.shoprevanced.util.SkullConfigSanitizer;
 import com.theflood424k.shoprevanced.util.ShopRevancedMessage;
 import com.theflood424k.shoprevanced.util.UtilMethods;
 import de.bluecolored.bluemap.api.BlueMapAPI;
@@ -143,7 +144,7 @@ public class BluemapHookListener implements Listener {
 
     private void readConfig() {
         File configFile = new File(plugin.getDataFolder(), "config.yml");
-        YamlConfiguration config = YamlConfiguration.loadConfiguration(configFile);
+        YamlConfiguration config = SkullConfigSanitizer.load(configFile).config();
 
         enabled = config.getBoolean("bluemap-marker.enabled");
         markerIcon = config.getString("bluemap-marker.icon");

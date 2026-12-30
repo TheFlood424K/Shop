@@ -24,7 +24,7 @@ public class TownyHook {
         if (!ShopRevanced.getPlugin().hookTowny()) {
             return true;
         }
-        if (player.isOp() || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+        if (player.isOp() || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("shop.operator"))) {
             return true;
         }
         try {

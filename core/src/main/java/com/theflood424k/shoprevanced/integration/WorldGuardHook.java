@@ -251,7 +251,7 @@ public class WorldGuardHook {
         if (!plugin.worldGuardExists()) {
             return true;
         }
-        if (player.isOp() || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+        if (player.isOp() || (plugin.usePerms() && player.hasPermission("shop.operator"))) {
             return true;
         }
         try {
@@ -271,7 +271,7 @@ public class WorldGuardHook {
         if (!plugin.worldGuardExists()) {
             return true;
         }
-        if (player.isOp() || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+        if (player.isOp() || (plugin.usePerms() && player.hasPermission("shop.operator"))) {
             return true;
         }
         try {

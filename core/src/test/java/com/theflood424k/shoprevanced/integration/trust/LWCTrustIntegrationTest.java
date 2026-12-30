@@ -41,7 +41,7 @@ public class LWCTrustIntegrationTest extends BaseMockBukkitTest {
 
         PlayerMock creator = server.addPlayer();
         creator.setOp(false);
-        creator.addAttachment(plugin, "ShopRevanced.create", true);
+        creator.addAttachment(plugin, "shop.create", true);
 
         Location chestLoc = new Location(world, 30, 65, 50);
         Block chestBlock = world.getBlockAt(chestLoc);
@@ -94,7 +94,7 @@ public class LWCTrustIntegrationTest extends BaseMockBukkitTest {
 
         PlayerMock creator = server.addPlayer();
         creator.setOp(false);
-        creator.addAttachment(plugin, "ShopRevanced.create", true);
+        creator.addAttachment(plugin, "shop.create", true);
 
         Location chestLoc = new Location(world, 31, 65, 50);
 

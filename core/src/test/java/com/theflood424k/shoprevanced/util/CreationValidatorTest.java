@@ -62,10 +62,10 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_buildLimitReached_permsOn_operator_continues() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(true);
+        when(player.hasPermission("shop.operator")).thenReturn(true);
         when(handler.getNumberOfShops(player)).thenReturn(5);
         when(listener.getBuildLimit(player)).thenReturn(5);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(false);
         when(plugin.hookTowny()).thenReturn(false);
@@ -93,7 +93,7 @@ class CreationValidatorTest extends BaseMockBukkitTest {
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
         when(plugin.getWorldBlacklist()).thenReturn(List.of("world"));
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.worldGuardExists()).thenReturn(false);
         when(plugin.hookTowny()).thenReturn(false);
 
@@ -104,15 +104,15 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_noCreatePermission_notOperator_returnsFalse() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+        when(player.hasPermission("shop.operator")).thenReturn(false);
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.create.sell")).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.create.buy")).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.create.barter")).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.create.gamble")).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.create.combo")).thenReturn(false);
+        when(player.hasPermission("shop.create")).thenReturn(false);
+        when(player.hasPermission("shop.create.sell")).thenReturn(false);
+        when(player.hasPermission("shop.create.buy")).thenReturn(false);
+        when(player.hasPermission("shop.create.barter")).thenReturn(false);
+        when(player.hasPermission("shop.create.gamble")).thenReturn(false);
+        when(player.hasPermission("shop.create.combo")).thenReturn(false);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(false);
         when(plugin.hookTowny()).thenReturn(false);
@@ -124,10 +124,10 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_hasCreateStarPermission_passes() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+        when(player.hasPermission("shop.operator")).thenReturn(false);
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(false);
         when(plugin.hookTowny()).thenReturn(false);
@@ -139,10 +139,10 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_worldGuardRestriction_returnsFalse() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(true);
+        when(player.hasPermission("shop.operator")).thenReturn(true);
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(true);
         try (MockedStatic<WorldGuardHook> wg = Mockito.mockStatic(WorldGuardHook.class)) {
@@ -157,10 +157,10 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_townyRestriction_returnsFalse() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(true);
+        when(player.hasPermission("shop.operator")).thenReturn(true);
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(false);
         try (MockedStatic<TownyHook> t = Mockito.mockStatic(TownyHook.class)) {
@@ -175,10 +175,10 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     @Test
     void shopCanBeCreated_allChecksPass_returnsTrue() {
         when(plugin.usePerms()).thenReturn(true);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(true);
+        when(player.hasPermission("shop.operator")).thenReturn(true);
         when(handler.getNumberOfShops(player)).thenReturn(0);
         when(listener.getBuildLimit(player)).thenReturn(10);
-        when(player.hasPermission("ShopRevanced.create")).thenReturn(true);
+        when(player.hasPermission("shop.create")).thenReturn(true);
         when(plugin.getWorldBlacklist()).thenReturn(List.of());
         when(plugin.worldGuardExists()).thenReturn(false);
         when(plugin.hookTowny()).thenReturn(false);
@@ -202,7 +202,7 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     void itemsCanBeInitialized_nonAdmin_itemDenied_returnsFalse() {
         when(plugin.usePerms()).thenReturn(false);
         when(player.isOp()).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+        when(player.hasPermission("shop.operator")).thenReturn(false);
         when(handler.passesItemListCheck(any())).thenReturn(false);
         ItemStack item = new ItemStack(Material.STONE);
         ItemStack barterItem = new ItemStack(Material.DIRT);
@@ -215,7 +215,7 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     void itemsCanBeInitialized_nonAdmin_sameItem_returnsFalse() {
         when(plugin.usePerms()).thenReturn(false);
         when(player.isOp()).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+        when(player.hasPermission("shop.operator")).thenReturn(false);
         when(handler.passesItemListCheck(any())).thenReturn(true);
         ItemStack item = new ItemStack(Material.STONE);
         try (MockedStatic<InventoryUtils> iu = Mockito.mockStatic(InventoryUtils.class)) {
@@ -230,7 +230,7 @@ class CreationValidatorTest extends BaseMockBukkitTest {
     void itemsCanBeInitialized_nonAdmin_differentItems_returnsTrue() {
         when(plugin.usePerms()).thenReturn(false);
         when(player.isOp()).thenReturn(false);
-        when(player.hasPermission("ShopRevanced.operator")).thenReturn(false);
+        when(player.hasPermission("shop.operator")).thenReturn(false);
         when(handler.passesItemListCheck(any())).thenReturn(true);
         ItemStack item = new ItemStack(Material.STONE);
         ItemStack barterItem = new ItemStack(Material.DIRT);

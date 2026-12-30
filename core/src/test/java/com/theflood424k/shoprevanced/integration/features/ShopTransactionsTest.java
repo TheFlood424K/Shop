@@ -3,6 +3,10 @@ package com.theflood424k.shoprevanced.integration.features;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import com.theflood424k.shoprevanced.util.InventoryUtils;
+import com.theflood424k.shoprevanced.util.PlayerHeadCache;
+import com.theflood424k.shoprevanced.util.Transaction;
+import com.theflood424k.shoprevanced.util.TransactionError;
+import com.theflood424k.shoprevanced.shop.ShopType;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -22,6 +26,8 @@ import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.block.Action;
+
+import java.util.UUID;
 
 @Tag("integration")
 public class ShopTransactionsTest extends BaseMockBukkitTest {
@@ -93,14 +99,61 @@ public class ShopTransactionsTest extends BaseMockBukkitTest {
         String msg = waitForNextMessage(other);
         assertTrue(msg.startsWith("§7You bought §f8 "), "§7You bought §f8 " + msg);
         assertTrue(msg.contains("from Player0 for"), "from Player0 for: " + msg);
-        assertTrue(msg.contains("(s)§7."), "(s)§7." + msg);
+        assertTrue(msg.contains("Emerald§7."), "Emerald§7." + msg);
 
         assertEquals(0, InventoryUtils.getAmount(shop.getInventory(), new ItemStack(Material.DIRT)));
         assertEquals(1, InventoryUtils.getAmount(shop.getInventory(), new ItemStack(Material.EMERALD)));
         String msg2 = waitForNextMessage(owner);
         assertTrue(msg2.startsWith("§7Player1 bought §f8 "), "§7Player1 bought §f8 " + msg2);
         assertTrue(msg2.contains("from you for"), "from you for: " + msg2);
-        assertTrue(msg2.contains("(s)§7 at §f(54, 65, 9)§7."), "(s)§7 at §f(54, 65, 9)§7." + msg2);
+        assertTrue(msg2.contains("Emerald§7 at §f(54, 65, 9)§7."), "Emerald§7 at §f(54, 65, 9)§7." + msg2);
+    }
+
+    @Test
+    void unresolvedHeadCancelsDirectSignTransactionBeforeAdminDelivery() {
+        AbstractShop shop = createInitializedShopAt(new Location(world, 60, 65, 10));
+        UUID headOwner = UUID.fromString("12345678-1234-1234-1234-000000000010");
+        shop.setItemStack(new ItemStack(Material.PLAYER_HEAD, 8));
+        shop.setPendingHeadOwner(headOwner);
+        shop.setAdmin(true);
+        PlayerMock buyer = server.addPlayer();
+        buyer.setOp(false);
+        buyer.getInventory().addItem(new ItemStack(Material.EMERALD, 10));
+        setConfig("usePerms", false);
+
+        PlayerInteractEvent event = new PlayerInteractEvent(buyer, Action.RIGHT_CLICK_BLOCK,
+                buyer.getInventory().getItemInMainHand(), shop.getSignLocation().getBlock(),
+                BlockFace.NORTH, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(event);
+
+        assertEquals(10, InventoryUtils.getAmount(buyer.getInventory(), new ItemStack(Material.EMERALD)));
+        assertEquals(0, InventoryUtils.getAmount(buyer.getInventory(), new ItemStack(Material.PLAYER_HEAD)));
+        assertEquals(0, InventoryUtils.getAmount(owner.getInventory(), new ItemStack(Material.EMERALD)));
+    }
+
+    @Test
+    void cachedHeadTransactionSucceedsWithResolvedIdentity() {
+        AbstractShop shop = createInitializedShopAt(new Location(world, 62, 65, 10));
+        UUID headOwner = UUID.fromString("12345678-1234-1234-1234-000000000011");
+        PlayerHeadCache.seedFromFile(headOwner, "Alex", "resolved-transaction-texture");
+        shop.getChestLocation().getChunk().load(true);
+        shop.setItemStack(new ItemStack(Material.PLAYER_HEAD, 8));
+        shop.setPendingHeadOwner(headOwner);
+        ItemStack stockedHead = new ItemStack(Material.PLAYER_HEAD, 8);
+        assertTrue(PlayerHeadCache.attachCompleteProfile(stockedHead, headOwner));
+        shop.getInventory().addItem(stockedHead);
+        PlayerMock buyer = server.addPlayer();
+        buyer.setOp(false);
+        buyer.getInventory().addItem(new ItemStack(Material.EMERALD, 10));
+
+        Transaction transaction = new Transaction(buyer, shop, ShopType.SELL);
+        transaction.negotiatePurchase();
+
+        assertEquals(TransactionError.NONE, transaction.execute());
+        assertEquals(8, InventoryUtils.getAmount(buyer.getInventory(), stockedHead));
+        assertEquals(9, InventoryUtils.getAmount(buyer.getInventory(), new ItemStack(Material.EMERALD)));
+        assertEquals(1, InventoryUtils.getAmount(shop.getInventory(), new ItemStack(Material.EMERALD)));
+        assertEquals(0, InventoryUtils.getAmount(shop.getInventory(), stockedHead));
     }
 }
 

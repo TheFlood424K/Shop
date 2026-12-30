@@ -2,8 +2,13 @@ package com.theflood424k.shoprevanced;
 
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import net.milkbowl.vault.economy.Economy;
+import org.bukkit.plugin.ServicePriority;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.plugin.PluginMock;
 
 import java.lang.reflect.Method;
 
@@ -14,11 +19,8 @@ import static org.mockito.Mockito.*;
  * Tests for Spigot-to-Paper migration compatibility changes:
  * VaultUnlocked economy integration, GriefPrevention3D hook, and GeyserMC/Floodgate compatibility.
  * <p>
- * Note: {@link ShopRevanced#setupEconomy()} calls {@code getServer().getPluginManager().getPlugin("VaultUnlocked")}
- * and {@code getServer().getServicesManager().getRegistration(Economy.class)}. The MockBukkit
- * {@code ServerMock.pluginManager} field is final, so it cannot be replaced with a stub to simulate
- * VaultUnlocked being installed. The positive VaultUnlocked path is therefore verified by directly
- * injecting the {@code econ} field (which setupEconomy populates) and checking {@link ShopRevanced#getEconomy()}.
+ * VaultUnlocked 2.x registers its Bukkit plugin as {@code Vault}; older installations may use
+ * {@code VaultUnlocked}. Both names are exercised with a registered economy service.
  */
 class ShopCompatibilityTest extends BaseMockBukkitTest {
 
@@ -33,6 +35,17 @@ class ShopCompatibilityTest extends BaseMockBukkitTest {
         boolean result = (boolean) setupEconomy.invoke(getPlugin());
 
         assertFalse(result, "setupEconomy should return false when VaultUnlocked is not installed");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Vault", "VaultUnlocked"})
+    void setupEconomy_supportedRuntimeNameAndProvider_returnsTrue(String runtimeName) {
+        PluginMock vault = MockBukkit.createMockPlugin(runtimeName);
+        Economy economy = Mockito.mock(Economy.class);
+        getServer().getServicesManager().register(Economy.class, economy, vault, ServicePriority.Normal);
+
+        assertTrue(getPlugin().getConfigManager().setupEconomy());
+        assertSame(economy, getPlugin().getConfigManager().getEconomy());
     }
 
     @Test

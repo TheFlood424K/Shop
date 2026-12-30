@@ -67,7 +67,7 @@ public class CommandHandler extends BukkitCommand {
                     sendCommandMessage("currency", player);
 
                     //these are commands only operators have access to
-                    if (player.hasPermission("ShopRevanced.operator") || player.isOp()) {
+                    if (player.hasPermission("shop.operator") || player.isOp()) {
                         sendCommandMessage("setcurrency", player);
                         sendCommandMessage("setgamble", player);
                         sendCommandMessage("itemrefresh", player);
@@ -103,7 +103,7 @@ public class CommandHandler extends BukkitCommand {
             else if (args[0].equalsIgnoreCase("reload")) {
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && !player.isOp())) {
+                    if ((plugin.usePerms() && !player.hasPermission("shop.operator")) || (!plugin.usePerms() && !player.isOp())) {
                         sendCommandMessage("not_authorized", player);
                         return true;
                     }
@@ -125,7 +125,7 @@ public class CommandHandler extends BukkitCommand {
             else if (args[0].equalsIgnoreCase("currency")) {
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && player.hasPermission("ShopRevanced.operator")) || player.isOp()) {
+                    if ((plugin.usePerms() && player.hasPermission("shop.operator")) || player.isOp()) {
 
                         sendCommandMessage("currency_output", player);
                         sendCommandMessage("currency_output_tip", player);
@@ -138,7 +138,7 @@ public class CommandHandler extends BukkitCommand {
             else if (args[0].equalsIgnoreCase("setcurrency")) {
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && player.hasPermission("ShopRevanced.operator")) || player.isOp()) {
+                    if ((plugin.usePerms() && player.hasPermission("shop.operator")) || player.isOp()) {
                         if(plugin.getCurrencyType() != CurrencyType.ITEM){
                             sendCommandMessage("error_novault", player);
                             return true;
@@ -162,7 +162,7 @@ public class CommandHandler extends BukkitCommand {
             else if(args[0].equalsIgnoreCase("setgamble")){
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && !player.isOp())) {
+                    if ((plugin.usePerms() && !player.hasPermission("shop.operator")) || (!plugin.usePerms() && !player.isOp())) {
                         sendCommandMessage("not_authorized", player);
                         return true;
                     }
@@ -178,7 +178,7 @@ public class CommandHandler extends BukkitCommand {
             if (args[0].equalsIgnoreCase("item") && args[1].equalsIgnoreCase("refresh")) {
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && !player.isOp())) {
+                    if ((plugin.usePerms() && !player.hasPermission("shop.operator")) || (!plugin.usePerms() && !player.isOp())) {
                         sendCommandMessage("not_authorized", player);
                         return true;
                     }
@@ -192,7 +192,7 @@ public class CommandHandler extends BukkitCommand {
             else if (args[0].equalsIgnoreCase("itemlist")) {
                 if (sender instanceof Player) {
                     Player player = (Player) sender;
-                    if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator")) || (!plugin.usePerms() && !player.isOp())) {
+                    if ((plugin.usePerms() && !player.hasPermission("shop.operator")) || (!plugin.usePerms() && !player.isOp())) {
                         sendCommandMessage("not_authorized", player);
                         return true;
                     }
@@ -243,7 +243,7 @@ public class CommandHandler extends BukkitCommand {
             if(sender instanceof Player){
                 Player player = (Player)sender;
 
-                if(player.hasPermission("ShopRevanced.operator") || player.isOp()) {
+                if(player.hasPermission("shop.operator") || player.isOp()) {
                     showOperatorCommands = true;
                 }
             }
@@ -274,7 +274,7 @@ public class CommandHandler extends BukkitCommand {
             if(sender instanceof Player){
                 Player player = (Player)sender;
 
-                if(player.hasPermission("ShopRevanced.operator") || player.isOp()) {
+                if(player.hasPermission("shop.operator") || player.isOp()) {
                     showOperatorCommands = true;
                 }
             }
