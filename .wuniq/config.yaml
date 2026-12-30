@@ -68,7 +68,8 @@ bugs:
   tracked_in: TheFlood424K/Shop issues
 
 sync:
-  last_run: manual_modernization_sync
+  last_run: 2026-12-30 manual_modernization_sync
+  verified_by_build: .\mvnw.cmd clean compile (exit 0)
   targets_synced:
     - README.md
     - wiki/config.md
