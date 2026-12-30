@@ -373,8 +373,11 @@ public abstract class AbstractDisplay {
 
         try {
             return switch (spec.kind) {
-                case ITEM -> spec.location.getWorld().spawn(spec.location, Item.class,
-                        item -> configureItem(item, spec.itemStack));
+                case ITEM -> {
+                    Item item = spec.location.getWorld().dropItem(spec.location, spec.itemStack);
+                    configureItem(item, spec.itemStack);
+                    yield item;
+                }
                 case ARMOR_STAND -> spec.location.getWorld().spawn(spec.location, ArmorStand.class,
                         armorStand -> configureArmorStand(armorStand, spec.armorStandData));
                 case ITEM_FRAME -> spec.location.getWorld().spawn(spec.location, ItemFrame.class,
@@ -1323,6 +1326,7 @@ public abstract class AbstractDisplay {
         }
     }
 }
+
 
 
 

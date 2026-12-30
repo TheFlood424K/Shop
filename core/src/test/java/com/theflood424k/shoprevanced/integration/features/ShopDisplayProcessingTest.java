@@ -91,6 +91,60 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
     }
 
     /**
+     * Regression test for D21 Issue 1: the floating ITEM display entity must actually be
+     * spawned above the chest for a shop created at runtime. {@link World#spawn(Item.class)}
+     * is rejected by Paper/DivineMC (and MockBukkit), so the previous implementation threw
+     * silently and never spawned anything; {@link World#dropItem} is used instead.
+     * <p>
+     * Fails before the fix (no Item entity exists) and passes after (one Item entity is
+     * spawned at the chest drop location).
+     */
+    @Test
+    void processShopDisplaysNearPlayer_spawnsItemEntityForRuntimeCreatedShop() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        // Force the real Display implementation (MockBukkit would get DisplayDisabled).
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM);
+        setConfig("maxShopDisplayDistance", 20.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+        AbstractShop shop = AbstractShop.create(
+                signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        // Player stands right at the chest, well within display range.
+        player.teleport(chestLoc);
+
+        // No item entity exists before processing.
+        assertTrue(world.getEntitiesByClass(Item.class).isEmpty());
+
+        plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+
+        assertEquals(1, world.getEntitiesByClass(Item.class).size(),
+                "Expected the floating item display to be spawned above the chest");
+        assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                "Expected player to have an active shop display after processing");
+    }
+
+    /**
      * Regression test for D20: on non-Folia (Paper/DivineMC) servers the display
      * entity must be spawned the moment {@link
      * com.theflood424k.shoprevanced.handler.ShopRevancedHandler#processShopDisplaysNearPlayer}
