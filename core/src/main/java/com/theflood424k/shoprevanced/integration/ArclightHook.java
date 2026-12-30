@@ -31,7 +31,7 @@ public class ArclightHook {
         if (!isPluginEnabled()) {
             return true;
         }
-        if (player.isOp() || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+        if (player.isOp() || (ShopRevanced.getPlugin().usePerms() && player.hasPermission("shop.operator"))) {
             return true;
         }
         try {
@@ -68,7 +68,7 @@ public class ArclightHook {
             }
 
             // Check if player has the arclight.create permission node (configurable bypass)
-            if (ShopRevanced.getPlugin().usePerms() && player.hasPermission("ShopRevanced.arclight")) {
+            if (ShopRevanced.getPlugin().usePerms() && player.hasPermission("shop.arclight")) {
                 return true;
             }
 

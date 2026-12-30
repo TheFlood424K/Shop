@@ -182,7 +182,7 @@ public class ShopGUIListener implements Listener {
 
                             if(shop != null){
                                 if(plugin.usePerms()){
-                                    if(player.hasPermission("ShopRevanced.operator") || player.hasPermission("ShopRevanced.gui.teleport")){
+                                    if(player.hasPermission("shop.operator") || player.hasPermission("shop.gui.teleport")){
                                         if(!player.isOp()){
                                             if(plugin.getTeleportCost() > 0) {
                                                 if (EconomyUtils.hasSufficientFunds(player, player.getInventory(), plugin.getTeleportCost())) {

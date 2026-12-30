@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.util;
 
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
@@ -36,10 +37,27 @@ public class ConfigUpdater {
         List<String> newLines = newReader.lines().collect(Collectors.toList());
         newReader.close();
 
-        FileConfiguration oldConfig = YamlConfiguration.loadConfiguration(toUpdate);
-        FileConfiguration newConfig = YamlConfiguration.loadConfiguration(new InputStreamReader(plugin.getResource(resourceName)));
-        BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(toUpdate), StandardCharsets.UTF_8));
+        SkullConfigSanitizer.SanitizedYaml oldResult = SkullConfigSanitizer.load(toUpdate);
+        if (!oldResult.loadSucceeded()) {
+            throw new IOException("Refusing to update unreadable or unsafe configuration: " + toUpdate);
+        }
+        if (!oldResult.strippedHeadOwners().isEmpty()) {
+            throw new IOException("Refusing to migrate unresolved player-head profiles: " + toUpdate);
+        }
+        FileConfiguration oldConfig = oldResult.config();
+        FileConfiguration newConfig;
+        try (Reader reader = new InputStreamReader(plugin.getResource(resourceName), StandardCharsets.UTF_8)) {
+            SkullConfigSanitizer.SanitizedYaml newResult = SkullConfigSanitizer.loadFromBukkit(reader);
+            if (!newResult.loadSucceeded()) {
+                throw new IOException("Failed to sanitize resource configuration: " + resourceName);
+            }
+            newConfig = newResult.config();
+        } catch (InvalidConfigurationException e) {
+            throw new IOException("Failed to load resource configuration: " + resourceName, e);
+        }
 
+        // Do not open the output file until both inputs have passed the safe-load checks.
+        BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(new FileOutputStream(toUpdate), StandardCharsets.UTF_8));
         List<String> ignoredSectionsArrayList = new ArrayList<>(ignoredSections);
         //ignoredSections can ONLY contain configurations sections
         ignoredSectionsArrayList.removeIf(ignoredSection -> !newConfig.isConfigurationSection(ignoredSection));

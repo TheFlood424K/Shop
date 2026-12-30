@@ -1,8 +1,11 @@
 package com.theflood424k.shoprevanced.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -11,7 +14,9 @@ import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.util.ShopRevancedCreationProcess;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -136,6 +141,48 @@ public class ShopRevancedMessageTest extends BaseMockBukkitTest {
         assertNotNull(formatted, "Formatted message should not be null");
         String legacyText = LegacyComponentSerializer.legacy('&').serialize(formatted);
         assertNotNull(legacyText, "Legacy text should not be null");
+    }
+
+    @Test
+    void testShopTypePlaceholderResolvesShopTypeWord() {
+        // Given: A creation process for a SELL shop
+        ShopRevancedCreationProcess process = mock(ShopRevancedCreationProcess.class);
+        when(process.getShopType()).thenReturn(ShopType.SELL);
+        PlaceholderContext context = new PlaceholderContext();
+        context.setProcess(process);
+
+        // When: Replace the [shop type] placeholder directly
+        Component replaced = ShopRevancedMessage.replacePlaceholder("[shop type]", context);
+
+        // Then: The shop type name is substituted, not the literal "[shop type]"
+        String legacy = LegacyComponentSerializer.legacySection().serialize(replaced);
+        assertEquals("sell", legacy, "Expected [shop type] to resolve to sell, got: " + legacy);
+    }
+
+    @Test
+    void testShopTypePlaceholderWithoutProcessResolvesToEmpty() {
+        PlaceholderContext context = new PlaceholderContext();
+        Component replaced = ShopRevancedMessage.replacePlaceholder("[shop type]", context);
+        assertTrue(replaced.equals(Component.empty()),
+            "Expected empty component when no process is set, got: " + replaced);
+    }
+
+    @Test
+    void testPermissionUseMessageSubstitutesShopType() {
+        // Given: The no-permission message template and a BUY shop process
+        ShopRevancedCreationProcess process = mock(ShopRevancedCreationProcess.class);
+        when(process.getShopType()).thenReturn(ShopType.BUY);
+        PlaceholderContext context = new PlaceholderContext();
+        context.setProcess(process);
+
+        // When: Format the full permission-denied message from chatConfig
+        Component formatted =
+            ShopRevancedMessage.format("&cYou are not authorized to use [shop type] shops.", context);
+        String legacy = LegacyComponentSerializer.legacy('&').serialize(formatted);
+
+        // Then: The actual shop type is substituted and no unreplaced placeholder remains
+        assertTrue(legacy.contains("buy"), "Expected shop type buy substituted: " + legacy);
+        assertFalse(legacy.contains("[shop type]"), "Expected [shop type] placeholder replaced: " + legacy);
     }
 }
 

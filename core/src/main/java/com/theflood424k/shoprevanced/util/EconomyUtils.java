@@ -17,7 +17,8 @@ public class EconomyUtils {
                 double balance = ShopRevanced.getPlugin().getEconomy().getBalance(player);
                 return (balance >= amount);
             case ITEM:
-                ItemStack currency = ShopRevanced.getPlugin().getItemCurrency().clone();
+                ItemStack currency = ShopRevanced.getPlugin().getResolvedItemCurrency();
+                if (currency == null) return false;
                 currency.setAmount(1);
                 int stock = InventoryUtils.getAmount(inventory, currency);
                 return (stock >= amount);
@@ -37,7 +38,8 @@ public class EconomyUtils {
             case EXPERIENCE:
                 return true;
             case ITEM:
-                ItemStack currency = ShopRevanced.getPlugin().getItemCurrency().clone();
+                ItemStack currency = ShopRevanced.getPlugin().getResolvedItemCurrency();
+                if (currency == null) return false;
                 currency.setAmount((int) amount);
 
                 return InventoryUtils.hasRoom(inventory, currency);
@@ -55,7 +57,8 @@ public class EconomyUtils {
             case EXPERIENCE:
                 return getExperience(player);
             case ITEM:
-                ItemStack currency = ShopRevanced.getPlugin().getItemCurrency().clone();
+                ItemStack currency = ShopRevanced.getPlugin().getResolvedItemCurrency();
+                if (currency == null) return 0;
                 currency.setAmount(1);
                 int balanceInt = InventoryUtils.getAmount(inventory, currency);
                 return balanceInt;
@@ -89,7 +92,8 @@ public class EconomyUtils {
                     }
                 }
             case ITEM:
-                ItemStack currency = ShopRevanced.getPlugin().getItemCurrency().clone();
+                ItemStack currency = ShopRevanced.getPlugin().getResolvedItemCurrency();
+                if (currency == null) return false;
                 currency.setAmount((int)amount);
                 int unremoved = InventoryUtils.removeItem(inventory, currency);
                 if(unremoved > 0){
@@ -128,7 +132,8 @@ public class EconomyUtils {
                     }
                 }
             case ITEM:
-                ItemStack currency = ShopRevanced.getPlugin().getItemCurrency().clone();
+                ItemStack currency = ShopRevanced.getPlugin().getResolvedItemCurrency();
+                if (currency == null) return false;
                 currency.setAmount((int)amount);
                 int unadded = InventoryUtils.addItem(inventory, currency);
                 if(unadded > 0){

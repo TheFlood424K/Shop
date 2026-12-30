@@ -116,6 +116,23 @@ v2.0 is intentionally breaking. Before upgrading:
 
 The v2.0 configuration retains the existing `VAULT` currency type name, but the backing API is now VaultUnlocked. Optional integrations are detected at runtime and can be disabled in `config.yml`.
 
+### FILE Logging Database Migration
+
+ShopRevanced upgrades the embedded H2 dependency, so a legacy H2 transaction database cannot be opened directly by the current driver. With `logging.type: FILE`, Shop now performs a guarded migration before opening its connection pool:
+
+1. Snapshot `plugins/Shop/data/<logging.databaseName>.mv.db` before either H2 driver opens it.
+2. Preserve that snapshot as `<databaseName>.mv.db.pre-h2-migration-yyyyMMdd-HHmmss` beside the database.
+3. Export a supported legacy database through the isolated legacy H2 driver staged by `core/pom.xml`, import the SQL through the current driver, and verify the imported database before making it active.
+4. Retain a journal during the operation so an interrupted startup restores the original before retrying. Temporary driver, SQL, and import files are removed after a completed or rolled-back attempt.
+
+This migration covers Shop's optional transaction/action logging database only. It does not migrate DiamondEconomy or another economy plugin's database, and it is not a substitute for backing up and verifying shop YAML data.
+
+If the database has an unsupported or corrupt header, credentials are wrong, export/import fails, or verification fails, Shop attempts to restore the exact original file. Database logging and offline purchase notifications are then disabled while normal shops continue to load. A generally corrupt database is not rewritten or reported as repaired.
+
+For manual recovery, stop the server and preserve the `.mv.db`, `.pre-h2-migration-*`, and `.h2-migration-in-progress` files. Restore the full pre-upgrade backup when available. Alternatively, copy the timestamped backup to the exact original `.mv.db` filename, verify the copy, and only then remove the journal. If the original cannot be restored automatically, leave the journal and backup in place for diagnosis rather than starting with database logging enabled.
+
+After migration, check the console for the success message and backup path, confirm the expected shops and transaction history, and perform a test transaction plus an offline-notification check. Keep the timestamped backup until those checks pass.
+
 ## Remaining Work
 
 The migration has no unfinished implementation phases. The following optional maintenance and release tasks remain:

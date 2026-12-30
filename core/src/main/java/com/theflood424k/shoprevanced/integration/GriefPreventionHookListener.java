@@ -47,7 +47,13 @@ public class GriefPreventionHookListener implements Listener {
         if (player == null || claim == null) {
             return false;
         }
-        return claim.hasExplicitPermission(player, permission);
+        // GP3D's Player-variant hasExplicitPermission(Player, ...) only iterates
+        // bracket-wrapped [uuid] identifiers, so plain UUID trusts added via
+        // /claim trust are silently skipped (Bug A). Use the UUID variant, which
+        // does a direct normalized-key map lookup, and also treat the claim owner
+        // as granted so owners and explicitly-trusted players can build.
+        return player.getUniqueId().equals(claim.getOwnerID())
+            || claim.hasExplicitPermission(player.getUniqueId(), permission);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
@@ -73,7 +79,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to create a ShopRevanced in this claim
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);
@@ -104,7 +110,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to destroy this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);
@@ -135,7 +141,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to open this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Access)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimAdminShop", player, shop);
@@ -166,7 +172,7 @@ public class GriefPreventionHookListener implements Listener {
         }
 
         // Check if the player has permission to resize this ShopRevanced
-        if (!player.isOp() && !player.hasPermission("ShopRevanced.operator")) {
+        if (!player.isOp() && !player.hasPermission("shop.operator")) {
             if (!hasClaimPermission(player, claim, ClaimPermission.Build)) {
                 event.setCancelled(true);
                 ShopRevancedMessage.sendMessage("interactionIssue", "claimOtherPlayerShop", player, shop);

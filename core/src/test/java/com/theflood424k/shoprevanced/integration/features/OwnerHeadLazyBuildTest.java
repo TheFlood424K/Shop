@@ -32,10 +32,13 @@ public class OwnerHeadLazyBuildTest extends BaseMockBukkitTest {
 
         assertTrue(playerHeads().isEmpty(), "No owner head should be built while shops are added");
 
+        assertEquals(1, getPlugin().getGuiHandler().getShopOwnerHeads().size(),
+                "Opening the owner list must build placeholders for owners not previously shown");
         ItemStack head = getPlugin().getGuiHandler().getPlayerHeadIcon(player.getUniqueId());
         assertEquals(Material.PLAYER_HEAD, head.getType());
-        assertSame(head, getPlugin().getGuiHandler().getPlayerHeadIcon(player.getUniqueId()), "Head should be built once, then cached");
-        assertEquals(1, getPlugin().getGuiHandler().getShopOwnerHeads().size());
+        ItemStack cached = getPlugin().getGuiHandler().getPlayerHeadIcon(player.getUniqueId());
+        assertNotSame(head, cached, "Callers must not share a mutable head instance");
+        assertEquals(head, cached, "The cached template should be reused without rebuilding the head");
     }
 
     @SuppressWarnings("unchecked")

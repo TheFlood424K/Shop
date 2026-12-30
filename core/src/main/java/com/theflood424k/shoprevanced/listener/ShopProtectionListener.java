@@ -5,6 +5,8 @@ import com.theflood424k.shoprevanced.event.PlayerDestroyShopEvent;
 import com.theflood424k.shoprevanced.event.PlayerResizeShopEvent;
 import com.theflood424k.shoprevanced.integration.WorldGuardHook;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
+import me.ryanhamshire.GriefPrevention.Claim;
+import me.ryanhamshire.GriefPrevention.GriefPrevention;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
 import com.theflood424k.shoprevanced.util.EconomyUtils;
@@ -13,6 +15,7 @@ import com.theflood424k.shoprevanced.util.ShopRevancedCreationProcess;
 import com.theflood424k.shoprevanced.util.ShopRevancedMessage;
 import com.theflood424k.shoprevanced.util.ShopActionType;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.WallSign;
@@ -76,7 +79,7 @@ public class ShopProtectionListener implements Listener {
             }
             //player trying to break their own ShopRevanced
             if (shop.getOwnerName().equals(player.getName())) {
-                if (plugin.usePerms() && !(player.hasPermission("ShopRevanced.destroy") || player.hasPermission("ShopRevanced.operator"))) {
+                if (plugin.usePerms() && !(player.hasPermission("shop.destroy") || player.hasPermission("shop.operator"))) {
                     event.setCancelled(true);
                     ShopRevancedMessage.sendMessage("permission", "destroy", player, shop);
                     return;
@@ -117,9 +120,11 @@ public class ShopProtectionListener implements Listener {
                     if (plugin.getCurrencyType() != CurrencyType.ITEM) {
                         EconomyUtils.addFunds(shop.getOwner(), player.getInventory(), plugin.getCreationCost());
                     } else {
-                        ItemStack currencyDrop = plugin.getItemCurrency().clone();
-                        currencyDrop.setAmount((int) plugin.getCreationCost());
-                        shop.getChestLocation().getWorld().dropItemNaturally(shop.getChestLocation(), currencyDrop);
+                        ItemStack currencyDrop = plugin.getResolvedItemCurrency();
+                        if (currencyDrop != null) {
+                            currencyDrop.setAmount((int) plugin.getCreationCost());
+                            shop.getChestLocation().getWorld().dropItemNaturally(shop.getChestLocation(), currencyDrop);
+                        }
                     }
                 }
 
@@ -137,7 +142,8 @@ public class ShopProtectionListener implements Listener {
                 if (plugin.worldGuardExists()) {
                     isRegionOwner = WorldGuardHook.isRegionOwner(player, shop.getSignLocation());
                 }
-                if (isRegionOwner || player.isOp() || (plugin.usePerms() && (player.hasPermission("ShopRevanced.operator") || player.hasPermission("ShopRevanced.destroy.other")))) {
+                //claim owners can remove foreign shops located on their own claim
+                if (isRegionOwner || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
                     PlayerDestroyShopEvent e = new PlayerDestroyShopEvent(player, shop);
                     plugin.getServer().getPluginManager().callEvent(e);
 
@@ -198,7 +204,7 @@ public class ShopProtectionListener implements Listener {
             InventoryHolder ih = ((InventoryHolder) b.getState()).getInventory().getHolder();
 
             if (ih instanceof DoubleChest) {
-                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && (player.hasPermission("ShopRevanced.operator") || player.hasPermission("ShopRevanced.destroy.other")))) {
+                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
 
                     // the broken block was the initial chest with the sign
                     if (shop.getChestLocation().equals(b.getLocation())) {
@@ -224,7 +230,7 @@ public class ShopProtectionListener implements Listener {
                     // event.setCancelled(true);
                 }
             } else {
-                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && (player.hasPermission("ShopRevanced.operator") || player.hasPermission("ShopRevanced.destroy.other")))) {
+                if (shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || isClaimOwner(player, shop.getSignLocation()) || (plugin.usePerms() && (player.hasPermission("shop.operator") || player.hasPermission("shop.destroy.other")))) {
                     ShopRevancedMessage.sendMessage("interactionIssue", "destroyChest", player, shop);
                     shop.sendEffects(false, player);
                 } else {
@@ -232,6 +238,31 @@ public class ShopProtectionListener implements Listener {
                 }
                 // event.setCancelled(true);
             }
+        }
+    }
+
+    /**
+     * Returns true when {@code player} owns the GriefPrevention3D/GriefPrevention
+     * claim that contains {@code location}. GriefPrevention is a soft integration:
+     * this returns false when the integration is disabled, GP is absent from the
+     * runtime classpath, or no claim exists at the location.
+     * <p>
+     * GP3D and GriefPrevention share the {@code me.ryanhamshire.GriefPrevention}
+     * package, so one code path covers both forks.
+     */
+    private boolean isClaimOwner(Player player, Location location) {
+        if (player == null || location == null || !plugin.isGriefPreventionIntegrationEnabled()) {
+            return false;
+        }
+        try {
+            if (GriefPrevention.instance == null || GriefPrevention.instance.dataStore == null) {
+                return false;
+            }
+            Claim claim = GriefPrevention.instance.dataStore.getClaimAt(location, false, null);
+            return claim != null && claim.getOwnerID().equals(player.getUniqueId());
+        } catch (LinkageError e) {
+            // GriefPrevention not present at runtime (covers NoClassDefFoundError)
+            return false;
         }
     }
 
@@ -243,7 +274,7 @@ public class ShopProtectionListener implements Listener {
             if (shop != null) {
                 //if it is a ShopRevanced chest, don't allow it to be broken unless its by the owner or someone with permission
                 Player player = event.getPlayer();
-                if (!(shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator")))) {
+                if (!(shop.getOwnerUUID().equals(player.getUniqueId()) || player.isOp() || (plugin.usePerms() && player.hasPermission("shop.operator")))) {
                     event.setCancelled(true);
                 }
             }
@@ -280,7 +311,7 @@ public class ShopProtectionListener implements Listener {
             }
             //other player is trying to
             else {
-                if (player.isOp() || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+                if (player.isOp() || (plugin.usePerms() && player.hasPermission("shop.operator"))) {
                     PlayerResizeShopEvent e = new PlayerResizeShopEvent(player, shop, b.getLocation(), true);
                     Bukkit.getPluginManager().callEvent(e);
 

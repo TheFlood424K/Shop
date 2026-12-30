@@ -324,7 +324,7 @@ public class ShopCreationListener implements Listener {
                     player.setCustomChatCompletions(autocomplete);
                 } catch (Error | Exception error) { // Suppress error if autocomplete is not supported
                 }
-                if ((!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+                if ((!plugin.usePerms() && player.isOp()) || (plugin.usePerms() && player.hasPermission("shop.operator"))) {
                     ShopRevancedMessage.sendMessage("adminCreateHitChest", null, process, player);
                 }
 

@@ -4,6 +4,8 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.integration.GeyserFloodgateHook;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import org.bukkit.entity.Player;
+import org.geysermc.floodgate.api.FloodgateApi;
+import org.geysermc.geyser.api.GeyserApi;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
@@ -102,6 +104,37 @@ class GeyserFloodgateHookTest extends BaseMockBukkitTest {
         try (MockedStatic<org.geysermc.floodgate.api.FloodgateApi> mocked = Mockito.mockStatic(org.geysermc.floodgate.api.FloodgateApi.class)) {
             mocked.when(org.geysermc.floodgate.api.FloodgateApi::getInstance).thenReturn(api);
             assertFalse(hook.isFloodgatePlayer(player));
+        }
+    }
+
+    @Test
+    void isApiAvailable_geyserAndFloodgateApiPresent_returnsTrue() {
+        // On the test classpath both API classes are loadable; on a backend without
+        // Geyser-Spigot/Floodgate this must be false so the hook disables itself silently.
+        assertTrue(GeyserFloodgateHook.isApiAvailable());
+    }
+
+    @Test
+    void isBedrockPlayer_geyserApiThrowsLinkageError_returnsFalse() {
+        GeyserFloodgateHook hook = new GeyserFloodgateHook(getPlugin());
+        PlayerMock player = getServer().addPlayer();
+
+        try (MockedStatic<GeyserApi> mocked = Mockito.mockStatic(GeyserApi.class)) {
+            mocked.when(GeyserApi::api)
+                  .thenThrow(new NoClassDefFoundError("org/geysermc/geyser/api/GeyserApi"));
+            assertFalse(hook.isBedrockPlayer(player), "must not propagate NoClassDefFoundError when Geyser API is unusable");
+        }
+    }
+
+    @Test
+    void isFloodgatePlayer_floodgateApiThrowsLinkageError_returnsFalse() {
+        GeyserFloodgateHook hook = new GeyserFloodgateHook(getPlugin());
+        PlayerMock player = getServer().addPlayer();
+
+        try (MockedStatic<FloodgateApi> mocked = Mockito.mockStatic(FloodgateApi.class)) {
+            mocked.when(FloodgateApi::getInstance)
+                  .thenThrow(new NoClassDefFoundError("org/geysermc/floodgate/api/FloodgateApi"));
+            assertFalse(hook.isFloodgatePlayer(player), "must not propagate NoClassDefFoundError when Floodgate API is unusable");
         }
     }
 }

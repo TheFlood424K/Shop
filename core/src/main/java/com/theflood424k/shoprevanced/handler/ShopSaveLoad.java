@@ -5,14 +5,22 @@ import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ComboShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.display.DisplayType;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.theflood424k.shoprevanced.util.ItemStackUtils;
+import com.theflood424k.shoprevanced.util.PlayerHeadCache;
 import com.theflood424k.shoprevanced.util.PlayerNameCache;
 import com.theflood424k.shoprevanced.util.ShopRevancedLogger;
+import com.theflood424k.shoprevanced.util.SkullConfigSanitizer;
 import com.theflood424k.shoprevanced.util.UtilMethods;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.block.BlockFace;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.SkullMeta;
 
 import java.io.File;
 import java.io.IOException;
@@ -34,6 +42,7 @@ public class ShopSaveLoad {
     private final ShopStorage storage;
 
     private boolean immediateShutdown = false;
+    private final Set<String> filesWithLoadFailures = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public ShopSaveLoad(ShopRevanced plugin, ShopStorage storage) {
         this.plugin = plugin;
@@ -87,6 +96,11 @@ public class ShopSaveLoad {
             }
 
             plugin.getLogger().trace("    current file " + currentFile);
+            if (filesWithLoadFailures.contains(currentFile.getName())) {
+                plugin.getLogger().warning("Refusing to save " + currentFile.getName()
+                        + " because its previous load failed; the source file will be retained.");
+                return -2;
+            }
 
             YamlConfiguration config = new YamlConfiguration();
             plugin.getLogger().trace("    preparing yaml for " + currentFile);
@@ -134,12 +148,25 @@ public class ShopSaveLoad {
                     if (shop.getType() == ShopType.GAMBLE) {
                         itemStack = new ItemStack(org.bukkit.Material.AIR);
                     }
-                    config.set("shops." + owner + "." + shopNumber + ".item", itemStack);
+                    // Save items as lossless component-based JSON so text components (lore,
+                    // custom_name, custom_data, ...) round-trip byte-for-byte instead of being
+                    // re-emitted by legacy YAML deserialization in expanded/mutated form.
+                    ItemStack saveStack = stripUnresolvedSkullProfile(itemStack, shop);
+                    config.set("shops." + owner + "." + shopNumber + ".item",
+                            ItemStackUtils.serializeItemAsJson(saveStack).toString());
+                    if (shop.getType() != ShopType.GAMBLE && shop.getPendingHeadOwner() != null) {
+                        config.set("shops." + owner + "." + shopNumber + ".itemHeadOwner", shop.getPendingHeadOwner().toString());
+                    }
 
                     if (shop.getType() == ShopType.BARTER) {
                         ItemStack barterItemStack = shop.getSecondaryItemStack();
                         barterItemStack.setAmount(1);
-                        config.set("shops." + owner + "." + shopNumber + ".itemBarter", barterItemStack);
+                        ItemStack saveBarterStack = stripUnresolvedSkullProfile(barterItemStack, shop);
+                        config.set("shops." + owner + "." + shopNumber + ".itemBarter",
+                                ItemStackUtils.serializeItemAsJson(saveBarterStack).toString());
+                        if (shop.getPendingBarterHeadOwner() != null) {
+                            config.set("shops." + owner + "." + shopNumber + ".itemBarterHeadOwner", shop.getPendingBarterHeadOwner().toString());
+                        }
                     }
 
                     shop.setNeedsSave(false);
@@ -257,8 +284,9 @@ public class ShopSaveLoad {
             if (file.isFile()) {
                 if (file.getName().endsWith(".yml")
                         && !file.getName().contains("itemCurrency")
-                        && !file.getName().contains("gambleDisplay")) {
-                    YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+                        && !file.getName().contains("gambleDisplay")
+                        && !file.getName().contains("playerHeadsCache")) {
+                    YamlConfiguration config = SkullConfigSanitizer.load(file).config();
                     boolean isLegacyConfig = false;
                 }
             }
@@ -273,10 +301,13 @@ public class ShopSaveLoad {
             int numShopsLoaded = 0;
 
             boolean convertLegacySaves = false;
+            boolean allShopFilesLoaded = true;
+            Map<File, UUID> legacyFiles = new LinkedHashMap<>();
             File fileDirectory = new File(plugin.getDataFolder(), "Data");
             if (!fileDirectory.exists()) return;
 
             PlayerNameCache.initialize();
+            PlayerHeadCache.initialize();
 
             File[] files = fileDirectory.listFiles();
             if (files == null) return;
@@ -288,8 +319,18 @@ public class ShopSaveLoad {
                         if (file.getName().endsWith(".yml")
                                 && !file.getName().contains("itemCurrency")
                                 && !file.getName().contains("gambleDisplay")
-                                && !file.getName().contains("playerNameCache")) {
-                            YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
+                                && !file.getName().contains("playerNameCache")
+                                && !file.getName().contains("playerHeadsCache")) {
+                            // Pre-scan for incomplete skull profiles so deserialization never queues
+                            // uncached Mojang session-server lookups.
+                            SkullConfigSanitizer.SanitizedYaml sanitized = SkullConfigSanitizer.load(file);
+                            if (!sanitized.loadSucceeded()) {
+                                allShopFilesLoaded = false;
+                                filesWithLoadFailures.add(file.getName());
+                                plugin.getLogger().warning("Skipping unreadable shop file without converting or overwriting it: " + file.getName());
+                                continue;
+                            }
+                            YamlConfiguration config = sanitized.config();
                             boolean isLegacyConfig = false;
                             UUID playerUUID = null;
                             String fileNameNoExt = null;
@@ -307,10 +348,10 @@ public class ShopSaveLoad {
                                 convertLegacySaves = true;
                                 playerUUID = uidFromString(fileNameNoExt);
                             }
-                            numShopsLoaded += loadShopsFromConfig(config, isLegacyConfig);
+                            numShopsLoaded += loadShopsFromConfig(config, isLegacyConfig, sanitized.strippedHeadOwners());
+                            filesWithLoadFailures.remove(file.getName());
                             if (isLegacyConfig) {
-                                saveShops(playerUUID, true);
-                                file.delete();
+                                legacyFiles.put(file, playerUUID);
                             }
                             if (plugin.getDebug_forceResaveAll()) {
                                 saveShops(playerUUID, true);
@@ -318,22 +359,64 @@ public class ShopSaveLoad {
                         }
                     }
                 } catch (Exception e) {
+                    allShopFilesLoaded = false;
+                    filesWithLoadFailures.add(file.getName());
                     ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage());
                     e.printStackTrace();
                 }
             }
-            if (convertLegacySaves) {
-                convertLegacyShopSaves();
+            if (convertLegacySaves && allShopFilesLoaded) {
+                // Commit each legacy owner only after its own save succeeds; do not save all
+                // owners up front, which would create a converted file for a failed save.
+                Map<UUID, Set<File>> filesByOwner = new LinkedHashMap<>();
+                legacyFiles.forEach((file, owner) -> filesByOwner.computeIfAbsent(owner, ignored -> new LinkedHashSet<>()).add(file));
+                Set<UUID> completedOwners = new HashSet<>();
+                for (UUID owner : filesByOwner.keySet()) {
+                    if (saveShops(owner, true) > 0 && Files.isRegularFile(convertedShopFile(owner).toPath())) {
+                        completedOwners.add(owner);
+                    } else {
+                        plugin.getLogger().warning("Legacy shop files were retained because conversion failed for owner " + owner + ".");
+                    }
+                }
+                for (Map.Entry<File, UUID> entry : legacyFiles.entrySet()) {
+                    if (!completedOwners.contains(entry.getValue())) {
+                        continue;
+                    }
+                    if (!entry.getKey().delete()) {
+                        plugin.getLogger().warning("Converted legacy shop file could not be deleted: " + entry.getKey().getName());
+                    }
+                }
+            } else if (convertLegacySaves) {
+                plugin.getLogger().warning("Legacy shop conversion was skipped because at least one shop file could not be loaded completely.");
             }
 
             ShopRevanced.getPlugin().getLogger().log(Level.INFO, "Loaded " + numShopsLoaded + " Shops!");
         }, 1);
     }
 
-    private int loadShopsFromConfig(YamlConfiguration config, boolean isLegacy) {
+    boolean hasLoadFailure(File file) {
+        return filesWithLoadFailures.contains(file.getName());
+    }
+
+    private File convertedShopFile(UUID owner) {
+        String ownerName = owner.equals(storage.getAdminUUID()) ? "admin" : owner.toString();
+        return new File(plugin.getDataFolder(), "Data" + File.separator + ownerName + ".yml");
+    }
+
+    private static UUID parseUuid(String value) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException ignored) {
+            return null;
+        }
+    }
+
+    private int loadShopsFromConfig(YamlConfiguration config, boolean isLegacy, Map<String, UUID> strippedHeadOwners) throws IOException {
         if (config.getConfigurationSection("shops") == null) return 0;
 
         int numShopsLoaded = 0;
+        List<AbstractShop> stagedShops = new ArrayList<>();
         Set<String> allShopOwners = config.getConfigurationSection("shops").getKeys(false);
 
         for (String shopOwner : allShopOwners) {
@@ -376,15 +459,25 @@ public class ShopSaveLoad {
                         boolean isAdmin = shopOwner.equals("admin");
 
                         ShopType shopType = typeFromString(type);
+                        boolean knownType = type != null
+                                && (type.contains("sell") || type.contains("buy") || type.contains("barter")
+                                || type.contains("combo") || type.contains("gamble"));
+                        if (!knownType) {
+                            plugin.getLogger().warning("Ignoring unrecognized shop type '" + type + "' for ShopRevanced #" + shopNumber
+                                    + " for owner '" + shopOwner + "' at " + signLoc
+                                    + "; it will be treated as '" + ShopType.GAMBLE + "'.");
+                        }
 
-                        ItemStack itemStack = config.getItemStack("shops." + shopOwner + "." + shopNumber + ".item");
+                        String itemPath = "shops." + shopOwner + "." + shopNumber + ".item";
+                        rejectNestedUnresolvedHeads(strippedHeadOwners, itemPath, shopOwner, shopNumber);
+                        ItemStack itemStack = loadItemStack(config, itemPath);
                         if (shopType == ShopType.GAMBLE) {
                             itemStack = plugin.getGambleDisplayItem();
                         }
 
                         if (itemStack == null) {
-                            plugin.getLogger().log(Level.WARNING, "Unable to load ShopRevanced #" + shopNumber + " for owner '" + shopOwner + "'! Skipping!");
-                            continue;
+                            throw new IOException("ShopRevanced #" + shopNumber + " for owner '" + shopOwner
+                                    + "' has no readable item; the source file will not be converted or overwritten.");
                         }
 
                         AbstractShop shop = AbstractShop.create(signLoc, owner, price, priceSell, amount, isAdmin, shopType, facing);
@@ -394,9 +487,20 @@ public class ShopSaveLoad {
                         shop.setStockOnLoad(stock);
 
                         shop.setItemStack(itemStack);
+                        // Re-attach stripped head profiles lazily; never deserialize them eagerly.
+                        UUID pendingOwner = strippedHeadOwners.get(itemPath);
+                        if (pendingOwner == null) pendingOwner = parseUuid(config.getString(itemPath + "HeadOwner"));
+                        if (pendingOwner != null) {
+                            shop.setPendingHeadOwner(pendingOwner);
+                        }
                         if (shop.getType() == ShopType.BARTER) {
-                            ItemStack barterItemStack = config.getItemStack("shops." + shopOwner + "." + shopNumber + ".itemBarter");
+                            ItemStack barterItemStack = loadItemStack(config, "shops." + shopOwner + "." + shopNumber + ".itemBarter");
                             shop.setSecondaryItemStack(barterItemStack);
+                            UUID pendingBarterOwner = strippedHeadOwners.get(itemPath + "Barter");
+                            if (pendingBarterOwner == null) pendingBarterOwner = parseUuid(config.getString(itemPath + "BarterHeadOwner"));
+                            if (pendingBarterOwner != null) {
+                                shop.setPendingBarterHeadOwner(pendingBarterOwner);
+                            }
                         }
                         String displayType = config.getString("shops." + shopOwner + "." + shopNumber + ".displayType");
                         if (displayType != null) {
@@ -417,31 +521,100 @@ public class ShopSaveLoad {
                             shop.setNeedsSave(true);
                         }
 
-                        if (shop.isChunkLoaded()) {
-                            plugin.getFoliaLib().getScheduler().runAtLocation(shop.getSignLocation(), task -> {
-                                boolean loadSuccess = shop.load();
-                                if (loadSuccess) {
-                            storage.addShop(shop);
-                                }
-                            });
-                        } else {
-                            plugin.getLogger().debug("Chunk not loaded. Adding ShopRevanced to unloadedList to load later: " + shop);
-                            storage.addUnloadedShopToChunkList(shop);
-                            storage.addShop(shop);
-                        }
-
+                        stagedShops.add(shop);
                         numShopsLoaded++;
                         playerLoadedShops++;
                     } catch (NullPointerException e) {
-                        e.printStackTrace();
+                        throw new IOException("Incomplete data for ShopRevanced #" + shopNumber
+                                + " owned by '" + shopOwner + "'", e);
                     }
+                } else {
+                    throw new IOException("ShopRevanced #" + shopNumber + " for owner '" + shopOwner
+                            + "' has no valid sign location; the source file will not be converted or overwritten.");
                 }
             }
-            String ownerName = shopOwner.equals("admin") ? "admin" : plugin.getServer().getOfflinePlayer(UUID.fromString(shopOwner)).getName();
+            String ownerName = shopOwner.equals("admin") || isLegacy ? shopOwner
+                    : plugin.getServer().getOfflinePlayer(UUID.fromString(shopOwner)).getName();
             plugin.getLogger().helpful("Loaded (" + playerLoadedShops + ") shops for Player " + ownerName + " from: " + shopOwner + ".yml");
         }
 
+        for (AbstractShop shop : stagedShops) {
+            if (shop.isChunkLoaded()) {
+                plugin.getFoliaLib().getScheduler().runAtLocation(shop.getSignLocation(), task -> {
+                    boolean loadSuccess = shop.load();
+                    if (loadSuccess) {
+                        storage.addShop(shop);
+                    }
+                });
+            } else {
+                plugin.getLogger().debug("Chunk not loaded. Adding ShopRevanced to unloadedList to load later: " + shop);
+                storage.addUnloadedShopToChunkList(shop);
+                storage.addShop(shop);
+            }
+        }
+
         return numShopsLoaded;
+    }
+
+    private void rejectNestedUnresolvedHeads(Map<String, UUID> strippedHeadOwners, String itemPath,
+                                             String shopOwner, String shopNumber) throws IOException {
+        for (String rootPath : List.of(itemPath, itemPath + "Barter")) {
+            for (String strippedPath : strippedHeadOwners.keySet()) {
+                if (strippedPath.startsWith(rootPath + ".") || strippedPath.startsWith(rootPath + "[")) {
+                    throw new IOException("ShopRevanced #" + shopNumber + " for owner '" + shopOwner
+                            + "' contains an unresolved player head nested at '" + strippedPath
+                            + "'; the source file will not be converted or overwritten.");
+                }
+            }
+        }
+    }
+
+    /**
+     * Removes an unresolved player-head profile from the stack being saved so a partial profile
+     * is never serialized into the shop file (which would trigger an eager Mojang lookup on the
+     * next load). The unresolved owner is re-attached lazily via {@link AbstractShop#setPendingHeadOwner}.
+     * <p>
+     * The passed stack is a clone and is mutated; the shop's own stack is unaffected.
+     *
+     * @param itemStack the stack clone to sanitize before serialization
+     * @param shop      the shop whose pending-head-owner metadata records the unresolved owner
+     * @return the (mutated) clone with any unresolved skull profile cleared
+     */
+    private ItemStack stripUnresolvedSkullProfile(ItemStack itemStack, AbstractShop shop) {
+        ItemMeta meta = itemStack.getItemMeta();
+        if (meta instanceof SkullMeta skullMeta) {
+            PlayerProfile profile = skullMeta.getPlayerProfile();
+            if (profile != null && !profile.isComplete()) {
+                skullMeta.setPlayerProfile(null);
+                itemStack.setItemMeta(skullMeta);
+                UUID owner = shop.getPendingHeadOwner();
+                if (owner == null && skullMeta.getOwningPlayer() != null) {
+                    owner = skullMeta.getOwningPlayer().getUniqueId();
+                }
+                if (owner != null) {
+                    shop.setPendingHeadOwner(owner);
+                }
+            }
+        }
+        return itemStack;
+    }
+
+    /**
+     * Loads a shop item from configuration, preferring the lossless JSON form written by
+     * {@link #saveShops()} under the same path, and falling back to the legacy YAML-map form
+     * (`config.getItemStack`) so existing production shop files keep loading unchanged.
+     *
+     * @param config the shop configuration
+     * @param path   the configuration path of the item (e.g. {@code shops.owner.number.item})
+     * @return the deserialized item, or {@code null} when no item is stored at {@code path}
+     */
+    private ItemStack loadItemStack(YamlConfiguration config, String path) {
+        Object raw = config.get(path);
+        if (raw instanceof String json) {
+            JsonObject object = JsonParser.parseString(json).getAsJsonObject();
+            return ItemStackUtils.deserializeItemFromJson(object);
+        }
+        return config.getItemStack(path);
     }
 
     /**

@@ -42,8 +42,8 @@ public class CreationExecutor {
         shop.setFakeSign(isFakeSign);
 
         if (plugin.usePerms()) {
-            if (!(player.hasPermission("ShopRevanced.create." + type.toString().toLowerCase())
-                    || player.hasPermission("ShopRevanced.create"))) {
+            if (!(player.hasPermission("shop.create." + type.toString().toLowerCase())
+                    || player.hasPermission("shop.create"))) {
                 playerMessage = ShopRevancedMessage.getUnformattedMessage("permission", "create");
             }
         }
@@ -51,7 +51,7 @@ public class CreationExecutor {
         if (type == ShopType.GAMBLE) {
             isAdmin = true;
             shop.setAdmin(true);
-            if ((plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))
+            if ((plugin.usePerms() && !player.hasPermission("shop.operator"))
                     || (!plugin.usePerms() && !player.isOp())) {
                 playerMessage = ShopRevancedMessage.getUnformattedMessage("permission", "create");
             }
@@ -64,7 +64,7 @@ public class CreationExecutor {
             }
         }
 
-        if (player.isOp() || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"))) {
+        if (player.isOp() || (plugin.usePerms() && player.hasPermission("shop.operator"))) {
             playerMessage = null;
         }
 
@@ -167,7 +167,7 @@ public class CreationExecutor {
     public boolean initializeShop(AbstractShop shop, Player player, ItemStack item, ItemStack barterItem) {
         if (!player.getUniqueId().equals(shop.getOwnerUUID())) {
             if ((!plugin.usePerms() && !player.isOp())
-                    || (plugin.usePerms() && !player.hasPermission("ShopRevanced.operator"))) {
+                    || (plugin.usePerms() && !player.hasPermission("shop.operator"))) {
                 ShopRevancedMessage.sendMessage("interactionIssue", "initialize", player, shop);
                 shop.sendEffects(false, player);
                 return false;
@@ -249,7 +249,7 @@ public class CreationExecutor {
 
     private boolean itemsCanBeInitialized(Player player, ItemStack itemStack, ItemStack barterItemStack) {
         boolean isAdmin = (!plugin.usePerms() && player.isOp())
-                || (plugin.usePerms() && player.hasPermission("ShopRevanced.operator"));
+                || (plugin.usePerms() && player.hasPermission("shop.operator"));
 
         if (!isAdmin) {
             boolean passesItemList = plugin.getShopRevancedHandler().passesItemListCheck(itemStack);

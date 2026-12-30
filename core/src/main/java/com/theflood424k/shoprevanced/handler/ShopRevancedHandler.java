@@ -14,7 +14,6 @@ import com.theflood424k.shoprevanced.shop.ComboShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.DisplayUtil;
 import com.theflood424k.shoprevanced.util.ItemListType;
-import com.theflood424k.shoprevanced.util.PlayerNameCache;
 import com.theflood424k.shoprevanced.util.ShopRevancedLogger;
 import com.theflood424k.shoprevanced.util.UtilMethods;
 import org.bukkit.*;
@@ -380,6 +379,39 @@ public class ShopRevancedHandler {
     }
 
     /**
+     * Runs a task scoped to the player's entity. On Folia servers this uses
+     * FoliaLib's region/entity-owned scheduling so world/entity access stays on
+     * the correct region thread. On non-Folia (Paper/DivineMC) servers,
+     * FoliaLib's {@code runAtEntityLater} silently no-ops (there is no entity
+     * region), so the task is run synchronously instead so displays actually
+     * spawn and reveal.
+     *
+     * @param player   The player/entity to scope the task to
+     * @param task     The task to run
+     * @param delayTicks Delay in ticks; honored on Folia, ignored otherwise
+     */
+    private void runEntityTask(Player player, Runnable task, long delayTicks) {
+        if (isFolia()) {
+            plugin.getFoliaLib().getScheduler().runAtEntityLater(player, task, delayTicks);
+        } else {
+            task.run();
+        }
+    }
+
+    /**
+     * Detects whether the plugin is running on a Folia server using FoliaLib's
+     * own implementation-type detection. Paper-family servers (including
+     * DivineMC) report {@code PAPER}, not {@code FOLIA}, so their display
+     * tasks are run synchronously instead of being deferred to FoliaLib's
+     * {@code runAtEntityLater}, which would not execute on a non-Folia server.
+     *
+     * @return true if running on Folia, false on Paper/DivineMC/other
+     */
+    private boolean isFolia() {
+        return plugin.getFoliaLib() != null && plugin.getFoliaLib().isFolia();
+    }
+
+    /**
      * Processes ShopRevanced displays near the specified player.
      *
      * @param player The player to update displays for
@@ -407,8 +439,8 @@ public class ShopRevancedHandler {
         // Mark player as being processed to prevent concurrent processing
         playersProcessingShopDisplays.add(player.getUniqueId());
         
-        // Schedule display processing task at the player's entity
-        plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+        // Process displays on the player's entity (Folia) or synchronously (non-Folia)
+        runEntityTask(player, () -> {
             try {
                 // Use a local variable for current location to avoid race conditions
                 Location playerLocation = player.getLocation();
@@ -493,7 +525,7 @@ public class ShopRevancedHandler {
         
         // Short delay before processing additions to ensure removals are complete
         // This helps prevent the visual "refresh" effect
-        plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+        runEntityTask(player, () -> {
             // Now process additions in priority order (closest first)
             List<Map.Entry<Location, Double>> sortedLocations = new ArrayList<>();
             
@@ -519,7 +551,7 @@ public class ShopRevancedHandler {
                 final int currentBatch = batch;
                 
                 // Add a configurable delay between batches
-                plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
+                runEntityTask(player, () -> {
                     if (!player.isOnline()) return;
                     
                     int startIndex = currentBatch * batchSize;
@@ -871,6 +903,11 @@ public class ShopRevancedHandler {
             }
 
             plugin.getLogger().trace("    current file " + currentFile);
+            if (saveLoad.hasLoadFailure(currentFile)) {
+                plugin.getLogger().warning("Refusing to save " + currentFile.getName()
+                        + " because its previous load failed; the source file will be retained.");
+                return -2;
+            }
 
             // We will build the YAML in-memory and write via a temp file to avoid data loss.
             YamlConfiguration config = new YamlConfiguration();
@@ -924,11 +961,17 @@ public class ShopRevancedHandler {
                     if(shop.getType() == ShopType.GAMBLE)
                         itemStack = new ItemStack(Material.AIR);
                     config.set("shops." + owner + "." + shopNumber + ".item", itemStack);
+                    if (shop.getType() != ShopType.GAMBLE && shop.getPendingHeadOwner() != null) {
+                        config.set("shops." + owner + "." + shopNumber + ".itemHeadOwner", shop.getPendingHeadOwner().toString());
+                    }
 
                     if (shop.getType() == ShopType.BARTER) {
                         ItemStack barterItemStack = shop.getSecondaryItemStack();
                         barterItemStack.setAmount(1);
                         config.set("shops." + owner + "." + shopNumber + ".itemBarter", barterItemStack);
+                        if (shop.getPendingBarterHeadOwner() != null) {
+                            config.set("shops." + owner + "." + shopNumber + ".itemBarterHeadOwner", shop.getPendingBarterHeadOwner().toString());
+                        }
                     }
 
                     shop.setNeedsSave(false);
@@ -1036,223 +1079,14 @@ public class ShopRevancedHandler {
      * Converts legacy ShopRevanced save format to new format.
      */
     public void convertLegacyShopSaves(){
-        //save to new format
-        saveAllShops();
-
-        File fileDirectory = new File(plugin.getDataFolder(), "Data");
-        if (!fileDirectory.exists())
-            return;
-
-        // load all the yml files from the data directory
-        for (File file : fileDirectory.listFiles()) {
-            if (file.isFile()) {
-                if (file.getName().endsWith(".yml")
-                        && !file.getName().contains("itemCurrency")
-                        && !file.getName().contains("gambleDisplay")) {
-                    YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
-                    boolean isLegacyConfig = false;
-                }
-            }
-        }
+        saveLoad.convertLegacyShopSaves();
     }
 
     /**
      * Loads all shops from disk.
      */
     public void loadShops() {
-        // Run later (1 tick delay) to avoid async world/chunk access race conditions
-        // with Folia. This ensures shops are loaded after initial plugin setup
-        // and chunk loading, preventing issues where worlds/chunks may not be
-        // fully available during early startup. The delay allows the server to
-        // stabilize before attempting to load ShopRevanced data.
-        plugin.getFoliaLib().getScheduler().runLater(() -> {
-            int numShopsLoaded = 0;
-
-            boolean convertLegacySaves = false;
-            File fileDirectory = new File(plugin.getDataFolder(), "Data");
-            if (!fileDirectory.exists())
-                return;
-
-            // Initialize player name cache (simple check for existing cache file)
-            PlayerNameCache.initialize();
-
-            // load all the yml files from the data directory
-            for (File file : fileDirectory.listFiles()) {
-                ShopRevanced.getPlugin().getLogger().debug("Loading player shops from file: " + file.getName());
-                try {
-                    if (file.isFile()) {
-                        if (file.getName().endsWith(".yml")
-                                && !file.getName().contains("itemCurrency")
-                                && !file.getName().contains("gambleDisplay")
-                                && !file.getName().contains("playerNameCache")) {
-                            YamlConfiguration config = YamlConfiguration.loadConfiguration(file);
-                            boolean isLegacyConfig = false;
-                            UUID playerUUID = null;
-                            String fileNameNoExt = null;
-                            try {
-                                int dotIndex = file.getName().lastIndexOf('.');
-                                fileNameNoExt = file.getName().substring(0, dotIndex); //remove .yml
-
-                                //all files are saved as UUID.yml except for admin shops which are admin.yml
-                                if (!fileNameNoExt.equals("admin")) {
-                                    playerUUID = UUID.fromString(fileNameNoExt);
-                                    //file names are in UUID format. Load from new save files -> ownerUUID.yml
-                                } else {
-                                    playerUUID = adminUUID;
-                                }
-                            } catch (IllegalArgumentException iae) {
-                                //file names are not in UUID format. Load from legacy save files -> ownerName + " (" + ownerUUID + ").yml
-                                isLegacyConfig = true;
-                                convertLegacySaves = true;
-                                playerUUID = uidFromString(fileNameNoExt);
-                            }
-                            numShopsLoaded += loadShopsFromConfig(config, isLegacyConfig);
-                            if (isLegacyConfig) {
-                                //save new file
-                                saveShops(playerUUID, true);
-                                //delete old file
-                                file.delete();
-                            }
-                            if (plugin.getDebug_forceResaveAll()) {
-                                saveShops(playerUUID, true);
-                            }
-                        }
-                    }
-                }
-                catch (Exception e) {
-                    ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage());
-                    e.printStackTrace();
-                }
-            }
-            if(convertLegacySaves)
-                convertLegacyShopSaves();
-
-            ShopRevanced.getPlugin().getLogger().log(Level.INFO, "Loaded " + numShopsLoaded + " Shops!");
-        }, 1);
-    }
-
-
-    /**
-     * Loads shops from a configuration file.
-     *
-     * @param config The configuration
-     * @param isLegacy Whether the config is in legacy format
-     * @return The number of shops loaded
-     */
-    private int loadShopsFromConfig(YamlConfiguration config, boolean isLegacy) {
-        if (config.getConfigurationSection("shops") == null)
-            return 0;
-
-        int numShopsLoaded = 0;
-        Set<String> allShopOwners = config.getConfigurationSection("shops").getKeys(false);
-
-        for (String shopOwner : allShopOwners) {
-            UUID owner = null;
-
-            Set<String> allShopNumbers = config.getConfigurationSection("shops." + shopOwner).getKeys(false);
-            int playerLoadedShops = 0;
-            for (String shopNumber : allShopNumbers) {
-                Location signLoc = locationFromString(config.getString("shops." + shopOwner + "." + shopNumber + ".location"));
-                if(signLoc != null) {
-                    try {
-                        // Track each ShopRevanced using a uuid so that we can log purchases better
-                        String idString = config.getString("shops." + shopOwner + "." + shopNumber + ".id");
-                        UUID id = null;
-                        if (idString != null && !idString.isEmpty()){
-                            id = UUID.fromString(idString);
-                        }
-
-                        if (shopOwner.equals("admin"))
-                            owner = this.getAdminUUID();
-                        else if(isLegacy)
-                            owner = uidFromString(shopOwner);
-                        else
-                            owner = UUID.fromString(shopOwner);
-
-                        BlockFace facing = null;
-                        String facingStr = config.getString("shops." + shopOwner + "." + shopNumber + ".facing");
-                        if(facingStr != null)
-                            facing = BlockFace.valueOf(facingStr);
-
-                        String type = config.getString("shops." + shopOwner + "." + shopNumber + ".type");
-                        double price = Double.parseDouble(config.getString("shops." + shopOwner + "." + shopNumber + ".price"));
-                        double priceSell = 0;
-                        if (config.getString("shops." + shopOwner + "." + shopNumber + ".priceSell") != null) {
-                            priceSell = Double.parseDouble(config.getString("shops." + shopOwner + "." + shopNumber + ".priceSell"));
-                        }
-                        int amount = Integer.parseInt(config.getString("shops." + shopOwner + "." + shopNumber + ".amount"));
-
-                        boolean isAdmin = shopOwner.equals("admin");
-
-                        ShopType shopType = typeFromString(type);
-
-                        ItemStack itemStack = config.getItemStack("shops." + shopOwner + "." + shopNumber + ".item");
-                        if (shopType == ShopType.GAMBLE) {
-                            itemStack = plugin.getGambleDisplayItem();
-                        }
-
-                        if (itemStack == null) {
-                            plugin.getLogger().log(Level.WARNING, "Unable to load ShopRevanced #" + shopNumber + " for owner '" + shopOwner + "'! Skipping!");
-                            continue;
-                        }
-
-                        // This inits a new ShopRevanced but won't have a chestLocation until load().
-                        AbstractShop shop = AbstractShop.create(signLoc, owner, price, priceSell, amount, isAdmin, shopType, facing);
-                        if (id != null) shop.setId(id);
-
-                        // Important: apply saved stock BEFORE setting item stacks, since setItemStack()
-                        // may calculate stock (inventory may be null pre-load) and may also render sign text.
-                       int stock = config.getInt("shops." + shopOwner + "." + shopNumber + ".stock");
-                        shop.setStockOnLoad(stock);
-
-                         shop.setItemStack(itemStack);
-                         if (shop.getType() == ShopType.BARTER) {
-                            ItemStack barterItemStack = config.getItemStack("shops." + shopOwner + "." + shopNumber + ".itemBarter");
-                             shop.setSecondaryItemStack(barterItemStack);
-                        }
-                        String displayType = config.getString("shops." + shopOwner + "." + shopNumber + ".displayType");
-                        if(displayType != null)
-                             shop.getDisplay().setType(DisplayType.valueOf(displayType), false);
-
-                        boolean isFakeSign = config.getBoolean("shops." + shopOwner + "." + shopNumber + ".fakeSign");
-                        if(isFakeSign){
-                             shop.setFakeSign(true);
-                        }
-
-                        // Load the GUI Icon so that it appears when players perform a search, even if the chunks haven't loaded yet.
-                         shop.refreshGuiIcon();
-
-                        // We will need to save the file again if we are a legacy config
-                         if (isLegacy) { shop.setNeedsSave(true); }
-                        // If we just added an ID to a ShopRevanced for the first time, then it will need to be saved/updated as well
-                         if (idString == null || idString.isEmpty()) { shop.setNeedsSave(true); }
-
-                        //if chunk its in is already loaded, calculate it here
-                         if(shop.isChunkLoaded()) {
-                            //run this task synchronously
-                            plugin.getFoliaLib().getScheduler().runAtLocation(shop.getSignLocation(), task -> {
-                                boolean loadSuccess = shop.load();
-                                if(loadSuccess)
-                                     addShop(shop);
-                            });
-                        }
-                        //if the chunk is not already loaded, add it to a list to calculate it at chunkloadevent later
-                        else {
-                             plugin.getLogger().debug("Chunk not loaded. Adding ShopRevanced to unloadedList to load later: " + shop);
-                             addUnloadedShopToChunkList(shop);
-                             addShop(shop);
-                        }
-
-                        numShopsLoaded++;
-                        playerLoadedShops++;
-                    } catch (NullPointerException e) {e.printStackTrace();}
-                }
-            }
-            String ownerName = shopOwner.equals("admin") ? "admin" : plugin.getServer().getOfflinePlayer(UUID.fromString(shopOwner)).getName();
-            plugin.getLogger().helpful("Loaded (" + playerLoadedShops + ") shops for Player " + ownerName + " from: " + shopOwner + ".yml");
-        }
-
-        return numShopsLoaded;
+        saveLoad.loadShops();
     }
 
     /**
@@ -1274,42 +1108,6 @@ public class ShopRevancedHandler {
     private String locationToString(Location loc) {
         String worldName = loc.getWorld() == null ? "unknown_world" : loc.getWorld().getName();
         return worldName + "," + loc.getBlockX() + "," + loc.getBlockY() + "," + loc.getBlockZ();
-    }
-
-    private Location locationFromString(String locString) {
-        String[] parts = locString.split(",");
-        return new Location(plugin.getServer().getWorld(parts[0]), Double.parseDouble(parts[1]), Double.parseDouble(parts[2]), Double.parseDouble(parts[3]));
-    }
-
-    /**
-     * Converts a string representation to a UUID.
-     *
-     * @param ownerString The string containing the UUID
-     * @return the UUID
-     */
-    private UUID uidFromString(String ownerString) {
-        int index = ownerString.indexOf("(");
-        String uidString = ownerString.substring(index + 1, ownerString.length() - 1);
-        return UUID.fromString(uidString);
-    }
-
-    /**
-     * Converts a string representation to a ShopRevanced type.
-     *
-     * @param typeString The string representation
-     * @return the ShopRevanced type
-     */
-    private ShopType typeFromString(String typeString) {
-        if (typeString.contains("sell"))
-            return ShopType.SELL;
-        else if (typeString.contains("buy"))
-            return ShopType.BUY;
-        else if(typeString.contains("barter"))
-            return ShopType.BARTER;
-        else if(typeString.contains("combo"))
-            return ShopType.COMBO;
-        else
-            return ShopType.GAMBLE;
     }
 
     /**

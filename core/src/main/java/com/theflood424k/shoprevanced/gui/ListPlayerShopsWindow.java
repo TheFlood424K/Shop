@@ -57,7 +57,7 @@ public class ListPlayerShopsWindow extends ShopGuiWindow {
             AbstractShop shop = shops.get(i);
             icon = ShopRevanced.getPlugin().getGuiHandler().getIcon(ShopRevancedGuiHandler.GuiIcon.LIST_SHOP, null, shop);
 
-            if(!this.addIcon(icon)){
+            if(!this.addIcon(icon, shop.getPendingHeadOwner())){
                 added = false;
                 break;
             }

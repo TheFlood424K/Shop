@@ -52,7 +52,7 @@ public class HomeWindow extends ShopGuiWindow {
         //list the commands if they have operator permission
         Player p = this.getPlayer();
         if(p != null) {
-            if ((ShopRevanced.getPlugin().usePerms() && p.hasPermission("ShopRevanced.operator")) || p.isOp()) {
+            if ((ShopRevanced.getPlugin().usePerms() && p.hasPermission("shop.operator")) || p.isOp()) {
 
                 ItemStack commandsIcon = ShopRevanced.getPlugin().getGuiHandler().getIcon(ShopRevancedGuiHandler.GuiIcon.HOME_COMMANDS, null, null);
                 page.setItem(43, commandsIcon);

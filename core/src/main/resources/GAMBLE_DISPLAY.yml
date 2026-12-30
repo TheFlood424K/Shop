@@ -4,15 +4,15 @@
 
 GAMBLE_DISPLAY:
   ==: org.bukkit.inventory.ItemStack
-  v: 3955
-  type: PLAYER_HEAD
-  meta:
-    ==: ItemMeta
-    meta-type: SKULL
-    display-name: '{"text":"Random Item!","italic":false,"underlined":true,"color":"gold","bold":true}'
-    skull-owner:
-      ==: PlayerProfile
+  schema_version: 1
+  components:
+    player-profile:
       uniqueId: 6934d68c-730c-4a17-9f13-6dc839a82095
       properties:
         - name: textures
           value: eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvM2ZkYWI0MDQzNGVkNWQwMWY1OGM0NWNhMGM5ZmFkYTQ2NjJlMTc3MmZmNDNlMjk3NDk3OTQ0MGE1Y2ZlMTVjOSJ9fX0=
+    display-name: '{"text":"Random Item!","italic":false,"underlined":true,"color":"gold","bold":true}'
+    meta-type: SKULL
+  count: 1
+  id: minecraft:player_head
+  DataVersion: 1

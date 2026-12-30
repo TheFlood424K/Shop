@@ -8,13 +8,14 @@ import org.bukkit.Location;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
-import org.bukkit.block.BlockFace;
 import java.util.Collections;
+import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.display.DisplayType;
 import com.theflood424k.shoprevanced.util.CurrencyType;
+import com.theflood424k.shoprevanced.util.PlayerHeadCache;
 import com.theflood424k.shoprevanced.util.ShopRevancedCreationUtil;
 import net.milkbowl.vault.economy.Economy;
 import net.milkbowl.vault.economy.EconomyResponse;
@@ -45,6 +46,8 @@ public abstract class BaseMockBukkitTest {
 
     @BeforeEach
     void initServer() {
+        PlayerHeadCache.resetForTesting();
+        PlayerHeadCache.setProfileFetcherForTesting(uuid -> Optional.empty());
         server = MockBukkit.mock();
         plugin = MockBukkit.load(ShopRevanced.class);
 
@@ -75,6 +78,7 @@ public abstract class BaseMockBukkitTest {
         } finally {
             // Always unmock to avoid "Already mocking" cascade in subsequent tests
             MockBukkit.unmock();
+            PlayerHeadCache.resetForTesting();
             server = null;
             plugin = null;
         }

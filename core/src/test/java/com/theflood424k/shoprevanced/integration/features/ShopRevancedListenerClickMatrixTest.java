@@ -194,7 +194,7 @@ public class ShopRevancedListenerClickMatrixTest extends BaseMockBukkitTest {
         // Operator but non-owner
         PlayerMock operator = server.addPlayer();
         operator.setOp(false);
-        operator.addAttachment(getPlugin(), "ShopRevanced.operator", true);
+        operator.addAttachment(getPlugin(), "shop.operator", true);
 
         Block chestBlock = shop.getChestLocation().getBlock();
         PlayerInteractEvent event = new PlayerInteractEvent(operator, Action.RIGHT_CLICK_BLOCK, operator.getInventory().getItemInMainHand(), chestBlock, BlockFace.NORTH, EquipmentSlot.HAND);
@@ -217,7 +217,7 @@ public class ShopRevancedListenerClickMatrixTest extends BaseMockBukkitTest {
         // Operator but non-owner
         PlayerMock operator = server.addPlayer();
         operator.setOp(false);
-        operator.addAttachment(getPlugin(), "ShopRevanced.operator", true);
+        operator.addAttachment(getPlugin(), "shop.operator", true);
 
         Block chestBlock = shop.getChestLocation().getBlock();
         PlayerInteractEvent event = new PlayerInteractEvent(operator, Action.RIGHT_CLICK_BLOCK, operator.getInventory().getItemInMainHand(), chestBlock, BlockFace.NORTH, EquipmentSlot.HAND);
@@ -295,7 +295,7 @@ public class ShopRevancedListenerClickMatrixTest extends BaseMockBukkitTest {
 
         PlayerMock operator = server.addPlayer();
         operator.setOp(false);
-        operator.addAttachment(getPlugin(), "ShopRevanced.operator", true);
+        operator.addAttachment(getPlugin(), "shop.operator", true);
 
         Block chestBlock = shop.getChestLocation().getBlock();
         PlayerInteractEvent event = new PlayerInteractEvent(operator, Action.RIGHT_CLICK_BLOCK, operator.getInventory().getItemInMainHand(), chestBlock, BlockFace.NORTH, EquipmentSlot.HAND);
@@ -424,7 +424,7 @@ public class ShopRevancedListenerClickMatrixTest extends BaseMockBukkitTest {
 
         PlayerMock operator = server.addPlayer();
         operator.setOp(false);
-        operator.addAttachment(getPlugin(), "ShopRevanced.operator", true);
+        operator.addAttachment(getPlugin(), "shop.operator", true);
 
         Block chestBlock = shop.getChestLocation().getBlock();
         PlayerInteractEvent event = new PlayerInteractEvent(operator, Action.RIGHT_CLICK_BLOCK, operator.getInventory().getItemInMainHand(), chestBlock, BlockFace.NORTH, EquipmentSlot.HAND);

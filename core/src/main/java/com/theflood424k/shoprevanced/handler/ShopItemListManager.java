@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.handler;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.util.ItemListType;
+import com.theflood424k.shoprevanced.util.SkullConfigSanitizer;
 import com.theflood424k.shoprevanced.util.UtilMethods;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
@@ -24,6 +25,7 @@ public class ShopItemListManager {
 
     private final ShopRevanced plugin;
     private final List<ItemStack> itemListItems = new ArrayList<>();
+    private volatile boolean unsafe;
 
     public ShopItemListManager(ShopRevanced plugin) {
         this.plugin = plugin;
@@ -47,6 +49,7 @@ public class ShopItemListManager {
      */
     public boolean passesItemListCheck(ItemStack is) {
         if (plugin.getItemListType() == ItemListType.NONE) return true;
+        if (unsafe) return false;
 
         for (ItemStack itemInList : itemListItems) {
             if (itemInList.isSimilar(is)) {
@@ -65,6 +68,7 @@ public class ShopItemListManager {
      * @param inventory The inventory to add items from
      */
     public void addInventoryToItemList(Inventory inventory) {
+        if (unsafe) return;
         for (ItemStack is : inventory.getContents()) {
             if (is != null && is.getType() != Material.AIR) {
                 ItemStack itemClone = is.clone();
@@ -90,6 +94,7 @@ public class ShopItemListManager {
      * @param inventory The inventory to remove items from
      */
     public void removeInventoryFromItemList(Inventory inventory) {
+        if (unsafe) return;
         Iterator<ItemStack> itemIterator = itemListItems.iterator();
         while (itemIterator.hasNext()) {
             ItemStack listItem = itemIterator.next();
@@ -111,6 +116,8 @@ public class ShopItemListManager {
      * Initializes the item list from configuration.
      */
     public void initItemList() {
+        itemListItems.clear();
+        unsafe = false;
         if (plugin.getItemListType() == ItemListType.NONE) return;
 
         try {
@@ -121,7 +128,14 @@ public class ShopItemListManager {
                 return;
             }
 
-            org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(itemListFile);
+            SkullConfigSanitizer.SanitizedYaml sanitized = SkullConfigSanitizer.load(itemListFile);
+            if (!sanitized.loadSucceeded() || !sanitized.strippedHeadOwners().isEmpty()) {
+                unsafe = true;
+                itemListItems.clear();
+                plugin.getLogger().severe("Item list contains unresolved player heads; item checks are disabled and the file will not be rewritten.");
+                return;
+            }
+            org.bukkit.configuration.file.YamlConfiguration config = sanitized.config();
             for (String key : config.getKeys(false)) {
                 ItemStack is = config.getItemStack(key);
                 if (is != null) {
@@ -129,8 +143,10 @@ public class ShopItemListManager {
                     itemListItems.add(is);
                 }
             }
-        } catch (IOException e) {
-            e.printStackTrace();
+        } catch (IOException | RuntimeException e) {
+            unsafe = true;
+            itemListItems.clear();
+            plugin.getLogger().severe("Item list could not be loaded safely; item checks are disabled and the file will not be rewritten: " + e.getMessage());
         }
     }
 
@@ -138,7 +154,7 @@ public class ShopItemListManager {
      * Saves the item list to configuration.
      */
     public void saveItemList() {
-        if (plugin.getItemListType() == ItemListType.NONE) return;
+        if (plugin.getItemListType() == ItemListType.NONE || unsafe) return;
 
         try {
             File itemListFile = new File(plugin.getDataFolder() + "/itemList.yml");
@@ -150,7 +166,7 @@ public class ShopItemListManager {
                 itemListFile.createNewFile();
             }
 
-            org.bukkit.configuration.file.YamlConfiguration config = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(itemListFile);
+            org.bukkit.configuration.file.YamlConfiguration config = SkullConfigSanitizer.load(itemListFile).config();
             for (int i = 0; i < itemListItems.size(); i++) {
                 ItemStack is = itemListItems.get(i);
                 if (is != null) {
