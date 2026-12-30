@@ -1374,15 +1374,6 @@ public class ShopRevanced extends JavaPlugin {
     }
 
     /**
-     * Returns the percentage of each transaction collected as server tax.
-     *
-     * @return the transaction tax percentage (0-100)
-     */
-    public double getTaxPercent(){
-        return taxPercent;
-    }
-
-    /**
      * Returns the VaultUnlocked economy provider, attempting to hook it on first call via
      * {@code setupEconomy()}.
      *

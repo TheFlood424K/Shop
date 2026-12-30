@@ -846,11 +846,6 @@ public class ConfigManager {
         return allowPartialSales;
     }
 
-    /** Percentage of each transaction kept as server tax ({@code taxPercent}). @return the rate from 0 to 100 */
-    public double getTaxPercent() {
-        return taxPercent;
-    }
-
     /** Whether owners are notified of sales made while they are offline; auto-disabled when database logging is set to {@code OFF} ({@code offlinePurchaseNotifications.enabled}). @return the effective value */
     public boolean offlinePurchaseNotificationsEnabled() {
         return offlinePurchaseNotificationsEnabled;

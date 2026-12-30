@@ -727,12 +727,6 @@ public class LogHandler {
             } catch (SQLException e){
                 plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to get offline transactions.", e);
                 offlineTransactions.setIsCalculating(false);
-            } catch (IOException e) {
-                plugin.getLogger().log(Level.WARNING,"IOException occurred while trying to get offline transactions. Unable to parse itemstack from base64!", e);
-                offlineTransactions.setIsCalculating(false);
-            } catch (ClassNotFoundException e) {
-                plugin.getLogger().log(Level.WARNING,"ClassNotFoundException occurred while trying to get offline transactions. Unable to parse itemstack from base64!", e);
-                offlineTransactions.setIsCalculating(false);
             }
         });
     }
