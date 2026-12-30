@@ -25,6 +25,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.logging.Level;
 
 //author: Benz56
 //https://github.com/Benz56/Async-Update-Checker/blob/master/UpdateChecker.java
@@ -71,7 +72,7 @@ public class UpdateChecker {
                         tagName = fetchLatestReleaseTag();
                     } catch (final IOException e) {
                         Bukkit.getServer().getConsoleSender().sendMessage(LegacyComponentSerializer.legacy('&').deserialize(ERR_MSG));
-                        plugin.getLogger().warning("Shop update checker could not query GitHub releases: " + e.getMessage());
+                        plugin.getLogger().log(Level.WARNING, "Shop update checker could not query GitHub releases", e);
                         cancelTask();
                         return;
                     }

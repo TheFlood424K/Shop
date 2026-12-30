@@ -4,6 +4,8 @@ import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.util.TransactionError;
 import org.bukkit.configuration.file.YamlConfiguration;
 
+import java.util.logging.Logger;
+
 /**
  * Debug-distribution implementation of {@link DebugSettings}.
  *
@@ -23,6 +25,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
     private final boolean transactionDebugLogs;
     private final int shopCreateCooldown;
     private final boolean forceResaveAll;
+    private final Logger logger;
 
     /**
      * Creates debug settings from the running plugin's loaded configuration.
@@ -30,15 +33,16 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
      * @param plugin the running plugin instance
      */
     public ShopDebugSettings(ShopRevanced plugin) {
-        this(plugin.getConfigManager().getConfig());
+        this(plugin.getConfigManager().getConfig(), plugin.getLogger());
     }
 
-    private ShopDebugSettings(YamlConfiguration config) {
+    private ShopDebugSettings(YamlConfiguration config, Logger logger) {
         this.allowUseOwnShop = config.getBoolean("debug.allowUseOwnShop", false);
         this.transactionDebugLogs = config.getBoolean("debug.transactionDebugLogs", false);
         int cooldown = config.getInt("debug.shopCreateCooldown", DEFAULT_SHOP_CREATE_COOLDOWN);
         this.shopCreateCooldown = Math.max(0, cooldown);
         this.forceResaveAll = config.getBoolean("debug.forceResaveAll", false);
+        this.logger = logger;
     }
 
     /**
@@ -48,7 +52,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
      * @return settings reflecting the given configuration
      */
     static ShopDebugSettings fromConfig(YamlConfiguration config) {
-        return new ShopDebugSettings(config);
+        return new ShopDebugSettings(config, Logger.getLogger("ShopRevanced-Debug"));
     }
 
     @Override
@@ -76,13 +80,17 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         return this;
     }
 
+    Logger logger() {
+        return logger;
+    }
+
     @Override
     public void onPriceRatios(double pricePerItem, double itemsPerPrice) {
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("* pricePerItem: " + pricePerItem);
-        System.out.println("* itemsPerPrice: " + itemsPerPrice);
+        logger.info("* pricePerItem: " + pricePerItem);
+        logger.info("* itemsPerPrice: " + itemsPerPrice);
     }
 
     @Override
@@ -90,7 +98,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("*-* itemsBeingBought (pre-round): " + (maxPurchasableQuantity * itemsPerPrice));
+        logger.info("*-* itemsBeingBought (pre-round): " + (maxPurchasableQuantity * itemsPerPrice));
     }
 
     @Override
@@ -100,13 +108,13 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("*-* priceBeingPaid (pre-round): " + (itemsBeingBought * pricePerItem));
-        System.out.println("* buyerMaxQtyPurchase: " + (buyerAvailableFunds / pricePerItem) / itemsPerPrice);
-        System.out.println("* sellerInventoryQuantity: " + sellerInventoryQuantity);
-        System.out.println("* sellerMaxQtySale: " + sellerInventoryQuantity / itemsPerPrice);
-        System.out.println("* maxPurchasableQuantity: " + maxPurchasableQuantity);
-        System.out.println("* itemsBeingBought: " + itemsBeingBought);
-        System.out.println("* priceBeingPaid: " + priceBeingPaid);
+        logger.info("*-* priceBeingPaid (pre-round): " + (itemsBeingBought * pricePerItem));
+        logger.info("* buyerMaxQtyPurchase: " + (buyerAvailableFunds / pricePerItem) / itemsPerPrice);
+        logger.info("* sellerInventoryQuantity: " + sellerInventoryQuantity);
+        logger.info("* sellerMaxQtySale: " + sellerInventoryQuantity / itemsPerPrice);
+        logger.info("* maxPurchasableQuantity: " + maxPurchasableQuantity);
+        logger.info("* itemsBeingBought: " + itemsBeingBought);
+        logger.info("* priceBeingPaid: " + priceBeingPaid);
     }
 
     @Override
@@ -115,10 +123,10 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("*** roundedQuantity: " + roundedQuantity);
-        System.out.println("*** quantityPerOriginalAmount: " + quantityPerOriginalAmount);
-        System.out.println("*** itemsBeingBought: " + itemsBeingBought);
-        System.out.println("*** priceBeingPaid: " + priceBeingPaid);
+        logger.info("*** roundedQuantity: " + roundedQuantity);
+        logger.info("*** quantityPerOriginalAmount: " + quantityPerOriginalAmount);
+        logger.info("*** itemsBeingBought: " + itemsBeingBought);
+        logger.info("*** priceBeingPaid: " + priceBeingPaid);
     }
 
     @Override
@@ -126,7 +134,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("itemsBeingBought > maxPurchaseAmount: " + itemsBeingBought + " > " + maxPurchaseAmount);
+        logger.info("itemsBeingBought > maxPurchaseAmount: " + itemsBeingBought + " > " + maxPurchaseAmount);
     }
 
     @Override
@@ -135,10 +143,10 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("-* amountBeingSold: " + amountBeingSold);
-        System.out.println("-* price: " + price);
-        System.out.println("-* originalAmountBeingSold: " + originalAmountBeingSold);
-        System.out.println("-* originalPrice: " + originalPrice);
+        logger.info("-* amountBeingSold: " + amountBeingSold);
+        logger.info("-* price: " + price);
+        logger.info("-* originalAmountBeingSold: " + originalAmountBeingSold);
+        logger.info("-* originalPrice: " + originalPrice);
     }
 
     @Override
@@ -146,7 +154,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("!!! CANCELLED because of plugin hooking into ShopRevanced!");
+        logger.info("!!! CANCELLED because of plugin hooking into ShopRevanced!");
     }
 
     @Override
@@ -154,7 +162,7 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("Transaction Verified Successfully!");
+        logger.info("Transaction Verified Successfully!");
     }
 
     @Override
@@ -162,6 +170,6 @@ public final class ShopDebugSettings implements DebugSettings, TransactionDiagno
         if (!transactionDebugLogs) {
             return;
         }
-        System.out.println("TX setError: TransactionError." + error.toString().toUpperCase());
+        logger.info("TX setError: TransactionError." + error.toString().toUpperCase());
     }
 }

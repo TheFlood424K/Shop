@@ -15,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.World;
 
 import java.util.*;
+import java.util.logging.Level;
 import java.util.stream.Collectors;
 
 /**
@@ -91,7 +92,7 @@ public class ShopDisplayManager {
 
             } catch (Exception e) {
                 plugin.getLogger().warning("Error processing ShopRevanced displays for player " + player.getName());
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING, "Error processing ShopRevanced displays for player " + player.getName(), e);
             } finally {
                 playersProcessingShopDisplays.remove(player.getUniqueId());
             }

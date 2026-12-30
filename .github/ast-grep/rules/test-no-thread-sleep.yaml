@@ -1,0 +1,15 @@
+# Guard test code: Thread.sleep() blocks the thread it runs on. On a Folia
+# server it can stall an entire region thread; in tests it makes suites slow
+# and flaky. Use scheduler-based delays or Awaitility instead.
+# Scoped to test code (core/src/test/java/**); the rule itself matches any
+# Thread.sleep() call so CI scan paths enforce the test-code scope.
+id: test-no-thread-sleep
+language: java
+severity: error
+message: "Do not use Thread.sleep() in test code; use the scheduler or Awaitility instead."
+# Fully-qualified java.lang.Thread.sleep() slips through; that mirrors the
+# import rules' known limitation and is acceptable here.
+rule:
+  kind: method_invocation
+  pattern: |
+    Thread.sleep($$$)

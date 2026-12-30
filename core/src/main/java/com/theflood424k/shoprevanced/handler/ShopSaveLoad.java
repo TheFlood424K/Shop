@@ -362,8 +362,7 @@ public class ShopSaveLoad {
                 } catch (Exception e) {
                     allShopFilesLoaded = false;
                     filesWithLoadFailures.add(file.getName());
-                    ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage());
-                    e.printStackTrace();
+                    ShopRevanced.getPlugin().getLogger().log(Level.SEVERE, "Error while loading ShopRevanced from player file (" + file.getName() + "), please report this error to the ShopRevanced developers: " + e.getMessage(), e);
                 }
             }
             if (convertLegacySaves && allShopFilesLoaded) {

@@ -2,6 +2,7 @@ package com.theflood424k.shoprevanced.integration.features;
 
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import com.theflood424k.shoprevanced.util.CurrencyType;
 import com.theflood424k.shoprevanced.util.EconomyUtils;
 
@@ -28,7 +29,7 @@ public class CreationDestructionCostTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 28, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 28, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         // Ensure player has 2 currency
         player.getInventory().addItem(new ItemStack(Material.EMERALD, 2));
@@ -49,7 +50,7 @@ public class CreationDestructionCostTest extends BaseMockBukkitTest {
         World world = server.addSimpleWorld("world");
         PlayerMock player = server.addPlayer();
 
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 30, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 30, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
         
         player.getInventory().addItem(new ItemStack(Material.EMERALD, 15));
         new PlayerSimulation(player).simulateBlockBreak(shop.getSignLocation().getBlock());
@@ -74,7 +75,7 @@ public class CreationDestructionCostTest extends BaseMockBukkitTest {
         player.giveExp(1000);
         assertEquals(1000, EconomyUtils.getFunds(player, player.getInventory()), "Player should have 1000 experience");
 
-        AbstractShop shop = ShopCreationChestTest.createShop(server, getPlugin(), player, world, 32, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(server, getPlugin(), player, world, 32, 65, 10, new ItemStack(Material.DIRT), "sell", 8, "1");
 
         assertEquals(990, EconomyUtils.getFunds(player, player.getInventory()), "Player should have 15 emeralds");
 

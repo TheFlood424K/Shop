@@ -63,24 +63,22 @@ public class LogHandler {
         try {
             Class.forName("org.h2.Driver");
         } catch (ClassNotFoundException e) {
-            e.printStackTrace();
+            plugin.getLogger().log(Level.WARNING, "Failed to load the H2 database driver class", e);
         }
 
         try {
             testDataSource();
         } catch (SQLException e){
-            e.printStackTrace();
             enabled = false;
-            plugin.getLogger().log(Level.WARNING, "Error establishing connection to defined database. Logging will not be used.");
+            plugin.getLogger().log(Level.WARNING, "Error establishing connection to defined database. Logging will not be used.", e);
             return;
         }
 
         try {
             initDb();
         } catch (SQLException e){
-            e.printStackTrace();
             enabled = false;
-            plugin.getLogger().log(Level.WARNING, "Error initializing tables in database. Logging will not be used.");
+            plugin.getLogger().log(Level.WARNING, "Error initializing tables in database. Logging will not be used.", e);
             return;
         }
 
@@ -271,8 +269,7 @@ public class LogHandler {
                 stmt.setInt(9, finalShopZ);
                 stmt.execute();
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.WARNING, "SQL error occurred while trying to log player action.");
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING, "SQL error occurred while trying to log player action.", e);
             }
         });
     }
@@ -373,8 +370,7 @@ public class LogHandler {
                 txRS.next();
                 transactionID = txRS.getInt(1);
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to log transaction/ShopRevanced action.");
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to log transaction/ShopRevanced action.", e);
             }
 
             // Log the action that occured
@@ -396,8 +392,7 @@ public class LogHandler {
                 actionStmt.setInt(10, finalShopZTx);
                 actionStmt.execute();
             } catch (SQLException e) {
-                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to log transaction/ShopRevanced action.");
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to log transaction/ShopRevanced action.", e);
             }
         });
     }
@@ -730,8 +725,7 @@ public class LogHandler {
                     offlineTransactions.setIsCalculating(false);
                 }, 0);
             } catch (SQLException e){
-                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to get offline transactions.");
-                e.printStackTrace();
+                plugin.getLogger().log(Level.WARNING,"SQL error occurred while trying to get offline transactions.", e);
                 offlineTransactions.setIsCalculating(false);
             }
         });
@@ -866,8 +860,7 @@ public class LogHandler {
 //            setup = new String(in.readAllBytes()); // Java 9+ way
             setup = new BufferedReader(new InputStreamReader(in)).lines().collect(Collectors.joining("\n")); // Legacy way
         } catch (IOException e) {
-            e.printStackTrace();
-            plugin.getLogger().log(Level.WARNING,"Could not read db setup file.");
+            plugin.getLogger().log(Level.WARNING,"Could not read db setup file.", e);
             return;
         }
         // Mariadb can only handle a single query per statement. We need to split at ;.

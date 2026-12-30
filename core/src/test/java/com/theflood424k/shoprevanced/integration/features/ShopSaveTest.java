@@ -3,6 +3,7 @@ package com.theflood424k.shoprevanced.integration.features;
 import com.theflood424k.shoprevanced.ShopRevanced;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
+import com.theflood424k.shoprevanced.testsupport.ShopCreationFlowTestUtil;
 import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.bukkit.Location;
@@ -40,7 +41,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
 
         // Arrange: create an initialized ShopRevanced for the player
         ItemStack item = new ItemStack(Material.DIRT);
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server,
                 plugin,
                 player,
@@ -81,7 +82,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create one ShopRevanced so saveShops attempts to write
-        ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 40, 65, 40), new ItemStack(Material.DIRT), "sell", 1, "1");
+        ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 40, 65, 40), new ItemStack(Material.DIRT), "sell", 1, "1");
 
         // Overwrite target with sentinel original content to verify preservation on failure
         File dataDir = new File(plugin.getDataFolder(), "Data");
@@ -115,7 +116,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create one ShopRevanced so saveShops attempts to write
-        ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 41, 65, 41), new ItemStack(Material.DIRT), "sell", 1, "1");
+        ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 41, 65, 41), new ItemStack(Material.DIRT), "sell", 1, "1");
 
         // Overwrite target with sentinel original content to verify preservation on failure
         File dataDir = new File(plugin.getDataFolder(), "Data");
@@ -149,7 +150,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Arrange: create a ShopRevanced so saveShops will attempt to write
-        ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 42, 65, 42), new ItemStack(Material.DIRT), "sell", 1, "1");
+        ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 42, 65, 42), new ItemStack(Material.DIRT), "sell", 1, "1");
 
         // Pre-compute target and backup paths
         File dataDir = new File(plugin.getDataFolder(), "Data");
@@ -215,17 +216,17 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player2 = server.addPlayer();
 
         // Arrange: create two initialized shops for the player
-        AbstractShop shop1 = ShopCreationChestTest.createShop(
+        AbstractShop shop1 = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 20, 65, 20), new ItemStack(Material.DIRT), "sell", 4, "2"
         );
         // Create a ShopRevanced for the second player to make sure they are saved seperately
-        AbstractShop player2Shop = ShopCreationChestTest.createShop(
+        AbstractShop player2Shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player2, world,
                 new Location(world, 19, 65, 19), new ItemStack(Material.OAK_LOG), "sell", 4, "1"
         );
 
-        AbstractShop shop2 = ShopCreationChestTest.createShop(
+        AbstractShop shop2 = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 21, 65, 21), new ItemStack(Material.STONE), "sell", 8, "3"
         );
@@ -290,7 +291,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Create one ShopRevanced
-        AbstractShop shop = ShopCreationChestTest.createShop(
+        AbstractShop shop = ShopCreationFlowTestUtil.createShop(
                 server, plugin, player, world,
                 new Location(world, 30, 65, 30), new ItemStack(Material.DIRT), "sell", 1, "1"
         );
@@ -355,7 +356,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Arrange: create a ShopRevanced so saveShops writes a YAML
-        ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 10, 65, 10), new ItemStack(Material.DIRT), "sell", 1, "5");
+        ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 10, 65, 10), new ItemStack(Material.DIRT), "sell", 1, "5");
 
         // Pre-create an existing file to force backup path
         File dataDir = new File(plugin.getDataFolder(), "Data");
@@ -400,7 +401,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         PlayerMock player = server.addPlayer();
 
         // Arrange: create a ShopRevanced so saveShops will attempt to write
-        ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 12, 65, 12), new ItemStack(Material.DIRT), "sell", 1, "5");
+        ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 12, 65, 12), new ItemStack(Material.DIRT), "sell", 1, "5");
 
         // Pre-create original target file with sentinel content
         File dataDir = new File(plugin.getDataFolder(), "Data");
@@ -430,7 +431,7 @@ public class ShopSaveTest extends BaseMockBukkitTest {
         })) {
             // int saved = plugin.getShopRevancedHandler().saveShops(player.getUniqueId(), true);
             // assertEquals(-1, saved);
-            ShopCreationChestTest.createShop(server, plugin, player, world, new Location(world, 10, 65, 12), new ItemStack(Material.COBBLESTONE), "sell", 64, "2");
+            ShopCreationFlowTestUtil.createShop(server, plugin, player, world, new Location(world, 10, 65, 12), new ItemStack(Material.COBBLESTONE), "sell", 64, "2");
         }
 
         // Assert: target restored to original content and no lingering .bak file
