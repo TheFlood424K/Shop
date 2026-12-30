@@ -485,26 +485,26 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
+    env:
+      BUILD_RESULT: ${{ needs.build-and-test.result }}
+      ASTGREP_RESULT: ${{ needs.ast-grep.result }}
+      REAL_SERVER_RESULT: ${{ needs.real-server.result }}
+      TEST_COUNTS: ${{ needs.build-and-test.outputs.test-counts }}
+      COV_LINES: ${{ needs.build-and-test.outputs.cov-lines }}
+      COV_BRANCHES: ${{ needs.build-and-test.outputs.cov-branches }}
+      DOC_PERCENT: ${{ needs.build-and-test.outputs.doc-percent }}
+      DOC_RESULT: ${{ needs.build-and-test.outputs.doc-result }}
+      DEP_TOTAL: ${{ needs.build-and-test.outputs.dep-total }}
+      DEP_OUTDATED: ${{ needs.build-and-test.outputs.dep-outdated }}
+      DEP_SECURITY: ${{ needs.build-and-test.outputs.dep-security }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
 
       - name: Assemble CI report
         id: report
-        env:
-          BUILD_RESULT: ${{ needs.build-and-test.result }}
-          ASTGREP_RESULT: ${{ needs.ast-grep.result }}
-          REAL_SERVER_RESULT: ${{ needs.real-server.result }}
-          TEST_COUNTS: ${{ needs.build-and-test.outputs.test-counts }}
-          COV_LINES: ${{ needs.build-and-test.outputs.cov-lines }}
-          COV_BRANCHES: ${{ needs.build-and-test.outputs.cov-branches }}
-          DOC_PERCENT: ${{ needs.build-and-test.outputs.doc-percent }}
-          DOC_RESULT: ${{ needs.build-and-test.outputs.doc-result }}
-          DEP_TOTAL: ${{ needs.build-and-test.outputs.dep-total }}
-          DEP_OUTDATED: ${{ needs.build-and-test.outputs.dep-outdated }}
-          DEP_SECURITY: ${{ needs.build-and-test.outputs.dep-security }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           REPORT=/tmp/ci-report.md
           BANNER=/tmp/ci-banner.md
