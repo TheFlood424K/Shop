@@ -563,7 +563,7 @@ public abstract class AbstractDisplay {
         }
     }
 
-
+    /**
      * Applies the shared baseline to every display entity: no gravity,
      * non-persistent, invulnerable, hidden by default, silent, and marked as this
      * plugin's display entity.
@@ -1580,7 +1580,7 @@ public abstract class AbstractDisplay {
                 && ShopRevanced.getPlugin().getFoliaLib().isFolia();
     }
 
-
+    /**
      * Schedules region-owned work on the Bukkit region scheduler that owns
      * {@code location}, the required context for spawning or inspecting display
      * entities and the blocks around them.
