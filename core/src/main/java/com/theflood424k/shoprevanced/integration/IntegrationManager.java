@@ -381,19 +381,26 @@ public class IntegrationManager {
      * ---------------------------------------------------------------- */
 
     private void initGeyserFloodgate() {
-        if (plugin.getServer().getPluginManager().getPlugin("Geyser-Spigot") != null
-                || plugin.getServer().getPluginManager().getPlugin("Floodgate") != null) {
-            if (geyserIntegrationEnabled) {
-                try {
-                    geyserFloodgateHook = new GeyserFloodgateHook(plugin);
-                    plugin.getServer().getPluginManager().registerEvents(geyserFloodgateHook, plugin);
-                    plugin.getLogger().notice("GeyserMC/Floodgate detected, enabling Bedrock player compatibility");
-                } catch (Exception e) {
-                    plugin.getLogger().warning("GeyserMC/Floodgate detected but could not enable compatibility: " + e.getMessage());
-                }
-            } else {
-                plugin.getLogger().notice("GeyserMC/Floodgate detected, but ShopRevanced Geyser integration is disabled via `geyser.enabled: false`");
+        var pluginManager = plugin.getServer().getPluginManager();
+        var geyserPlugin = pluginManager.getPlugin("Geyser-Spigot");
+        var floodgatePlugin = pluginManager.getPlugin("Floodgate");
+        if (geyserPlugin == null && floodgatePlugin == null) {
+            return;
+        }
+        if (!GeyserFloodgateHook.isApiAvailable()) {
+            plugin.getLogger().notice("GeyserMC/Floodgate plugin detected but Geyser/Floodgate API classes are unavailable; Bedrock player compatibility is disabled.");
+            return;
+        }
+        if (geyserIntegrationEnabled) {
+            try {
+                geyserFloodgateHook = new GeyserFloodgateHook(plugin);
+                pluginManager.registerEvents(geyserFloodgateHook, plugin);
+                plugin.getLogger().notice("GeyserMC/Floodgate detected, enabling Bedrock player compatibility");
+            } catch (Exception e) {
+                plugin.getLogger().warning("GeyserMC/Floodgate detected but could not enable compatibility: " + e.getMessage());
             }
+        } else {
+            plugin.getLogger().notice("GeyserMC/Floodgate detected, but ShopRevanced Geyser integration is disabled via `geyser.enabled: false`");
         }
     }
 
