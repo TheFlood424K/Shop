@@ -234,4 +234,3 @@ class InventoryUtilsTest extends BaseMockBukkitTest {
                 "name under ITEM_NAME vs CUSTOM_NAME with the same visible text should match");
     }
 }
-

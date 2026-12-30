@@ -908,8 +908,8 @@ public class ShopRevancedMessage {
             while (typeIterator.hasNext()) {
                 ShopType type = typeIterator.next();
                 if (
-                    !player.hasPermission("shop.operator") 
-                    && !player.hasPermission("shop.create." + type.toString()) 
+                    !player.hasPermission("shop.operator")
+                    && !player.hasPermission("shop.create." + type.toString())
                     && !player.hasPermission("shop.create")) {
                     typeIterator.remove();
                 }
