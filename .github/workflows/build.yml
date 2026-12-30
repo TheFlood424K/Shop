@@ -128,7 +128,9 @@ jobs:
 
       - name: Build and Test
         id: build
-        run: mvn -B -U -T 1C -Drevision=${{ env.VERSION }} clean package -Dmaven.repo.local=$HOME/.m2/repository
+        # Custom distribution output directories share the repository target directory.
+        # Run the reactor serially so one module's clean phase cannot delete another module's output.
+        run: mvn -B -U -Drevision=${{ env.VERSION }} clean package -Dmaven.repo.local=$HOME/.m2/repository
 
       - name: Save Maven repository cache
         if: always() && steps.restore-maven-cache.outputs.cache-hit != 'true'
