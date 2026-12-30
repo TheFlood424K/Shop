@@ -47,7 +47,13 @@ public class GriefPreventionHookListener implements Listener {
         if (player == null || claim == null) {
             return false;
         }
-        return claim.hasExplicitPermission(player, permission);
+        // GP3D's Player-variant hasExplicitPermission(Player, ...) only iterates
+        // bracket-wrapped [uuid] identifiers, so plain UUID trusts added via
+        // /claim trust are silently skipped (Bug A). Use the UUID variant, which
+        // does a direct normalized-key map lookup, and also treat the claim owner
+        // as granted so owners and explicitly-trusted players can build.
+        return player.getUniqueId().equals(claim.getOwnerID())
+            || claim.hasExplicitPermission(player.getUniqueId(), permission);
     }
 
     @EventHandler(priority = EventPriority.NORMAL, ignoreCancelled = true)
