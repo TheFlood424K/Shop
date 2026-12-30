@@ -1,6 +1,6 @@
-# Contributing to Shop v2.0
+# Contributing to ShopRevanced
 
-Thank you for contributing to Shop, the chest-based shop plugin for Minecraft Java Edition 26.2. This guide covers the Java 25 and Maven workflow used by the v2.0 codebase.
+Thank you for contributing to ShopRevanced, the chest-based shop plugin for Minecraft Java Edition 26.2. This guide covers the Java 25 and Maven workflow used by the modernized codebase.
 
 ## Support Baseline
 
@@ -65,7 +65,7 @@ java -version
 | --- | --- |
 | `pom.xml` | Parent build, dependency management, Java 25 release settings, and project revision |
 | `core/` | Plugin implementation, resources, hooks, listeners, and tests |
-| `dist/` | Distribution assembly for `Shop-{version}.jar` |
+| `dist/` | Distribution assembly for `ShopRevanced-{version}.jar` |
 | `wiki/` | User-facing documentation |
 | `.github/workflows/` | CI build, test, artifact, and release automation |
 
@@ -97,7 +97,7 @@ CI also gates Javadoc coverage: at least 60% of types, methods, and constructors
 .\mvnw.cmd clean package
 ```
 
-The installable JAR is written to `target/Shop-{version}.jar`.
+The installable JAR is written to `target/ShopRevanced-{version}.jar`.
 
 If a local Maven installation is preferred, replace `.\mvnw.cmd` with `mvn` in all commands.
 
@@ -182,7 +182,7 @@ Shop uses [semantic versioning](https://semver.org/) and release tags of the for
 - **MINOR:** backwards-compatible features
 - **PATCH:** backwards-compatible bug fixes
 
-**v2.0** is the breaking modernization overhaul for PaperMC 26.2, Java 25, Folia, and the refreshed integrations.
+**ShopRevanced** is the breaking modernization overhaul for PaperMC 26.2, Java 25, Folia, and the refreshed integrations.
 
 The root `pom.xml` `<revision>` property controls the generated artifact version. When preparing a release:
 
@@ -247,4 +247,4 @@ Open an issue in [TheFlood424K/Shop](https://github.com/TheFlood424K/Shop/issues
 
 For issues that also affect the original upstream plugin, the maintainers may coordinate with [snowgears/Shop](https://github.com/snowgears/Shop/issues).
 
-Thank you for helping make Shop v2.0 stable, modern, and useful on PaperMC, DivineMC, Folia, and GeyserMC/Floodgate deployments.
+Thank you for helping make ShopRevanced stable, modern, and useful on PaperMC, DivineMC, Folia, and GeyserMC/Floodgate deployments.

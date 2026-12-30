@@ -1,10 +1,10 @@
-# Language Configuration Files — Shop v2.0
+# Language Configuration Files — ShopRevanced
 
-Shop's text system lets server administrators localize messages, sign formats, item descriptions, and floating shop labels. In v2.0, formatted text is rendered through Kyori Adventure Components while preserving legacy `&` formatting for existing configurations.
+ShopRevanced's text system lets server administrators localize messages, sign formats, item descriptions, and floating shop labels. In 1.12.0, formatted text is rendered through Kyori Adventure Components while preserving legacy `&` formatting for existing configurations.
 
 ## Configuration Files
 
-Shop uses three language files in its data folder:
+ShopRevanced uses three language files in its data folder:
 
 1. **`chatConfig.yml`** — transaction results, errors, commands, hover text, and shop interaction messages
 2. **`signConfig.yml`** — creation keywords, sign layouts, stock colors, and shop text
@@ -12,15 +12,15 @@ Shop uses three language files in its data folder:
 
 These files are separate from the main `config.yml`, which controls plugin behavior.
 
-## Text Formatting in v2.0
+## Text Formatting in 1.12.0
 
-Shop supports the following styles:
+ShopRevanced supports the following styles:
 
 - **Legacy color and formatting codes** such as `&a`, `&l`, and `&r`
 - **Legacy hexadecimal colors** such as `#FF00FF`
 - **MiniMessage tags** such as `<red>`, `<bold>`, and `<#FF0000>`
 
-Shop detects a string that contains MiniMessage-style tags and parses it as MiniMessage. Strings without those tags use the legacy code parser. Use one formatting style consistently within a message; do not mix `&` codes and MiniMessage tags in the same string.
+ShopRevanced detects a string that contains MiniMessage-style tags and parses it as MiniMessage. Strings without those tags use the legacy code parser. Use one formatting style consistently within a message; do not mix `&` codes and MiniMessage tags in the same string.
 
 ### Legacy Color Codes
 
@@ -68,7 +68,7 @@ message: '#FF00FFA legendary item costs &e[price]'
 
 ### MiniMessage
 
-Adventure's MiniMessage format is supported in v2.0:
+Adventure's MiniMessage format is supported in 1.12.0:
 
 ```yaml
 message: '<red>Purchase complete!</red> <gray>You paid <yellow>[price]</yellow></gray>'
@@ -82,7 +82,7 @@ message: '<italic>Click the shop sign to buy.</italic>'
 message: '<dark_gray>Shop: <white>[item]</white>'
 ```
 
-MiniMessage supports Adventure's standard color, decoration, hover, and click tags. Shop's own interactive placeholders, such as `[location]` and `[item]`, provide the built-in click or hover behavior described below.
+MiniMessage supports Adventure's standard color, decoration, hover, and click tags. ShopRevanced's own interactive placeholders, such as `[location]` and `[item]`, provide the built-in click or hover behavior described below.
 
 ### Formatting Persistence and Reset
 
@@ -104,7 +104,7 @@ message: '<bold><red>Warning</red></bold> Normal text'
 
 ## Placeholders
 
-Placeholders use square brackets, for example `[item]` or `[price]`. Shop replaces them with live shop, transaction, player, or inventory data before sending the Adventure Component.
+Placeholders use square brackets, for example `[item]` or `[price]`. ShopRevanced replaces them with live shop, transaction, player, or inventory data before sending the Adventure Component.
 
 ### Item Placeholders
 
@@ -179,7 +179,7 @@ Placeholders are case-insensitive, but the canonical spelling shown above is rec
 
 ## Message Organization
 
-Messages use structured keys so Shop can select the correct text for each shop type and context:
+Messages use structured keys so ShopRevanced can select the correct text for each shop type and context:
 
 - **Transaction messages:** `{shopType}_{recipient}`, such as `SELL_user`
 - **Error messages:** `{shopType}_{errorType}`, such as `SELL_shopNoStock`
@@ -234,11 +234,11 @@ Controls floating labels displayed above shop containers.
 ### Key sections
 
 - `display_tag_text:` — normal labels for buy, sell, barter, combo, and gamble shops
-- `targetMaxLength` — target width used when Shop splits a long label
+- `targetMaxLength` — target width used when ShopRevanced splits a long label
 
 The legacy `[lshift]` and `[rshift]` markers can still be used to position side-by-side content.
 
-## Adventure Components in v2.0
+## Adventure Components
 
 - Chat output is represented internally as an Adventure `Component`.
 - Legacy `&` and hex colors remain supported for existing configurations.

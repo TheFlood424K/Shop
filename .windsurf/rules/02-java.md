@@ -1,5 +1,5 @@
 ---
-description: Shop-specific Java production and test guidance
+description: ShopRevanced-specific Java production and test guidance
 trigger: glob
 globs: core/src/**/*.java
 ---

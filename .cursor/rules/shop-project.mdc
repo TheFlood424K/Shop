@@ -1,9 +1,9 @@
 ---
-description: Shop project guidance from the canonical repository instructions
+description: ShopRevanced project guidance from the canonical repository instructions
 alwaysApply: true
 ---
 
-# Shop Project Guidance
+# ShopRevanced Project Guidance
 
 - Read and follow `.github/copilot-instructions.md` for project-wide requirements.
 - Read matching files under `.github/instructions/` before editing scoped paths.

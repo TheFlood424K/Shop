@@ -3,7 +3,7 @@ package com.theflood424k.shoprevanced.debug;
 /**
  * Production defaults for {@link DebugSettings}: all developer debug tools are disabled.
  *
- * <p>The Shop-Debug distribution replaces this instance through
+ * <p>The ShopRevanced-Debug distribution replaces this instance through
  * {@link DebugBridge#initialize}; the production jar only ever sees these defaults.</p>
  */
 public final class ProductionDebugSettings implements DebugSettings {

@@ -12,7 +12,7 @@
 #
 # Dist-jar prerequisite: the glob points at the shaded Folia distribution jar produced by
 # `mvn -pl dist-folia -am package` (shop-dist-folia redirects its build directory to
-# <root>/target/dist-folia and names the jar Shop-<version>-Folia.jar).
+# <root>/target/dist-folia and names the jar ShopRevanced-<version>-Folia.jar).
 #
 # Verified CLI facts relied on (mcstage 0.56.0; see folia-stress.yml for the full list):
 # - JUnit XML is requested with `--format junit -o <path>` (there is no --junit flag on `test`);
@@ -31,7 +31,7 @@ platforms: [folia]
 versions: ["26.3"]
 memory: 2G
 plugins:
-  - ../target/dist-folia/Shop-*-Folia.jar
+  - ../target/dist-folia/ShopRevanced-*-Folia.jar
 forbid:
   - "Could not load 'plugins"
   - re:Fatal exception ticking region

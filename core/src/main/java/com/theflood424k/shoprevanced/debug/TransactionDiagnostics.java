@@ -5,7 +5,7 @@ import com.theflood424k.shoprevanced.util.TransactionError;
 /**
  * Diagnostic events emitted while a transaction is negotiated and verified.
  *
- * <p>Core code only forwards raw values; all formatting lives in the Shop-Debug
+ * <p>Core code only forwards raw values; all formatting lives in the ShopRevanced-Debug
  * distribution. Every method is a no-op by default so production builds (which ship
  * no debug tooling at all) can share the single empty {@link #NOOP} sink.</p>
  */
