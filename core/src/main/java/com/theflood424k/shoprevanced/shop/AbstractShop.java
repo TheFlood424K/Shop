@@ -51,6 +51,7 @@ public abstract class AbstractShop {
     protected AbstractDisplay display;
     protected double price;
     protected int amount;
+    protected boolean autoPricingEnabled = false;
     protected boolean isAdmin;
     protected ShopType type;
     protected String[] signLines;
@@ -566,6 +567,24 @@ public abstract class AbstractShop {
     }
 
     /**
+     * Returns whether auto-pricing is enabled for this shop.
+     *
+     * @return true if auto-pricing is active for this shop
+     */
+    public boolean isAutoPricingEnabled() {
+        return autoPricingEnabled;
+    }
+
+    /**
+     * Sets whether auto-pricing is enabled for this shop (per-item opt-out).
+     *
+     * @param enabled true to allow auto-pricing adjustments on this shop
+     */
+    public void setAutoPricingEnabled(boolean enabled) {
+        this.autoPricingEnabled = enabled;
+    }
+
+    /**
      * Gets the ShopRevanced type.
      *
      * @return the ShopRevanced type
@@ -691,11 +710,15 @@ public abstract class AbstractShop {
 
     /**
      * Sets the price.
+     * <p>
+     * The price change is reflected on the sign and GUI icon via the shop's
+     * owning region thread (Folia-safe).
      *
      * @param price the price to set
      */
     public void setPrice(double price){
         this.price = price;
+        this.updateSign(true);
     }
 
     /**
