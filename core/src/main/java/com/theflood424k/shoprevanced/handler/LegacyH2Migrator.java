@@ -33,6 +33,8 @@ final class LegacyH2Migrator {
 
     private static final int UNSUPPORTED_FILE_VERSION = 90048;
     private static final String LEGACY_DRIVER_RESOURCE = "/com/theflood424k/shoprevanced/handler/legacy-h2.jar";
+    private static final String LEGACY_DRIVER_21214_RESOURCE = "/com/theflood424k/shoprevanced/handler/legacy-h2-21214.jar";
+    private static final String LEGACY_DRIVER_21214_CLASS = "org.h2.Driver";
     private static final DateTimeFormatter BACKUP_TIMESTAMP = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
     private final Logger logger;
@@ -174,10 +176,33 @@ final class LegacyH2Migrator {
 
     private void exportLegacyDatabase(Path databasePath, Properties credentials,
                                       Path temporaryDirectory, Path script) throws SQLException, IOException {
-        Path driverJar = temporaryDirectory.resolve("legacy-h2.jar");
-        try (InputStream resource = LegacyH2Migrator.class.getResourceAsStream(LEGACY_DRIVER_RESOURCE)) {
+        // Try each available legacy export driver in order. H2 2.1.214 (v1.10.1's version)
+        // can open format-2 files written by the 2.1.x line that the bundled 2.5.252 driver
+        // rejects with 90048. H2 1.4.200 handles format-1 legacy files. The first driver
+        // that successfully exports wins; the SQL script is then imported by the current driver.
+        List<String> driverResources = List.of(LEGACY_DRIVER_21214_RESOURCE, LEGACY_DRIVER_RESOURCE);
+        SQLException lastException = null;
+        for (String resource : driverResources) {
+            try {
+                exportWithDriver(resource, databasePath, credentials, temporaryDirectory, script);
+                return; // export succeeded
+            } catch (SQLException exception) {
+                lastException = exception;
+                logger.fine(() -> "Legacy H2 export driver " + resource + " failed: " + exception.getMessage());
+            }
+        }
+        throw lastException != null
+                ? new SQLException("No available legacy H2 driver could export the database.", lastException)
+                : new SQLException("No legacy H2 export driver is available.");
+    }
+
+    private void exportWithDriver(String driverResource, Path databasePath, Properties credentials,
+                                  Path temporaryDirectory, Path script) throws SQLException, IOException {
+        Path driverJar = temporaryDirectory.resolve(driverResource.replace('/', '-'));
+        try (InputStream resource = LegacyH2Migrator.class.getResourceAsStream(driverResource)) {
             if (resource == null) {
-                throw new IOException("The bundled legacy H2 migration driver is missing. Reinstall the complete Shop JAR.");
+                throw new IOException("The bundled legacy H2 migration driver is missing: " + driverResource
+                        + ". Reinstall the complete Shop JAR.");
             }
             Files.copy(resource, driverJar);
         }
@@ -187,7 +212,7 @@ final class LegacyH2Migrator {
         try (URLClassLoader loader = new URLClassLoader(classpath, ClassLoader.getPlatformClassLoader())) {
             Driver legacyDriver;
             try {
-                legacyDriverClass = Class.forName("org.h2.Driver", true, loader);
+                legacyDriverClass = Class.forName(LEGACY_DRIVER_21214_CLASS, true, loader);
                 legacyDriver = (Driver) legacyDriverClass.getMethod("load").invoke(null);
             } catch (ReflectiveOperationException | ClassCastException exception) {
                 throw new SQLException("Could not initialize the isolated legacy H2 driver.", exception);
