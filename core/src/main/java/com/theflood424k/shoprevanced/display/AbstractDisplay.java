@@ -252,7 +252,7 @@ public abstract class AbstractDisplay {
         try {
             specs = createMainEntitySpecs(shop, generation.displayType);
         } catch (RuntimeException exception) {
-            ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] buildSharedGeneration shop=" + shopSignLocation
+            ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] buildSharedGeneration shop=" + shopSignLocation
                 + " result=specs_preparation_exception " + exception.getMessage());
             generation.complete = true;
             generation.failed = true;
@@ -437,7 +437,7 @@ public abstract class AbstractDisplay {
                 + " kind=" + spec.kind + " result=spawned entity=" + (entity == null ? "null" : entity.getType() + "#" + entity.getEntityId()));
             return entity;
         } catch (RuntimeException exception) {
-            ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] spawnMainEntity shop=" + shopSignLocation
+            ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] spawnMainEntity shop=" + shopSignLocation
                 + " kind=" + spec.kind + " result=spawn_exception " + exception.getMessage());
             return null;
         }
@@ -576,7 +576,7 @@ public abstract class AbstractDisplay {
                     ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] revealSharedEntity shop=" + shopSignLocation
                         + " player=" + player.getName() + " entity=" + entity.getType() + "#" + entity.getEntityId() + " result=showEntity_called");
                 } catch (RuntimeException exception) {
-                    ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] revealSharedEntity shop=" + shopSignLocation
+                    ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] revealSharedEntity shop=" + shopSignLocation
                         + " player=" + player.getName() + " result=reveal_exception " + exception.getMessage());
                 }
             }, null);
@@ -636,7 +636,7 @@ public abstract class AbstractDisplay {
                         + " entity=" + entity.getType() + "#" + entity.getEntityId());
                     entity.remove();
                 } catch (RuntimeException exception) {
-                    ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] removeEntity shop=" + shopSignLocation
+                    ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] removeEntity shop=" + shopSignLocation
                         + " entity=" + entity.getType() + "#" + entity.getEntityId() + " result=remove_exception " + exception.getMessage());
                 }
             }, null);
@@ -1314,7 +1314,7 @@ public abstract class AbstractDisplay {
             ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] executeAtLocation shop=" + shopSignLocation + " result=scheduled");
             return true;
         } catch (RuntimeException exception) {
-            ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] executeAtLocation shop=" + shopSignLocation + " result=schedule_exception " + exception.getMessage());
+            ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] executeAtLocation shop=" + shopSignLocation + " result=schedule_exception " + exception.getMessage());
             return false;
         }
     }
@@ -1335,7 +1335,7 @@ public abstract class AbstractDisplay {
                 task.run();
             }
         } catch (RuntimeException exception) {
-            ShopRevanced.getPlugin().getLogger().warning("[ShopDisplayDebug] executeOnEntity shop=" + shopSignLocation
+            ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] executeOnEntity shop=" + shopSignLocation
                 + " entity=" + entity.getType() + "#" + entity.getEntityId() + " result=schedule_exception " + exception.getMessage());
         }
     }
