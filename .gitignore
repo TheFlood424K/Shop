@@ -21,3 +21,4 @@ summary.md
 /.github/modernize
 job_logs.txt
 /.worktrees/
+dep_updates.txt
