@@ -1,4 +1,4 @@
-# Shop Folia 26.2 stress tier for the mcstage CLI (mcstage 0.56.0).
+# Shop Folia 26.3 stress tier for the mcstage CLI (mcstage 0.56.0).
 #
 # Run via: mvn -pl core -am -Pstress integration-test
 # (exec:exec, working directory = core module dir, so the plugin glob below resolves;
@@ -12,8 +12,8 @@
 #   Path.of on the directory part), hence the exec working directory is the core module dir and
 #   the glob is ../target/dist-folia/Shop-*-Folia.jar (dist-folia redirects its build directory
 #   to ../target/dist-folia and names the jar Shop-${version}-Folia).
-# - "26.2" is a valid version family for folia (mcstage versions folia lists 26.1.2, 26.2, 26.3);
-#   mcstage resolves it to the newest published 26.2.x build, verifies digests, and caches under
+# - "26.3" is a valid version family for folia (mcstage versions folia lists 26.1.2, 26.2, 26.3);
+#   mcstage resolves it to the newest published 26.3.x build, verifies digests, and caches under
 #   its own ~/.mcstage/jars cache (the repo's shop-it servers pre-warm cache is not consulted).
 # - Exit codes: 0 = all cases passed, 1 = a server disagreed with the scenario, 2 = setup error
 #   (McstageCommand SETUP_FAILED = 2). exec:exec fails the Maven build on any non-zero exit.
@@ -26,9 +26,9 @@
 #   --check-plugins` checks this file, the java runtime, and the plugin glob without booting.
 # - Unrecognized scenario keys are validation errors (typo-safe), and `mcstage validate
 #   --check-plugins` checks this file, the java runtime, and the plugin glob without booting.
-name: Shop Folia 26.2 region stress and recovery gate
+name: Shop Folia 26.3 region stress and recovery gate
 platforms: [folia]
-versions: ["26.2"]
+versions: ["26.3"]
 memory: 2G
 crash-guard: true
 plugins:

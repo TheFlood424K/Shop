@@ -3,12 +3,17 @@ package com.theflood424k.shoprevanced.it;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import lol.simeon.testify.client.bot.MinecraftBot;
 import lol.simeon.testify.core.model.BlockFace;
 import lol.simeon.testify.core.model.BlockPosition;
 import lol.simeon.testify.core.model.Hand;
 import lol.simeon.testify.helper.api.HelperResponse;
+import lol.simeon.testify.helper.api.ItemSnapshot;
+import lol.simeon.testify.helper.api.PlayerSnapshot;
+import lol.simeon.testify.helper.session.HelperSession;
 import lol.simeon.testify.junit.BotAssertionsKt;
 import lol.simeon.testify.junit.TestifyContext;
 import lol.simeon.testify.junit.TestifyExtension;
@@ -74,6 +79,9 @@ class ShopPluginBotIT {
     private static final Duration COMMAND_DELAY = Duration.ofMillis(50);
     private static final Duration MOVEMENT_DELAY = Duration.ofMillis(500);
     private static final Duration SHOP_CREATION_DELAY = Duration.ofMillis(500);
+    private static final Duration CONNECTION_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration TRANSACTION_DELAY = Duration.ofMillis(500);
+    private static final Duration CHAT_ASSERT_TIMEOUT = Duration.ofSeconds(10);
 
     private static final int GRID_SIZE = 4;
     private static final int SHOP_SPACING = 2;
@@ -125,7 +133,7 @@ class ShopPluginBotIT {
                 String shopType = SHOP_TYPES[(gridX + gridZ) % 2];
                 String shopItem = SHOP_ITEMS[(gridX + gridZ * GRID_SIZE) % SHOP_ITEMS.length];
 
-                createShop(bot, context, shopItem, shopType, 1, 1, x, START_Y, z);
+                createShop(bot, context, shopItem, shopType, 1, 1, x, START_Y, z, "shopbot");
                 shopCount++;
             }
         }
@@ -134,7 +142,7 @@ class ShopPluginBotIT {
     }
 
     private void createShop(MinecraftBot bot, TestifyContext context, String item,
-                            String shopType, int quantity, int price, int x, int y, int z) {
+                            String shopType, int quantity, int price, int x, int y, int z, String botName) {
         int signZ = z - 1;
         int playerZ = z - 1;
 
@@ -144,7 +152,7 @@ class ShopPluginBotIT {
         bot.command("tp " + x + " " + y + " " + playerZ);
         sleep(MOVEMENT_DELAY);
 
-        bot.command("give shopbot minecraft:netherite_axe 1");
+        bot.command("give " + botName + " minecraft:netherite_axe 1");
         sleep(COMMAND_DELAY);
 
         bot.command("setblock " + x + " " + y + " " + signZ + " air");
@@ -157,7 +165,7 @@ class ShopPluginBotIT {
 
         bot.command("clear");
         sleep(COMMAND_DELAY);
-        bot.command("give shopbot minecraft:" + item + " 1");
+        bot.command("give " + botName + " minecraft:" + item + " 1");
         sleep(COMMAND_DELAY);
 
         bot.setSneaking(true);
@@ -189,5 +197,107 @@ class ShopPluginBotIT {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+    }
+
+    /**
+     * End-to-end SELL shop purchase: owner creates SELL shop, stocks chest,
+     * buyer funds emeralds, right-clicks sign, verifies chat + inventory deltas.
+     * <p>
+     * Uses two bots because shop creators cannot transact at their own shops
+     * (useOwnShop is disabled by default).
+     */
+    @Test
+    @Tag("real-server")
+    @Order(20)
+    @TestifyServer(paperVersion = "26.3")
+    void botCompletesSellShopTransaction(TestifyContext context) {
+        String ownerName = "shopowner";
+        String buyerName = "shopbuyer";
+        String item = "stone";
+        int chestX = 100;
+        int chestY = 64;
+        int chestZ = 100;
+        int signZ = chestZ - 1; // wall sign at (x, y, z-1) facing NORTH
+        int quantityPerClick = 8; // amount per transaction
+        int pricePerUnit = 4;     // 4 emeralds per 8 stone = 0.5 emerald/stone, but ITEM currency charges per stack
+
+        // === Owner bot: create SELL shop ===
+        MinecraftBot owner = context.connectBot(ownerName, "en_us");
+        context.getAssertions().shouldBeConnected(owner, CONNECTION_TIMEOUT);
+        owner.command("clear");
+        sleep(COMMAND_DELAY);
+        owner.command("tp " + chestX + " " + chestY + " " + signZ);
+        sleep(MOVEMENT_DELAY);
+
+        createShop(owner, context, item, "sell", quantityPerClick, pricePerUnit,
+                chestX, chestY, chestZ, ownerName);
+
+        // Stock the chest: openChest + placeItemInChest (initializeShop only sets ItemStack, not chest contents)
+        owner.command("give " + ownerName + " minecraft:" + item + " 64");
+        sleep(COMMAND_DELAY);
+        owner.openChest(new BlockPosition(chestX, chestY, chestZ), BlockFace.UP, Hand.MAIN_HAND);
+        sleep(COMMAND_DELAY);
+        // placeItemInChest(hotbarSlot, chestSlot) - put stone in chest slot 0
+        owner.placeItemInChest(0, 0);
+        sleep(COMMAND_DELAY);
+        owner.close(); // close inventory, chest contents persist
+
+        // === Buyer bot: fund emeralds and transact ===
+        MinecraftBot buyer = context.connectBot(buyerName, "en_us");
+        context.getAssertions().shouldBeConnected(buyer, CONNECTION_TIMEOUT);
+        buyer.command("clear");
+        sleep(COMMAND_DELAY);
+        // Give enough emeralds for multiple purchases
+        buyer.command("give " + buyerName + " minecraft:emerald 32");
+        sleep(COMMAND_DELAY);
+        buyer.command("tp " + chestX + " " + chestY + " " + signZ);
+        sleep(MOVEMENT_DELAY);
+
+        // Snapshot buyer inventory before
+        HelperSession helper = context.getHelper();
+        PlayerSnapshot buyerBefore = helper.player(buyerName);
+        Map<Integer, lol.simeon.testify.helper.api.ItemSnapshot> invBefore = buyerBefore.getInventory().getItems();
+
+        // Right-click the sign (interactBlock with MAIN_HAND) - sign is at (x, y, z-1) facing NORTH
+        // Player stands at sign position (x, y, z-1) looking at sign; right-click triggers TRANSACT
+        buyer.interactBlock(new BlockPosition(chestX, chestY, signZ), BlockFace.NORTH, Hand.MAIN_HAND);
+        sleep(TRANSACTION_DELAY);
+
+        // Assert chat message: "You bought 8 Stone(s) from shopowner for 4 Emerald."
+        // Use case-insensitive contains to avoid price/currency-name formatting brittleness
+        context.getAssertions().shouldReceiveChatContaining(buyer, "You bought", CHAT_ASSERT_TIMEOUT);
+        context.getAssertions().shouldReceiveChatContaining(buyer, item, CHAT_ASSERT_TIMEOUT);
+
+        // Snapshot buyer inventory after
+        PlayerSnapshot buyerAfter = helper.player(buyerName);
+        Map<Integer, lol.simeon.testify.helper.api.ItemSnapshot> invAfter = buyerAfter.getInventory().getItems();
+
+        // Verify inventory deltas: -price emeralds, +quantity stone
+        // Find emerald and stone counts
+        long emeraldBefore = invBefore.values().stream()
+                .filter(i -> i.getMaterial().equals("EMERALD"))
+                .mapToLong(ItemSnapshot::getAmount)
+                .sum();
+        long stoneBefore = invBefore.values().stream()
+                .filter(i -> i.getMaterial().equals("STONE"))
+                .mapToLong(ItemSnapshot::getAmount)
+                .sum();
+        long emeraldAfter = invAfter.values().stream()
+                .filter(i -> i.getMaterial().equals("EMERALD"))
+                .mapToLong(ItemSnapshot::getAmount)
+                .sum();
+        long stoneAfter = invAfter.values().stream()
+                .filter(i -> i.getMaterial().equals("STONE"))
+                .mapToLong(ItemSnapshot::getAmount)
+                .sum();
+
+        assertEquals(emeraldBefore - pricePerUnit, emeraldAfter,
+                "Buyer should lose " + pricePerUnit + " emerald(s)");
+        assertEquals(stoneBefore + quantityPerClick, stoneAfter,
+                "Buyer should gain " + quantityPerClick + " stone(s)");
+
+        // Cleanup
+        owner.close();
+        buyer.close();
     }
 }

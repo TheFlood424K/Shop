@@ -62,8 +62,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * with {@code -Dshop.it.divinemc.jar=<path>} (Failsafe CWD is the {@code core} module
  * directory; relative values resolve against it, absolute values are used as-is). A stamp
  * file in the persistent work directory records the staged jar, and a version switch wipes
- * the work directory so the next boot never attempts a vanilla world downgrade between
- * DivineMC 26.2 and 26.3.</p>
+ * the work directory so the next boot never attempts a vanilla world downgrade between DivineMC versions.</p>
  *
  * <p>Skip semantics: when {@code shop.it.divinemc.jar} is unset the tier falls back to the
  * user-home smoke cache; when the resolved path is missing or not a regular file (fresh
@@ -105,7 +104,7 @@ class DivineMcSmokeIT {
 
     /**
      * System property selecting the DivineMC server jar to stage and boot, e.g.
-     * {@code -Dshop.it.divinemc.jar=<abs path>\divinemc-26.2-3.jar}. The platform smoke
+     * {@code -Dshop.it.divinemc.jar=<abs path>\divinemc-26.3-11.jar}. The platform smoke
      * matrix runs this IT once per supported DivineMC version with this property.
      */
     private static final String DIVINE_JAR_SYSPROP = "shop.it.divinemc.jar";
@@ -149,8 +148,8 @@ class DivineMcSmokeIT {
     /**
      * File name pattern of the pre-warmed DivineMC cache jars, used to re-label the harness'
      * {@code version} at runtime ({@code testify.version}). The suffix after the version is
-     * free-form (a numeric build as in {@code divinemc-26.2-19.jar} or a CI tag as in
-     * {@code divinemc-26.2-ci.jar}), so CI cache names re-label the version too.
+     * free-form (a numeric build as in {@code divinemc-26.3-12.jar} or a CI tag as in
+     * {@code divinemc-26.3-ci.jar}), so CI cache names re-label the version too.
      */
     private static final Pattern DIVINE_JAR_FILE_NAME =
             Pattern.compile("^divinemc-(\\d+\\.\\d+)-[A-Za-z0-9._-]+\\.jar$");

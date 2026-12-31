@@ -7,8 +7,10 @@ import java.time.Duration;
 import lol.simeon.testify.client.bot.MinecraftBot;
 import lol.simeon.testify.core.model.StatusResponse;
 import lol.simeon.testify.helper.api.HelperResponse;
+import lol.simeon.testify.helper.session.HelperSession;
 import lol.simeon.testify.junit.BotAssertionsKt;
 import lol.simeon.testify.junit.ServerConsoleAssertionsKt;
+import lol.simeon.testify.core.bot.BotTranscript;
 import lol.simeon.testify.junit.TestifyContext;
 import lol.simeon.testify.junit.TestifyExtension;
 import lol.simeon.testify.junit.TestifyServer;
@@ -178,5 +180,83 @@ class ShopPluginBootIT {
         bot.command("shop list");
 
         BotAssertionsKt.shouldReceiveChatContaining(bot, SHOP_LIST_CHAT_FRAGMENT, PROTOCOL_TIMEOUT);
+    }
+
+    /**
+     * A non-op player running a privileged Shop command must receive a "not_authorized"
+     * message. The plugin gates shop.reload (and all shop.* admin commands) behind
+     * shop.admin permission, which defaults to op. Revoking op from a joined bot and
+     * issuing "shop reload" verifies the permission gate is enforced at runtime.
+     */
+    @Test
+    void nonOpPlayerReceivesNotAuthorizedOnShopReload(TestifyContext context) {
+        String playerName = "regularplayer";
+        MinecraftBot bot = context.connectBot(playerName, "en_us");
+        BotAssertionsKt.shouldBeConnected(bot, PROTOCOL_TIMEOUT);
+
+        // Ensure the player is not op (default for connectBot is non-op)
+        HelperSession helper = context.getHelper();
+        helper.revokePermission(playerName, "shop.admin");
+
+        bot.command("shop reload");
+
+        // The plugin sends the "not_authorized" message from chatConfig.yml when
+        // the sender lacks the required permission
+        BotAssertionsKt.shouldReceiveChatContaining(bot, "not_authorized", PROTOCOL_TIMEOUT);
+
+        bot.close();
+    }
+
+    /**
+     * Console command battery: dispatches a sequence of Shop admin commands via the
+     * Testify helper plugin and verifies each produces expected console output. This
+     * exercises the command handlers without requiring a protocol bot, and provides
+     * transcript coverage for the console path.
+     */
+    @Test
+    void consoleCommandsProduceExpectedOutput(TestifyContext context) {
+        HelperSession helper = context.getHelper();
+
+        // shop list
+        HelperResponse list = helper.dispatchConsoleCommand("shop list");
+        assertTrue(list.getSuccess(), "shop list must succeed from console");
+        assertTrue(list.getMessage().contains("shops registered on the server"),
+                "shop list output must contain the shop count fragment");
+
+        // shop currency
+        HelperResponse currency = helper.dispatchConsoleCommand("shop currency");
+        assertTrue(currency.getSuccess(), "shop currency must succeed from console");
+        // currency command replies with current currency config; at minimum verify no error
+        assertNotNull(currency.getMessage());
+
+        // shop reload
+        HelperResponse reload = helper.dispatchConsoleCommand("shop reload");
+        assertTrue(reload.getSuccess(), "shop reload must succeed from console");
+        assertTrue(reload.getMessage().contains("reloaded"),
+                "shop reload output must confirm reload completion");
+    }
+
+    /**
+     * Bot transcript assertions: connect a bot, have it run a command, then inspect
+     * the BotTranscript for the expected event types and content. Verifies the
+     * transcript capture works and provides a model for richer interaction tests.
+     */
+    @Test
+    void botTranscriptCapturesCommandAndResponse(TestifyContext context) {
+        String playerName = "transcriptbot";
+        MinecraftBot bot = context.connectBot(playerName, "en_us");
+        BotAssertionsKt.shouldBeConnected(bot, PROTOCOL_TIMEOUT);
+
+        bot.command("shop list");
+
+        BotTranscript transcript = bot.getTranscript();
+        // Verify the command was sent
+        assertTrue(transcript.containsMessage(lol.simeon.testify.core.model.BotEventType.COMMAND_SENT, "shop list", true),
+                "transcript must contain the sent command");
+        // Verify a chat response was received (fragment-based, case-insensitive)
+        assertTrue(transcript.containsMessage(lol.simeon.testify.core.model.BotEventType.CHAT_RECEIVED, "shops registered on the server", false),
+                "transcript must contain the shop list chat response fragment");
+
+        bot.close();
     }
 }

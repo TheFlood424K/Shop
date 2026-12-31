@@ -21,8 +21,6 @@ env:
   DOCSTRING_MIN: '60'
   MCSTAGE_VERSION: v0.56.0
   MCSTAGE_REPO: https://github.com/SalyyS1/mcstage.git
-  DIVINEMC_262_URL: https://files.mcjars.app/divinemc/26.2/19/server.jar
-  DIVINEMC_262_SHA: b6422daaad4c8c56e46c5db579cefce369c323f5154250d9151fcf99fec8cb38
   DIVINEMC_263_URL: https://files.mcjars.app/divinemc/26.3/12/server.jar
   DIVINEMC_263_SHA: 57650f5427d441d1e1bc120c1cae19e9d7bc47a2bfc128804cfbcf354dfa6fdd
 
@@ -70,7 +68,6 @@ jobs:
           key: ${{ runner.os }}-maven-jdk25-mc26.x-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
             ${{ runner.os }}-maven-jdk25-mc26.x-
-            ${{ runner.os }}-maven-jdk25-mc26.2-
 
       - name: Compute version with commit hash
         run: |
@@ -424,15 +421,9 @@ jobs:
           restore-keys: |
             real-server-${{ env.MCSTAGE_VERSION }}-${{ runner.os }}-
 
-      - name: Download + verify DivineMC 26.2 server jar
-        run: |
-          mkdir -p ~/.cache/shop-it/servers
-          curl -fsSL --retry 3 -o /tmp/divinemc-26.2.jar "${DIVINEMC_262_URL}"
-          echo "${DIVINEMC_262_SHA}  /tmp/divinemc-26.2.jar" | sha256sum -c -
-          cp /tmp/divinemc-26.2.jar ~/.cache/shop-it/servers/divinemc-26.2-ci.jar
-
       - name: Download + verify DivineMC 26.3 server jar
         run: |
+          mkdir -p ~/.cache/shop-it/servers
           curl -fsSL --retry 3 -o /tmp/divinemc-26.3.jar "${DIVINEMC_263_URL}"
           echo "${DIVINEMC_263_SHA}  /tmp/divinemc-26.3.jar" | sha256sum -c -
           cp /tmp/divinemc-26.3.jar ~/.cache/shop-it/servers/divinemc-26.3-ci.jar
@@ -442,9 +433,6 @@ jobs:
 
       - name: "Real-server smoke IT tier (-Pit: Testify Paper + DivineMC 26.3)"
         run: ./mvnw -B -pl core -am -Pit verify -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.3-ci.jar"
-
-      - name: "Real-server smoke IT tier (-Pit: DivineMC 26.2 only)"
-        run: ./mvnw -B -pl core -am -Pit verify -Dit.test=DivineMcSmokeIT -Dshop.it.divinemc.jar="$HOME/.cache/shop-it/servers/divinemc-26.2-ci.jar"
 
       - name: Real-server Folia stress tier (-Pstress)
         run: ./mvnw -B -pl core -am -Pstress verify -Dshop.stress.mcstage.jar="${MCSTAGE_JAR}"
