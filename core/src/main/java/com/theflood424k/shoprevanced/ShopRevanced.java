@@ -240,6 +240,11 @@ public class ShopRevanced extends JavaPlugin {
 
         configManager.reloadConfig();
 
+                // Wire display configuration from ConfigManager so per-shop resolution never falls back to null
+                this.displayType = configManager.getDisplayType();
+                this.displayCycle = configManager.getDisplayCycle();
+                this.displayTagOption = configManager.getDisplayTagOption();
+
         // Fail-fast validation of configuration values before integrations/economy setup.
         try {
             new ConfigValidator().validate(configManager, configManager.getEconomy());

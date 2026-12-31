@@ -344,5 +344,107 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
         assertTrue(plugin.getShopRevancedHandler().getActiveShopDisplayLocations(player).contains(created.getSignLocation()),
                 "Expected the handler to track the new shop's display for the creator");
     }
+
+            /**
+             * Regression test for D24: a shop with no explicit display type must resolve the
+             * config-level displayType (ITEM) instead of returning null. Before the fix,
+             * {@link ShopRevanced#getDisplayType()} returned null even when config.yml had
+             * displayType=ITEM, because the plugin fields were never wired from ConfigManager.
+             * This caused an NPE in {@link AbstractDisplay#createMainEntitySpecs} on
+             * {@code displayType.ordinal()}.
+             */
+            @Test
+            void shopWithNoExplicitDisplayType_resolvesConfigDisplayType() {
+                ServerMock server = getServer();
+                ShopRevanced plugin = getPlugin();
+
+                setPluginField("isMockBukkit", false);
+                setConfig("displayType", DisplayType.ITEM);
+                setConfig("maxShopDisplayDistance", 20.0);
+                setConfig("shopSearchRadius", 2);
+                setConfig("displayBatchSize", 8);
+                setConfig("displayBatchDelay", 0);
+
+                WorldMock world = addSimpleWorldPatched("world");
+                PlayerMock owner = server.addPlayer();
+                PlayerMock player = server.addPlayer();
+
+                Location signLoc = new Location(world, 10, 65, 10);
+                Location chestLoc = new Location(world, 11, 65, 10);
+                world.getBlockAt(chestLoc).setType(Material.CHEST);
+                world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+                WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+                signData.setFacing(BlockFace.WEST);
+                world.setBlockData(signLoc, signData);
+
+                AbstractShop shop = AbstractShop.create(
+                        signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+                shop.setItemStack(new ItemStack(Material.DIRT));
+                shop.load();
+                plugin.getShopRevancedHandler().addShop(shop);
+
+                // The shop has no explicit display type set; it should resolve from plugin config.
+                DisplayType resolvedType = shop.getDisplay().getType();
+                assertEquals(DisplayType.ITEM, resolvedType,
+                        "Shop with no explicit display type should resolve config displayType (ITEM), not null");
+
+                // Plugin-level getters must also return the config value (wired in onEnable).
+                assertEquals(DisplayType.ITEM, plugin.getDisplayType(),
+                        "Plugin getDisplayType() must return config value after wiring");
+                assertNotNull(plugin.getDisplayCycle(),
+                        "Plugin getDisplayCycle() must return config value after wiring");
+                assertNotNull(plugin.getDisplayTagOption(),
+                        "Plugin getDisplayTagOption() must return config value after wiring");
+            }
+
+            /**
+             * Regression test for D24: spec preparation for a shop with config-resolved displayType
+             * must complete without the ordinal() NPE and produce a non-empty spec/entity plan.
+             * Before the fix, {@link AbstractDisplay#buildSharedGeneration} threw
+             * "Cannot invoke DisplayType.ordinal() because displayType is null" and
+             * generation was marked failed with entityCount=0.
+             */
+            @Test
+            void buildSharedGeneration_withConfigResolvedType_completesWithoutOrdinalException() {
+                ServerMock server = getServer();
+                ShopRevanced plugin = getPlugin();
+
+                setPluginField("isMockBukkit", false);
+                setConfig("displayType", DisplayType.ITEM);
+                setConfig("maxShopDisplayDistance", 20.0);
+                setConfig("shopSearchRadius", 2);
+                setConfig("displayBatchSize", 8);
+                setConfig("displayBatchDelay", 0);
+
+                WorldMock world = addSimpleWorldPatched("world");
+                PlayerMock owner = server.addPlayer();
+                PlayerMock player = server.addPlayer();
+
+                Location signLoc = new Location(world, 10, 65, 10);
+                Location chestLoc = new Location(world, 11, 65, 10);
+                world.getBlockAt(chestLoc).setType(Material.CHEST);
+                world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+                WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+                signData.setFacing(BlockFace.WEST);
+                world.setBlockData(signLoc, signData);
+
+                AbstractShop shop = AbstractShop.create(
+                        signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+                shop.setItemStack(new ItemStack(Material.DIRT));
+                shop.load();
+                plugin.getShopRevancedHandler().addShop(shop);
+
+                // Player in range to trigger display processing.
+                player.teleport(chestLoc);
+
+                // This must not throw the ordinal() NPE and must mark generation as complete
+                // with a non-empty entity plan (entityCount > 0).
+                plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+                server.getScheduler().waitAsyncTasksFinished();
+
+                // The player should have an active display (reveal ran successfully).
+                assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                        "Expected player to have an active display after successful spec preparation");
+            }
 }
 

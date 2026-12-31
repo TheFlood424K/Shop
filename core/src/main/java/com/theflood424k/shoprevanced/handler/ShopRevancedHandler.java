@@ -531,8 +531,8 @@ public class ShopRevancedHandler {
                     + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
             }
 
-            if (distance < plugin.getMaxShopDisplayDistance()) {
-                // Within display distance, should be shown
+            if (distance <= plugin.getMaxShopDisplayDistance()) {
+                            // Within display distance, should be shown (inclusive boundary)
                 displaysToShow.add(shopLocation);
             } else {
                 // Too far, should be removed

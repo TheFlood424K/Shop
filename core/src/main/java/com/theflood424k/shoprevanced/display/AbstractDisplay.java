@@ -1024,7 +1024,11 @@ public abstract class AbstractDisplay {
     }
 
     public DisplayType getType() {
-        return type;
+        DisplayType resolved = type;
+        if (resolved == null) {
+            resolved = ShopRevanced.getPlugin().getDisplayType();
+        }
+        return resolved;
     }
 
     public AbstractShop getShop() {
