@@ -581,4 +581,3 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
                     "Expected player to have an active display after processing");
     }
 }
-
