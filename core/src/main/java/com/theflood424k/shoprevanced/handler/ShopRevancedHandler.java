@@ -508,20 +508,35 @@ public class ShopRevancedHandler {
 
             double distance = playerLocation.distance(shop.getSignLocation());
 
+            // Evaluate display gates for all shops within max display distance
+            DisplayType displayType = null;
+            boolean blocked = false;
+            boolean isSolidChestTop = false;
+            Location intendedSpecLocation = null;
+            Material blockingMaterial = null;
+            try {
+                displayType = shop.getDisplay().getType();
+                if (displayType == null) {
+                    displayType = plugin.getDisplayType();
+                }
+                Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
+                Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
+                isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
+                blockingMaterial = chestTop;
+                blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
+
+                // Compute intended spec location for debug logging (ITEM display type)
+                if (displayType == DisplayType.ITEM && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0.5, 0.9, 0.5);
+                } else if ((displayType == DisplayType.LARGE_ITEM || displayType == DisplayType.GLASS_CASE) && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0, 1, 0);
+                }
+            } catch (Exception exception) {
+                plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
+            }
+
             // Per-shop detail for shops within 32 blocks of the player
             if (distance <= 32.0) {
-                DisplayType displayType = null;
-                boolean blocked = false;
-                boolean isSolidChestTop = false;
-                try {
-                    displayType = shop.getDisplay().getType();
-                    Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
-                    Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
-                    isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
-                    blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
-                } catch (Exception exception) {
-                    plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
-                }
                 plugin.getLogger().info("[ShopDisplayDebug] Shop signLocation=" + shopLocation
                     + " chestLocation=" + shop.getChestLocation()
                     + " displayType=" + displayType
@@ -531,8 +546,20 @@ public class ShopRevancedHandler {
                     + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
             }
 
-            if (distance <= plugin.getMaxShopDisplayDistance()) {
-                            // Within display distance, should be shown (inclusive boundary)
+            // Skip display if blocked and forceDisplayToNoneIfBlocked is enabled, or if display type is NONE
+            if (blocked) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=blocked_position"
+                    + " intendedSpecLocation=" + intendedSpecLocation
+                    + " blockingMaterial=" + blockingMaterial
+                    + " displayType=" + displayType
+                    + " action=suppressed_forceDisplayToNoneIfBlocked");
+            } else if (displayType == DisplayType.NONE) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=display_type_none"
+                    + " displayType=" + displayType);
+            } else if (distance <= plugin.getMaxShopDisplayDistance()) {
+                // Within display distance, should be shown (inclusive boundary)
                 displaysToShow.add(shopLocation);
             } else {
                 // Too far, should be removed

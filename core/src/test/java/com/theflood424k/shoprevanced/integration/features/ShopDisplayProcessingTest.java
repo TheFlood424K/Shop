@@ -14,6 +14,7 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
+import java.util.Iterator;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -446,5 +447,138 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
                 assertTrue(shop.getDisplay().hasActiveDisplay(player),
                         "Expected player to have an active display after successful spec preparation");
             }
+
+    /**
+     * Regression test for D25: when a shop's display position is blocked and
+     * forceDisplayToNoneIfBlocked=true, the display must be suppressed entirely
+     * (no entity spawned, no relocated/fallback spawn).
+     * <p>
+     * Before the fix, the handler computed the blocked state but never used it
+     * to skip the spawn. The display pipeline would attempt to spawn at the
+     * blocked location, and Minecraft's physics would push the entity to a
+     * nearby free space, causing displaced floating items.
+         * <p>
+         * The handler checks the block above the SIGN location (not the chest).
+     */
+    @Test
+    void processShopDisplaysNearPlayer_suppressesDisplayWhenPositionBlockedAndForceToNone() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM);
+        setConfig("maxShopDisplayDistance", 20.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+        setConfig("forceDisplayToNoneIfBlocked", true);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+            // Block the display position above the SIGN (not the chest).
+            // The handler checks the block above the sign location.
+            world.getBlockAt(signLoc.clone().add(0, 1, 0)).setType(Material.STONE);
+
+        AbstractShop shop = AbstractShop.create(
+                    signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        // Player stands right at the chest, well within display range.
+        player.teleport(chestLoc);
+
+        // No item entity exists before processing.
+        assertTrue(world.getEntitiesByClass(Item.class).isEmpty());
+
+        plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+        server.getScheduler().waitAsyncTasksFinished();
+
+        // The display must be suppressed entirely: no entity spawned, not even
+        // at a fallback/relocated position.
+        assertTrue(world.getEntitiesByClass(Item.class).isEmpty(),
+                    "Expected NO item entity when display position is blocked and forceDisplayToNoneIfBlocked=true");
+        assertFalse(shop.getDisplay().hasActiveDisplay(player),
+                    "Expected player to NOT have an active display when position is blocked");
+    }
+
+    /**
+     * Regression test for D25: when a shop's display position is NOT blocked,
+     * the display must spawn at the exact computed spec location (chest + 0.5, 0.9, 0.5).
+     * <p>
+     * This ensures the normal (unblocked) case still works correctly and the
+     * display spawns at the intended location with no offset.
+         * <p>
+         * The handler checks the block above the SIGN location (not the chest).
+     */
+    @Test
+    void processShopDisplaysNearPlayer_spawnsAtExactSpecLocationWhenUnblocked() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM);
+        setConfig("maxShopDisplayDistance", 20.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+        setConfig("forceDisplayToNoneIfBlocked", true);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        Location expectedItemLoc = chestLoc.clone().add(0.5, 0.9, 0.5);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+                // Ensure the block above the SIGN is AIR (unblocked).
+                // The handler checks the block above the sign location.
+                world.getBlockAt(signLoc.clone().add(0, 1, 0)).setType(Material.AIR);
+
+        AbstractShop shop = AbstractShop.create(
+                    signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        // Player stands right at the chest, well within display range.
+        player.teleport(chestLoc);
+
+        // No item entity exists before processing.
+        assertTrue(world.getEntitiesByClass(Item.class).isEmpty());
+
+        plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+        server.getScheduler().waitAsyncTasksFinished();
+
+        // The display must spawn at the exact spec location.
+        assertEquals(1, world.getEntitiesByClass(Item.class).size(),
+                    "Expected exactly one item entity to be spawned");
+                Item itemEntity = world.getEntitiesByClass(Item.class).iterator().next();
+        Location actualLoc = itemEntity.getLocation();
+        assertEquals(expectedItemLoc.getX(), actualLoc.getX(), 0.01,
+                    "Item X coordinate must match spec location (chest + 0.5)");
+        assertEquals(expectedItemLoc.getY(), actualLoc.getY(), 0.01,
+                    "Item Y coordinate must match spec location (chest + 0.9)");
+        assertEquals(expectedItemLoc.getZ(), actualLoc.getZ(), 0.01,
+                    "Item Z coordinate must match spec location (chest + 0.5)");
+        assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                    "Expected player to have an active display after processing");
+    }
 }
 
