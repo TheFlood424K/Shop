@@ -173,7 +173,7 @@ public class ShopRevancedLogger extends Logger {
 
     public void logFilterLevel(Level level, String message) {
         if (this.getLogLevel().intValue() > level.intValue()) { return; }
-        super.log(Level.INFO, message);
+        super.log(Level.INFO, sanitizeForLogging(message));
     }
 
     public String addColor(String color, String message) {
@@ -184,16 +184,16 @@ public class ShopRevancedLogger extends Logger {
     }
 
     // Normal Logging functions
-    public void severe(String message) { super.log(Level.SEVERE, addColor(BOLD + INTENSE_RED, message)); }
-    public void warning(String message) { super.log(Level.WARNING, addColor(BOLD + INTENSE_YELLOW, message)); }
-    public void info(String message) { super.log(Level.INFO, addColor(YELLOW, message)); }
+    public void severe(String message) { super.log(Level.SEVERE, addColor(BOLD + INTENSE_RED, sanitizeForLogging(message))); }
+    public void warning(String message) { super.log(Level.WARNING, addColor(BOLD + INTENSE_YELLOW, sanitizeForLogging(message))); }
+    public void info(String message) { super.log(Level.INFO, addColor(YELLOW, sanitizeForLogging(message))); }
     // Additional Log Levels
     public void notice(String message) { logFilterLevel(NOTICE, addColor(BLUE, "[Notice] " + message)); }
     public void helpful(String message) { logFilterLevel(HELPFUL, addColor(CYAN, "[Helpful] " + message)); }
     public void debug(String message) { logFilterLevel(DEBUG, addColor(DIM_GREY, "[Debug] " + message)); }
     public void debug(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > DEBUG.intValue()) { return; }
-        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Debug] " + message + RESET);
+        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Debug] " + sanitizeForLogging(message) + RESET);
     }
     public void debug(String message, Throwable t) {
         debug(message);
@@ -203,7 +203,7 @@ public class ShopRevancedLogger extends Logger {
     public void spam(String message) { logFilterLevel(SPAM, addColor(VERY_VERY_DIM_GREY, "[Spam] " + message)); }
     public void spam(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > SPAM.intValue()) { return; }
-        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Spam] " + message + RESET);
+        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Spam] " + sanitizeForLogging(message) + RESET);
     }
     public void hyper(String message) { logFilterLevel(SPAM, addColor(ALMOST_BLACK, "[Hyper] " + message)); }
 
@@ -231,6 +231,33 @@ public class ShopRevancedLogger extends Logger {
         StringWriter sw = new StringWriter();
         t.printStackTrace(new PrintWriter(sw));
         return sw.toString();
+    }
+
+    /**
+     * Sanitizes a string for safe logging by escaping control characters
+     * that could be used for log injection attacks.
+     *
+     * @param input The string to sanitize
+     * @return Sanitized string safe for logging
+     */
+    public static String sanitizeForLogging(String input) {
+        if (input == null) {
+            return "null";
+        }
+        // Limit length to prevent log flooding
+        final int MAX_LENGTH = 4000;
+        String sanitized = input.length() > MAX_LENGTH
+            ? input.substring(0, MAX_LENGTH) + "... [truncated]"
+            : input;
+        // Escape newlines, carriage returns, and other control characters
+        // Keep tab (\t) as it's commonly used for formatting
+        return sanitized
+            .replace("\n", "\\n")
+            .replace("\r", "\\r")
+            .replace("\u0000", "\\u0000") // null byte
+            .replace("\u000b", "\\u000b") // vertical tab
+            .replace("\u000c", "\\u000c") // form feed
+            .replace("\u001b", "\\u001b"); // escape character
     }
 }
 
