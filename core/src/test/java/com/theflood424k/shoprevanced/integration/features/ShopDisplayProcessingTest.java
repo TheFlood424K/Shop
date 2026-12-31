@@ -7,11 +7,15 @@ import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.testsupport.BaseMockBukkitTest;
 import org.bukkit.Location;
 import org.bukkit.Material;
+import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.WallSign;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -201,4 +205,144 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
         assertTrue(shop.getDisplay().hasActiveDisplay(player),
                 "Expected player to have an active shop display after processing");
     }
+
+    /**
+     * Regression test for D23: {@link ShopRevancedHandler#forceProcessShopDisplaysNearPlayer}
+     * must spawn the display immediately for a stationary player standing in range, without
+     * waiting for the movement-triggered repeating processor.
+     * <p>
+     * The player never moves (no {@link Player#teleport}), so the movement-threshold gate in
+     * {@link ShopRevancedHandler#processShopDisplaysNearPlayer} would skip them. Only the
+     * force-process path (used on join, teleport, chunk load and shop creation) should reach
+     * the spawn. On the unfixed build the spawn was deferred to a FoliaLib
+     * {@code runAtEntityLater} task that never executes on Paper-family / DivineMC servers, so
+     * no display entity exists when this returns and the test fails.
+     */
+    @Test
+    void forceProcessShopDisplaysNearPlayer_spawnsDisplayImmediately_ignoringMovementThreshold() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM_FRAME);
+        setConfig("maxShopDisplayDistance", 100.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+        AbstractShop shop = AbstractShop.create(
+                signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        assertTrue(world.getEntitiesByClass(ItemFrame.class).isEmpty());
+
+        // Place the stationary player in range once (chest at 11,65,10, sign at 10,65,10).
+        // The player never moves afterwards, so the repeating processor's movement-threshold
+        // gate would skip them. forceProcess must still spawn the display immediately,
+        // without scheduler deferral.
+        player.teleport(chestLoc);
+        plugin.getShopRevancedHandler().forceProcessShopDisplaysNearPlayer(player);
+
+        // The display system tracks active displays per player. Before the fix, the spawn
+        // was deferred to a FoliaLib task that never runs on Paper/DivineMC, so
+        // hasActiveDisplay would be false. After the fix it must be true immediately.
+        assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                "Expected player to have an active shop display after force processing");
+
+        // MockBukkit's world.getEntitiesByClass() does not reliably track entities
+        // spawned via the Paper API (world.spawn with Consumer). Allow one tick for
+        // the entity to appear in the world's entity list.
+        server.getScheduler().performTicks(1);
+        assertEquals(1, world.getEntitiesByClass(ItemFrame.class).size(),
+                "Expected the floating item-frame display to be spawned above the chest");
+    }
+
+    /**
+     * Regression test for D23: creating a shop at runtime via the documented chest+chat wizard
+     * must spawn the creator's display immediately, without requiring the player to move or
+     * wait for the repeating processor.
+     * <p>
+     * On the unfixed build the newly created shop's display was never revealed for a stationary
+     * creator: the reveal path deferred to scheduler tasks that do not execute on Paper-family /
+     * DivineMC servers, and the handler's active-display tracking was never populated.
+     * After the fix, the creation flow reveals the display for the online creator as soon as the
+     * shop is registered ({@code ShopRevancedCreationUtil#initializeShop} calls
+     * {@code shop.getDisplay().spawn(player)}), and the reveal syncs the handler's active-display
+     * tracking, so a stationary creator has a working display immediately.
+     */
+    @Test
+    void createShop_atRuntime_spawnsDisplayForPlayerInRange() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM_FRAME);
+        setConfig("maxShopDisplayDistance", 100.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+        setConfig("allowCreateMethodChest", true);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock player = server.addPlayer();
+        player.setOp(true);
+
+        Location chestLoc = new Location(world, 10, 65, 10);
+        Location signLoc = chestLoc.clone().add(0, 0, -1); // sign goes NORTH of the chest
+        Block chestBlock = world.getBlockAt(chestLoc);
+        chestBlock.setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.AIR);
+        stubCalculateBlockFaceForSign(BlockFace.NORTH);
+
+        // Start creation: sneak + left-click the chest with an item in hand.
+        player.setSneaking(true);
+        ItemStack item = new ItemStack(Material.DIRT);
+        player.getInventory().setItemInMainHand(item);
+        PlayerInteractEvent startCreate = new PlayerInteractEvent(
+                player, Action.LEFT_CLICK_BLOCK, item, chestBlock, BlockFace.NORTH, EquipmentSlot.HAND);
+        server.getPluginManager().callEvent(startCreate);
+        server.getScheduler().performTicks(20);
+        waitForNextMessage(player); // "To set up your shop..."
+        waitForNextMessage(player); // type dialog
+        // Drain the optional admin dialog (sent when the player is OP).
+        while (player.nextMessage() != null) {}
+
+        // Finish the wizard: type -> amount -> price.
+        sendChatMessage(player, "sell");
+        waitForNextMessage(player); // amount dialog
+        sendChatMessage(player, "1");
+        waitForNextMessage(player); // price dialog
+        sendChatMessage(player, "10");
+        waitForNextMessage(player); // creation success dialog
+
+        AbstractShop created = plugin.getShopRevancedHandler().getShopByChest(chestBlock);
+        assertNotNull(created, "Shop should be created via the chest flow");
+        assertTrue(created.isInitialized(), "Shop should be initialized after chat steps");
+
+        // The creation flow must have spawned and revealed the display for the creator, so the
+        // display entity is active immediately with no further movement or processor wait.
+        assertEquals(1, world.getEntitiesByClass(ItemFrame.class).size(),
+                "Expected a display entity to be spawned right after shop creation");
+        assertTrue(created.getDisplay().hasActiveDisplay(player),
+                "Expected the creator to have an active display right after shop creation");
+        // The reveal must also sync the handler's active-display tracking, so the handler's
+        // cleanup and processing logic knows about the display (D19 pipeline-divergence guard).
+        assertTrue(plugin.getShopRevancedHandler().getActiveShopDisplayLocations(player).contains(created.getSignLocation()),
+                "Expected the handler to track the new shop's display for the creator");
+    }
 }
+

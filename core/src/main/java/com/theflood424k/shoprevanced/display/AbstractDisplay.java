@@ -189,7 +189,9 @@ public abstract class AbstractDisplay {
 
     /** Returns whether this display has been requested for the player. */
     public boolean hasActiveDisplay(Player player) {
-        return player != null && visiblePlayers.contains(player.getUniqueId());
+        boolean result = player != null && visiblePlayers.contains(player.getUniqueId());
+        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] hasActiveDisplay player=" + (player != null ? player.getName() : "null") + " visiblePlayers=" + visiblePlayers + " result=" + result + " this=" + System.identityHashCode(this));
+        return result;
     }
 
     /** Returns whether the player currently owns visible tag entities or a pending tag request. */
@@ -537,7 +539,8 @@ public abstract class AbstractDisplay {
     private void revealSharedGeneration(SharedGeneration generation) {
         ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] revealSharedGeneration shop=" + shopSignLocation
             + " generation=" + generation.id + " current=" + isCurrentGeneration(generation)
-            + " visiblePlayers=" + visiblePlayers.size() + " entityCount=" + generation.entities.size());
+            + " visiblePlayers=" + visiblePlayers.size() + " entityCount=" + generation.entities.size()
+            + " this=" + System.identityHashCode(this));
         if (!isCurrentGeneration(generation)) {
             ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] revealSharedGeneration shop=" + shopSignLocation + " result=stale_generation_skipped");
             return;
@@ -546,6 +549,8 @@ public abstract class AbstractDisplay {
         for (UUID playerId : new HashSet<>(visiblePlayers)) {
             Player player = Bukkit.getPlayer(playerId);
             if (player != null && player.isOnline() && isSameWorld(player)) {
+                // Sync handler's active display tracking for this player/shop
+                ShopRevanced.getPlugin().getShopRevancedHandler().addActiveShopDisplay(player, shopSignLocation);
                 revealSharedEntity(generation, player);
             } else {
                 ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] revealSharedGeneration shop=" + shopSignLocation
@@ -579,7 +584,12 @@ public abstract class AbstractDisplay {
     }
 
     private void removePlayerVisibility(Player player) {
+        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] removePlayerVisibility player=" + player.getName() + " shop=" + shopSignLocation + " visiblePlayers_before=" + visiblePlayers);
         visiblePlayers.remove(player.getUniqueId());
+        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] removePlayerVisibility player=" + player.getName() + " visiblePlayers_after=" + visiblePlayers);
+
+        // Sync handler's active display tracking
+        ShopRevanced.getPlugin().getShopRevancedHandler().removeActiveShopDisplay(player, shopSignLocation);
 
         SharedGeneration generation = sharedGeneration;
         if (generation == null) {
