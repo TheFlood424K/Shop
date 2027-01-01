@@ -64,11 +64,6 @@ public class ShopRevancedHandler {
     // Map to track player last processed locations for movement-based display updates
     private final ConcurrentHashMap<UUID, Location> lastProcessedLocations = new ConcurrentHashMap<>();
 
-    // Teleport cooldown map to prevent multiple display updates during teleportation
-    private final ConcurrentHashMap<UUID, Long> teleportCooldowns = new ConcurrentHashMap<>();
-    // Cooldown time in milliseconds (500ms = half a second)
-    private static final long TELEPORT_COOLDOWN_MS = 500;
-
     /**
      * Creates a new ShopRevancedHandler and initializes shops and displays.
      *
@@ -419,6 +414,7 @@ public class ShopRevancedHandler {
     public void processShopDisplaysNearPlayer(Player player){
         // If the player is already being processed, don't start another process
         if (playersProcessingShopDisplays.contains(player.getUniqueId())) {
+                    plugin.getLogger().debug("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=already_processing_shop_displays");
             return;
         }
         
@@ -433,6 +429,7 @@ public class ShopRevancedHandler {
         if (lastLocation != null && 
             lastLocation.getWorld().equals(currentLocation.getWorld()) && 
             lastLocation.distanceSquared(currentLocation) < (movementThreshold * movementThreshold)) {
+                    plugin.getLogger().debug("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=movement_threshold distanceSquared=" + lastLocation.distanceSquared(currentLocation) + " thresholdSquared=" + (movementThreshold * movementThreshold));
             return;
         }
         
@@ -454,6 +451,13 @@ public class ShopRevancedHandler {
                     plugin.getShopSearchRadius(), 
                     plugin.getMaxShopDisplayDistance() * plugin.getMaxShopDisplayDistance()
                 );
+                
+                plugin.getLogger().debug("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+                    + " shopsConsidered=" + nearbyShopLocations.size()
+                    + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
+                    + " searchRadius=" + plugin.getShopSearchRadius()
+                    + " interval=" + plugin.getDisplayProcessInterval()
+                    + " movementThreshold=" + movementThreshold);
                 
                 // Create a batch operation for all displays to minimize interference
                 // This helps prevent the "bouncing" effect when displays are created one by one
@@ -477,12 +481,17 @@ public class ShopRevancedHandler {
      */
     private void processBatchDisplayUpdates(Player player, Location playerLocation, HashSet<Location> shopLocations) {
         if (!player.isOnline()) return;
-        
-        // Log the processing if in debug mode
-        plugin.getLogger().debug("Processing batch display update for " + player.getName() + 
-            " at " + playerLocation.getWorld().getName() + 
-            " [" + playerLocation.getBlockX() + "," + playerLocation.getBlockY() + "," + playerLocation.getBlockZ() + "]" +
-            " with " + shopLocations.size() + " nearby shops");
+
+        java.util.concurrent.atomic.AtomicInteger nullShopSkips = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger distanceSkips = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger spawnAttempts = new java.util.concurrent.atomic.AtomicInteger(0);
+        java.util.concurrent.atomic.AtomicInteger removalCount = new java.util.concurrent.atomic.AtomicInteger(0);
+
+        plugin.getLogger().debug("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+            + " shopsConsidered=" + shopLocations.size()
+            + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
+            + " searchRadius=" + plugin.getShopSearchRadius()
+            + " interval=" + plugin.getDisplayProcessInterval());
         
         // First, collect all displays that need to be shown and those that need to be removed
         HashSet<Location> displaysToShow = new HashSet<>();
@@ -491,15 +500,70 @@ public class ShopRevancedHandler {
         // Determine which displays to show and which to remove
         for (Location shopLocation : shopLocations) {
             AbstractShop shop = getShop(shopLocation);
-            if (shop == null) continue;
-            
+            if (shop == null) {
+                nullShopSkips.incrementAndGet();
+                            plugin.getLogger().debug("[ShopDisplayDebug] Skip shopLocation=" + shopLocation + " reason=null_shop");
+                continue;
+            }
+
             double distance = playerLocation.distance(shop.getSignLocation());
-            
-            if (distance < plugin.getMaxShopDisplayDistance()) {
-                // Within display distance, should be shown
+
+            // Evaluate display gates for all shops within max display distance
+            DisplayType displayType = null;
+            boolean blocked = false;
+            boolean isSolidChestTop = false;
+            Location intendedSpecLocation = null;
+            Material blockingMaterial = null;
+            try {
+                displayType = shop.getDisplay().getType();
+                if (displayType == null) {
+                    displayType = plugin.getDisplayType();
+                }
+                Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
+                Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
+                isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
+                blockingMaterial = chestTop;
+                blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
+
+                // Compute intended spec location for debug logging (ITEM display type)
+                if (displayType == DisplayType.ITEM && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0.5, 0.9, 0.5);
+                } else if ((displayType == DisplayType.LARGE_ITEM || displayType == DisplayType.GLASS_CASE) && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0, 1, 0);
+                }
+            } catch (Exception exception) {
+                plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
+            }
+
+            // Per-shop detail for shops within 32 blocks of the player
+            if (distance <= 32.0) {
+                            plugin.getLogger().debug("[ShopDisplayDebug] Shop signLocation=" + shopLocation
+                    + " chestLocation=" + shop.getChestLocation()
+                    + " displayType=" + displayType
+                    + " cycle=" + java.util.Arrays.toString(plugin.getDisplayCycle())
+                    + " blocked=" + blocked + " isSolidChestTop=" + isSolidChestTop
+                    + " distance=" + String.format("%.2f", distance)
+                    + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
+            }
+
+            // Skip display if blocked and forceDisplayToNoneIfBlocked is enabled, or if display type is NONE
+            if (blocked) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=blocked_position"
+                    + " intendedSpecLocation=" + intendedSpecLocation
+                    + " blockingMaterial=" + blockingMaterial
+                    + " displayType=" + displayType
+                    + " action=suppressed_forceDisplayToNoneIfBlocked");
+            } else if (displayType == DisplayType.NONE) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=display_type_none"
+                    + " displayType=" + displayType);
+            } else if (distance <= plugin.getMaxShopDisplayDistance()) {
+                // Within display distance, should be shown (inclusive boundary)
                 displaysToShow.add(shopLocation);
             } else {
                 // Too far, should be removed
+                distanceSkips.incrementAndGet();
                 displaysToRemove.add(shopLocation);
             }
         }
@@ -520,6 +584,8 @@ public class ShopRevancedHandler {
             if (shop != null) {
                 shop.getDisplay().remove(player);
                 removeActiveShopDisplay(player, locationToRemove);
+                removalCount.incrementAndGet();
+                        plugin.getLogger().debug("[ShopDisplayDebug] Removal shop=" + locationToRemove + " result=removed");
             }
         }
         
@@ -561,13 +627,32 @@ public class ShopRevancedHandler {
                         Location locationToShow = sortedLocations.get(i).getKey();
                         AbstractShop shop = getShop(locationToShow);
                         
-                        if (shop != null && player.isOnline()) {
+                        if (shop == null) {
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=null_shop");
+                            continue;
+                        }
+                        if (!player.isOnline()) {
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=player_offline");
+                            break;
+                        }
+                        spawnAttempts.incrementAndGet();
+                        try {
                             shop.getDisplay().spawn(player);
                             addActiveShopDisplay(player, locationToShow);
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
+                        } catch (Exception exception) {
+                                                    plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
                         }
                     }
                 }, batch * batchDelay); // Configurable delay between batches
             }
+            
+            plugin.getLogger().debug("[ShopDisplayDebug] Batch summary player=" + player.getName()
+                + " shopsConsidered=" + shopLocations.size()
+                + " nullShopSkips=" + nullShopSkips.get()
+                + " distanceSkips=" + distanceSkips.get()
+                + " spawnAttempts=" + spawnAttempts.get()
+                + " removals=" + removalCount.get());
         }, 2); // 2 tick delay after removals
     }
 
@@ -585,64 +670,56 @@ public class ShopRevancedHandler {
         
         // Also remove from processing list to avoid any potential deadlocks
         playersProcessingShopDisplays.remove(player.getUniqueId());
-        
-        // Clear teleport cooldown as well
-        teleportCooldowns.remove(player.getUniqueId());
-
     }
 
     /**
      * Force ShopRevanced display processing for a player, ignoring movement threshold checks.
-     * This should be called after teleportation or world changes.
-     * 
+     * This should be called after teleportation or world changes. This entry point must never
+     * silently drop the request: join, teleport, chunk-load, and shop-creation flows all rely
+     * on it spawning displays even for a player who has not moved.
+     *
      * @param player The player to process ShopRevanced displays for
      */
     public void forceProcessShopDisplaysNearPlayer(Player player) {
-        // Check if player is on teleport cooldown
-        Long lastTeleport = teleportCooldowns.get(player.getUniqueId());
-        long currentTime = System.currentTimeMillis();
-        
-        // If player is on cooldown, skip this update
-        if (lastTeleport != null && currentTime - lastTeleport < TELEPORT_COOLDOWN_MS) {
-            plugin.getLogger().debug("Skipping display update for " + player.getName() + " - on teleport cooldown");
-            return;
-        }
-        
-        // Set teleport cooldown
-        teleportCooldowns.put(player.getUniqueId(), currentTime);
-        
         // Remove from processing list if somehow still in there
         playersProcessingShopDisplays.remove(player.getUniqueId());
         
         // Remove any previous location tracking
         lastProcessedLocations.remove(player.getUniqueId());
         
-        plugin.getLogger().debug("Force processing ShopRevanced displays for " + player.getName() + " after teleport");
+        plugin.getLogger().debug("[ShopDisplayDebug] forceProcess start player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
         
-        // Clear all existing displays for this player to ensure a clean slate
-        plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
-            if (player.isOnline()) {
-                if (playersWithActiveShopDisplays.containsKey(player.getUniqueId())) {
-                    HashSet<Location> displays = playersWithActiveShopDisplays.get(player.getUniqueId());
-                    if (displays != null) {
-                        plugin.getLogger().debug("Removing " + displays.size() + " existing displays for " + player.getName());
-                        for (Location displayLoc : new HashSet<>(displays)) {
-                            AbstractShop shop = getShop(displayLoc);
-                            if (shop != null) {
-                                shop.getDisplay().remove(player);
-                            }
+        // Run synchronously on non-Folia (Paper/DivineMC) so the display spawns immediately and
+        // is not silently deferred by FoliaLib's runAtEntityLater, which does not execute on
+        // non-Folia servers. On Folia this stays entity-region scoped.
+        runEntityTask(player, () -> {
+            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess lambda start player=" + player.getName() + " online=" + player.isOnline() + " map_size=" + playersWithActiveShopDisplays.size());
+            if (!player.isOnline()) {
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess lambda skip player=" + player.getName() + " reason=offline");
+                return;
+            }
+            // Clear all existing displays for this player to ensure a clean slate
+            if (playersWithActiveShopDisplays.containsKey(player.getUniqueId())) {
+                HashSet<Location> displays = playersWithActiveShopDisplays.get(player.getUniqueId());
+                if (displays != null) {
+                    plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " display_count=" + displays.size());
+                    for (Location displayLoc : new HashSet<>(displays)) {
+                        AbstractShop shop = getShop(displayLoc);
+                        if (shop != null) {
+                            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup calling remove player=" + player.getName() + " shop=" + displayLoc);
+                            shop.getDisplay().remove(player);
+                        } else {
+                            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup getShop returned null for " + displayLoc);
                         }
                     }
-                    playersWithActiveShopDisplays.remove(player.getUniqueId());
                 }
-                
-                // Process displays after a short delay to ensure all removals are complete
-                plugin.getFoliaLib().getScheduler().runAtEntityLater(player, () -> {
-                    if (player.isOnline()) {
-                        processShopDisplaysNearPlayer(player);
-                    }
-                }, 10); // Increased from 5 to 10 ticks to ensure all chunks are loaded
+                playersWithActiveShopDisplays.remove(player.getUniqueId());
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup removed player from map player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
+            } else {
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " not in map");
             }
+            
+            processShopDisplaysNearPlayer(player);
         }, 1);
     }
 
@@ -665,6 +742,7 @@ public class ShopRevancedHandler {
      * @param shopSignLocation The ShopRevanced sign location
      */
     public void addActiveShopDisplay(Player player, Location shopSignLocation){
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
         HashSet<Location> shops;
         if(playersWithActiveShopDisplays.containsKey(player.getUniqueId())){
             shops = playersWithActiveShopDisplays.get(player.getUniqueId());
@@ -674,6 +752,7 @@ public class ShopRevancedHandler {
         }
         shops.add(shopSignLocation);
         playersWithActiveShopDisplays.put(player.getUniqueId(), shops);
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
     }
 
     /**
@@ -683,6 +762,7 @@ public class ShopRevancedHandler {
      * @param shopSignLocation The ShopRevanced sign location
      */
     public void removeActiveShopDisplay(Player player, Location shopSignLocation){
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
         HashSet<Location> shops;
         if(playersWithActiveShopDisplays.containsKey(player.getUniqueId())){
             shops = playersWithActiveShopDisplays.get(player.getUniqueId());
@@ -692,6 +772,20 @@ public class ShopRevancedHandler {
             shops = new HashSet<>();
         }
         playersWithActiveShopDisplays.put(player.getUniqueId(), shops);
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
+    }
+
+    /**
+     * Returns an immutable copy of the sign locations of the shop displays currently active for
+     * the player, as tracked by this handler. The tracking is kept in sync by the display
+     * pipeline's reveal and hide paths, so it reflects every display the player can currently see.
+     *
+     * @param player The player
+     * @return The sign locations of the player's active shop displays; empty if none are active
+     */
+    public Set<Location> getActiveShopDisplayLocations(Player player) {
+        HashSet<Location> displays = playersWithActiveShopDisplays.get(player.getUniqueId());
+        return displays == null ? Set.of() : Set.copyOf(displays);
     }
 
     /**
@@ -1229,18 +1323,12 @@ public class ShopRevancedHandler {
         
         // Process for all players who might be able to see shops in this chunk
         for (Player player : chunk.getWorld().getPlayers()) {
-            // Skip players who recently teleported
-            Long lastTeleport = teleportCooldowns.get(player.getUniqueId());
-            if (lastTeleport != null && System.currentTimeMillis() - lastTeleport < TELEPORT_COOLDOWN_MS) {
-                plugin.getLogger().debug("Skipping chunk display update for " + player.getName() + " - on teleport cooldown");
-                continue;
-            }
-            
             if (isPlayerNearChunk(player, chunk, plugin.getMaxShopDisplayDistance())) {
                 plugin.getLogger().debug("Rebuilding ShopRevanced displays for " + player.getName() + " in chunk " + chunkKey);
                 
-                // Don't force a refresh - just run the normal process which respects all the checks
-                processShopDisplaysNearPlayer(player);
+                // Force a refresh so a stationary player standing at a newly-loaded shop sees its
+                // display immediately, instead of waiting for the movement-triggered processor.
+                forceProcessShopDisplaysNearPlayer(player);
             }
         }
     }

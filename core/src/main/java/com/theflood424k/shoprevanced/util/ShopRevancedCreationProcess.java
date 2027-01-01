@@ -185,6 +185,11 @@ public class ShopRevancedCreationProcess {
             if(initializedShop) {
                 ShopRevanced.getPlugin().getShopRevancedCreationUtil().sendCreationSuccess(player, shop);
                 ShopRevanced.getPlugin().getLogHandler().logAction(player, shop, ShopActionType.INIT);
+                // The creation flow already spawns the new shop's display for the creator
+                // (ShopRevancedCreationUtil#initializeShop calls shop.getDisplay().spawn(player)),
+                // even for a stationary creator. Do not force-process here: its clean-slate
+                // cleanup would wipe the just-created display and the positional re-lookup can
+                // miss it (e.g. creator not within search radius), leaving no display at all.
             }
         });
     }
