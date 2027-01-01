@@ -9,8 +9,8 @@
   "author": "Sky Young",
   "license": "UNLICENSED",
   "dependencies": {
+    "mineflayer": "^4.39.1",
     "ajv": "8.21.0",
-    "mineflayer": "^4.39.0",
     "mineflayer-pathfinder": "^2.4.5"
   },
   "overrides": {
