@@ -35,7 +35,7 @@
         <log4j-api.version>2.26.1</log4j-api.version>
         <geyser.api.version>2.11.2-SNAPSHOT</geyser.api.version>
         <floodgate.api.version>2.2.5-SNAPSHOT</floodgate.api.version>
-        <worldguard.version>7.0.21</worldguard.version>
+        <worldguard.version>7.0.22</worldguard.version>
         <towny.version>0.103.2.16</towny.version>
         <lwc.version>2.5.0</lwc.version>
         <bolt.version>1.2.86</bolt.version>
