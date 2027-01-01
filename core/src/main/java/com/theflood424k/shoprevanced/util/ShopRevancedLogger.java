@@ -93,7 +93,6 @@ package com.theflood424k.shoprevanced.util;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
 import org.bukkit.Bukkit;
-import org.bukkit.ChatColor;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -114,34 +113,10 @@ public class ShopRevancedLogger extends Logger {
     public static final Level SPAM = new Level("SPAM", 300) {};
     public static final Level HYPER = new Level("HYPER", 100) {};
 
-    // ANSI color codes for console output
-    private static final String RESET  = "\u001B[0m";
-    private static final String BOLD  = "\u001B[1m";
-    private static final String RED    = "\u001B[31m";
-    private static final String INTENSE_RED    = "\u001B[91m";
-    private static final String YELLOW = "\u001B[33m";
-    private static final String GREEN  = "\u001B[32m";
-    private static final String BLUE   = "\u001B[34m";
-    private static final String PURPLE = "\u001B[35m";
-    private static final String CYAN   = "\u001B[36m";
-    private static final String SOFT_PURPLE   = "\u001B[38;5;141m";
-    private static final String CASH_GREEN   = "\u001B[38;5;40m";
-    private static final String CASH_GREEN_BACKGROUND   = "\u001B[48;5;22m";
-    private static final String INTENSE_YELLOW   = "\u001B[93m"; // Intense Yellow
-    private static final String INTENSE_CYAN   = "\u001B[96m"; // Intense Yellow
-    private static final String WHITE  = "\u001B[37m";
-    private static final String INTENSE_WHITE  = "\u001B[97m";
-
-    private static final String GREY  = "\u001B[38;5;250m";
-    private static final String DIM_GREY  = "\u001B[38;5;242m";
-    private static final String VERY_DIM_GREY  = "\u001B[38;5;237m";
-    private static final String VERY_VERY_DIM_GREY  = "\u001B[38;5;235m";
-    private static final String ALMOST_BLACK  = "\u001B[38;5;233m";
-
     private boolean enableColor = true;
 
     public ShopRevancedLogger(@NotNull Plugin context, boolean colorEnabled) {
-        super(!colorEnabled ? context.getDescription().getName() : INTENSE_WHITE + context.getDescription().getName() + RESET, null);
+        super(context.getDescription().getName(), null);
         plugin = context;
         enableColor = colorEnabled;
 
@@ -177,35 +152,35 @@ public class ShopRevancedLogger extends Logger {
     }
 
     public String addColor(String color, String message) {
-        if (!enableColor) return message;
-// TODO: Phase 3 - Replace ChatColor with Paper-native Adventure Component (migration from Spigot/Bukkit to PaperMC)
-// See MIGRATION_PLAN.md Phase 3 for details
-        return ChatColor.translateAlternateColorCodes('&',color + message + RESET);
+        // ANSI color codes are no longer used for logger/console output.
+        // This method is kept for compatibility but returns plain text.
+        // In-game messages use Adventure Components via ShopRevancedMessage.
+        return message;
     }
 
-    // Normal Logging functions
-    public void severe(String message) { super.log(Level.SEVERE, addColor(BOLD + INTENSE_RED, sanitizeForLogging(message))); }
-    public void warning(String message) { super.log(Level.WARNING, addColor(BOLD + INTENSE_YELLOW, sanitizeForLogging(message))); }
-    public void info(String message) { super.log(Level.INFO, addColor(YELLOW, sanitizeForLogging(message))); }
+    // Normal Logging functions - all output plain text to both console and log file
+    public void severe(String message) { super.log(Level.SEVERE, sanitizeForLogging(message)); }
+    public void warning(String message) { super.log(Level.WARNING, sanitizeForLogging(message)); }
+    public void info(String message) { super.log(Level.INFO, sanitizeForLogging(message)); }
     // Additional Log Levels
-    public void notice(String message) { logFilterLevel(NOTICE, addColor(BLUE, "[Notice] " + message)); }
-    public void helpful(String message) { logFilterLevel(HELPFUL, addColor(CYAN, "[Helpful] " + message)); }
-    public void debug(String message) { logFilterLevel(DEBUG, addColor(DIM_GREY, "[Debug] " + message)); }
+    public void notice(String message) { logFilterLevel(NOTICE, sanitizeForLogging("[Notice] " + message)); }
+    public void helpful(String message) { logFilterLevel(HELPFUL, sanitizeForLogging("[Helpful] " + message)); }
+    public void debug(String message) { logFilterLevel(DEBUG, sanitizeForLogging("[Debug] " + message)); }
     public void debug(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > DEBUG.intValue()) { return; }
-        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Debug] " + sanitizeForLogging(message) + RESET);
+        Bukkit.getConsoleSender().sendMessage("[" + plugin.getDescription().getName() + "] [Debug] " + sanitizeForLogging(message));
     }
     public void debug(String message, Throwable t) {
         debug(message);
         debug(getStackTrace(t), false);
     }
-    public void trace(String message) { logFilterLevel(TRACE, addColor(VERY_DIM_GREY, "[Trace] " + message)); }
-    public void spam(String message) { logFilterLevel(SPAM, addColor(VERY_VERY_DIM_GREY, "[Spam] " + message)); }
+    public void trace(String message) { logFilterLevel(TRACE, sanitizeForLogging("[Trace] " + message)); }
+    public void spam(String message) { logFilterLevel(SPAM, sanitizeForLogging("[Spam] " + message)); }
     public void spam(String message, boolean withChatColors) {
         if (this.getLogLevel().intValue() > SPAM.intValue()) { return; }
-        Bukkit.getConsoleSender().sendMessage(INTENSE_WHITE + "[" + plugin.getDescription().getName() + "] " + DIM_GREY + "[Spam] " + sanitizeForLogging(message) + RESET);
+        Bukkit.getConsoleSender().sendMessage("[" + plugin.getDescription().getName() + "] [Spam] " + sanitizeForLogging(message));
     }
-    public void hyper(String message) { logFilterLevel(SPAM, addColor(ALMOST_BLACK, "[Hyper] " + message)); }
+    public void hyper(String message) { logFilterLevel(SPAM, sanitizeForLogging("[Hyper] " + message)); }
 
     public void setLogLevel(String level) {
         if (level == null) { setLevel(Level.INFO); return; }

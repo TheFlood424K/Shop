@@ -410,7 +410,7 @@ public class ShopRevanced extends JavaPlugin {
         // ShopRevanced.getPlugin().getDisplayType()/getDisplayCycle()/getDisplayTagOption(),
         // fields which are declared but never assigned from config (always null) unless
         // a separate fix assigns them.
-        this.getLogger().info("[ShopDisplayDebug] Effective display config: displayType=" + configManager.getDisplayType()
+        this.getLogger().debug("[ShopDisplayDebug] Effective display config: displayType=" + configManager.getDisplayType()
             + ", displayCycle=" + java.util.Arrays.toString(configManager.getDisplayCycle())
             + ", cycleShopDisplay=" + config.getString("actionMappings.cycleShopDisplay")
             + ", displayNameTags=" + configManager.getDisplayTagOption()

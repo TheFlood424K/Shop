@@ -641,7 +641,7 @@ public class ShopRevancedHandler {
                             addActiveShopDisplay(player, locationToShow);
                                                     plugin.getLogger().debug("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
                         } catch (Exception exception) {
-                            plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
+                                                    plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
                         }
                     }
                 }, batch * batchDelay); // Configurable delay between batches
@@ -687,36 +687,36 @@ public class ShopRevancedHandler {
         // Remove any previous location tracking
         lastProcessedLocations.remove(player.getUniqueId());
         
-        plugin.getLogger().info("[ShopDisplayDebug] forceProcess start player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
+        plugin.getLogger().debug("[ShopDisplayDebug] forceProcess start player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
         
         // Run synchronously on non-Folia (Paper/DivineMC) so the display spawns immediately and
         // is not silently deferred by FoliaLib's runAtEntityLater, which does not execute on
         // non-Folia servers. On Folia this stays entity-region scoped.
         runEntityTask(player, () -> {
-            plugin.getLogger().info("[ShopDisplayDebug] forceProcess lambda start player=" + player.getName() + " online=" + player.isOnline() + " map_size=" + playersWithActiveShopDisplays.size());
+            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess lambda start player=" + player.getName() + " online=" + player.isOnline() + " map_size=" + playersWithActiveShopDisplays.size());
             if (!player.isOnline()) {
-                plugin.getLogger().info("[ShopDisplayDebug] forceProcess lambda skip player=" + player.getName() + " reason=offline");
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess lambda skip player=" + player.getName() + " reason=offline");
                 return;
             }
             // Clear all existing displays for this player to ensure a clean slate
             if (playersWithActiveShopDisplays.containsKey(player.getUniqueId())) {
                 HashSet<Location> displays = playersWithActiveShopDisplays.get(player.getUniqueId());
                 if (displays != null) {
-                    plugin.getLogger().info("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " display_count=" + displays.size());
+                    plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " display_count=" + displays.size());
                     for (Location displayLoc : new HashSet<>(displays)) {
                         AbstractShop shop = getShop(displayLoc);
                         if (shop != null) {
-                            plugin.getLogger().info("[ShopDisplayDebug] forceProcess cleanup calling remove player=" + player.getName() + " shop=" + displayLoc);
+                            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup calling remove player=" + player.getName() + " shop=" + displayLoc);
                             shop.getDisplay().remove(player);
                         } else {
-                            plugin.getLogger().info("[ShopDisplayDebug] forceProcess cleanup getShop returned null for " + displayLoc);
+                            plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup getShop returned null for " + displayLoc);
                         }
                     }
                 }
                 playersWithActiveShopDisplays.remove(player.getUniqueId());
-                plugin.getLogger().info("[ShopDisplayDebug] forceProcess cleanup removed player from map player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup removed player from map player=" + player.getName() + " map_size=" + playersWithActiveShopDisplays.size());
             } else {
-                plugin.getLogger().info("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " not in map");
+                plugin.getLogger().debug("[ShopDisplayDebug] forceProcess cleanup player=" + player.getName() + " not in map");
             }
             
             processShopDisplaysNearPlayer(player);
@@ -742,7 +742,7 @@ public class ShopRevancedHandler {
      * @param shopSignLocation The ShopRevanced sign location
      */
     public void addActiveShopDisplay(Player player, Location shopSignLocation){
-        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
         HashSet<Location> shops;
         if(playersWithActiveShopDisplays.containsKey(player.getUniqueId())){
             shops = playersWithActiveShopDisplays.get(player.getUniqueId());
@@ -752,7 +752,7 @@ public class ShopRevancedHandler {
         }
         shops.add(shopSignLocation);
         playersWithActiveShopDisplays.put(player.getUniqueId(), shops);
-        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.addActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
     }
 
     /**
@@ -762,7 +762,7 @@ public class ShopRevancedHandler {
      * @param shopSignLocation The ShopRevanced sign location
      */
     public void removeActiveShopDisplay(Player player, Location shopSignLocation){
-        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " shop=" + shopSignLocation + " map_before=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
         HashSet<Location> shops;
         if(playersWithActiveShopDisplays.containsKey(player.getUniqueId())){
             shops = playersWithActiveShopDisplays.get(player.getUniqueId());
@@ -772,7 +772,7 @@ public class ShopRevancedHandler {
             shops = new HashSet<>();
         }
         playersWithActiveShopDisplays.put(player.getUniqueId(), shops);
-        ShopRevanced.getPlugin().getLogger().info("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
+        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] Handler.removeActiveShopDisplay player=" + player.getName() + " map_after=" + playersWithActiveShopDisplays.get(player.getUniqueId()));
     }
 
     /**
