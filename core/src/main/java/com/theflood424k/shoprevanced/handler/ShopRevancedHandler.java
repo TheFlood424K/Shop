@@ -414,7 +414,7 @@ public class ShopRevancedHandler {
     public void processShopDisplaysNearPlayer(Player player){
         // If the player is already being processed, don't start another process
         if (playersProcessingShopDisplays.contains(player.getUniqueId())) {
-            plugin.getLogger().info("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=already_processing_shop_displays");
+                    plugin.getLogger().debug("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=already_processing_shop_displays");
             return;
         }
         
@@ -429,7 +429,7 @@ public class ShopRevancedHandler {
         if (lastLocation != null && 
             lastLocation.getWorld().equals(currentLocation.getWorld()) && 
             lastLocation.distanceSquared(currentLocation) < (movementThreshold * movementThreshold)) {
-            plugin.getLogger().info("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=movement_threshold distanceSquared=" + lastLocation.distanceSquared(currentLocation) + " thresholdSquared=" + (movementThreshold * movementThreshold));
+                    plugin.getLogger().debug("[ShopDisplayDebug] Skip player=" + player.getName() + " reason=movement_threshold distanceSquared=" + lastLocation.distanceSquared(currentLocation) + " thresholdSquared=" + (movementThreshold * movementThreshold));
             return;
         }
         
@@ -452,7 +452,7 @@ public class ShopRevancedHandler {
                     plugin.getMaxShopDisplayDistance() * plugin.getMaxShopDisplayDistance()
                 );
                 
-                plugin.getLogger().info("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+                plugin.getLogger().debug("[ShopDisplayDebug] Heartbeat player=" + player.getName()
                     + " shopsConsidered=" + nearbyShopLocations.size()
                     + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
                     + " searchRadius=" + plugin.getShopSearchRadius()
@@ -487,7 +487,7 @@ public class ShopRevancedHandler {
         java.util.concurrent.atomic.AtomicInteger spawnAttempts = new java.util.concurrent.atomic.AtomicInteger(0);
         java.util.concurrent.atomic.AtomicInteger removalCount = new java.util.concurrent.atomic.AtomicInteger(0);
 
-        plugin.getLogger().info("[ShopDisplayDebug] Heartbeat player=" + player.getName()
+        plugin.getLogger().debug("[ShopDisplayDebug] Heartbeat player=" + player.getName()
             + " shopsConsidered=" + shopLocations.size()
             + " maxShopDisplayDistance=" + plugin.getMaxShopDisplayDistance()
             + " searchRadius=" + plugin.getShopSearchRadius()
@@ -502,27 +502,42 @@ public class ShopRevancedHandler {
             AbstractShop shop = getShop(shopLocation);
             if (shop == null) {
                 nullShopSkips.incrementAndGet();
-                plugin.getLogger().info("[ShopDisplayDebug] Skip shopLocation=" + shopLocation + " reason=null_shop");
+                            plugin.getLogger().debug("[ShopDisplayDebug] Skip shopLocation=" + shopLocation + " reason=null_shop");
                 continue;
             }
 
             double distance = playerLocation.distance(shop.getSignLocation());
 
+            // Evaluate display gates for all shops within max display distance
+            DisplayType displayType = null;
+            boolean blocked = false;
+            boolean isSolidChestTop = false;
+            Location intendedSpecLocation = null;
+            Material blockingMaterial = null;
+            try {
+                displayType = shop.getDisplay().getType();
+                if (displayType == null) {
+                    displayType = plugin.getDisplayType();
+                }
+                Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
+                Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
+                isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
+                blockingMaterial = chestTop;
+                blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
+
+                // Compute intended spec location for debug logging (ITEM display type)
+                if (displayType == DisplayType.ITEM && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0.5, 0.9, 0.5);
+                } else if ((displayType == DisplayType.LARGE_ITEM || displayType == DisplayType.GLASS_CASE) && shop.getChestLocation() != null) {
+                    intendedSpecLocation = shop.getChestLocation().clone().add(0, 1, 0);
+                }
+            } catch (Exception exception) {
+                plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
+            }
+
             // Per-shop detail for shops within 32 blocks of the player
             if (distance <= 32.0) {
-                DisplayType displayType = null;
-                boolean blocked = false;
-                boolean isSolidChestTop = false;
-                try {
-                    displayType = shop.getDisplay().getType();
-                    Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
-                    Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
-                    isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
-                    blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
-                } catch (Exception exception) {
-                    plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
-                }
-                plugin.getLogger().info("[ShopDisplayDebug] Shop signLocation=" + shopLocation
+                            plugin.getLogger().debug("[ShopDisplayDebug] Shop signLocation=" + shopLocation
                     + " chestLocation=" + shop.getChestLocation()
                     + " displayType=" + displayType
                     + " cycle=" + java.util.Arrays.toString(plugin.getDisplayCycle())
@@ -531,8 +546,20 @@ public class ShopRevancedHandler {
                     + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
             }
 
-            if (distance <= plugin.getMaxShopDisplayDistance()) {
-                            // Within display distance, should be shown (inclusive boundary)
+            // Skip display if blocked and forceDisplayToNoneIfBlocked is enabled, or if display type is NONE
+            if (blocked) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=blocked_position"
+                    + " intendedSpecLocation=" + intendedSpecLocation
+                    + " blockingMaterial=" + blockingMaterial
+                    + " displayType=" + displayType
+                    + " action=suppressed_forceDisplayToNoneIfBlocked");
+            } else if (displayType == DisplayType.NONE) {
+                plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + shopLocation
+                    + " reason=display_type_none"
+                    + " displayType=" + displayType);
+            } else if (distance <= plugin.getMaxShopDisplayDistance()) {
+                // Within display distance, should be shown (inclusive boundary)
                 displaysToShow.add(shopLocation);
             } else {
                 // Too far, should be removed
@@ -558,7 +585,7 @@ public class ShopRevancedHandler {
                 shop.getDisplay().remove(player);
                 removeActiveShopDisplay(player, locationToRemove);
                 removalCount.incrementAndGet();
-                plugin.getLogger().info("[ShopDisplayDebug] Removal shop=" + locationToRemove + " result=removed");
+                        plugin.getLogger().debug("[ShopDisplayDebug] Removal shop=" + locationToRemove + " result=removed");
             }
         }
         
@@ -601,18 +628,18 @@ public class ShopRevancedHandler {
                         AbstractShop shop = getShop(locationToShow);
                         
                         if (shop == null) {
-                            plugin.getLogger().info("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=null_shop");
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=null_shop");
                             continue;
                         }
                         if (!player.isOnline()) {
-                            plugin.getLogger().info("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=player_offline");
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Skip spawn shop=" + locationToShow + " reason=player_offline");
                             break;
                         }
                         spawnAttempts.incrementAndGet();
                         try {
                             shop.getDisplay().spawn(player);
                             addActiveShopDisplay(player, locationToShow);
-                            plugin.getLogger().info("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
+                                                    plugin.getLogger().debug("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
                         } catch (Exception exception) {
                             plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
                         }
@@ -620,7 +647,7 @@ public class ShopRevancedHandler {
                 }, batch * batchDelay); // Configurable delay between batches
             }
             
-            plugin.getLogger().info("[ShopDisplayDebug] Batch summary player=" + player.getName()
+            plugin.getLogger().debug("[ShopDisplayDebug] Batch summary player=" + player.getName()
                 + " shopsConsidered=" + shopLocations.size()
                 + " nullShopSkips=" + nullShopSkips.get()
                 + " distanceSkips=" + distanceSkips.get()
