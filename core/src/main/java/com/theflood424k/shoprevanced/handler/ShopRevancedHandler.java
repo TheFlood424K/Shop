@@ -641,7 +641,7 @@ public class ShopRevancedHandler {
                             addActiveShopDisplay(player, locationToShow);
                                                     plugin.getLogger().debug("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=spawn_scheduled");
                         } catch (Exception exception) {
-                            plugin.getLogger().debug("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
+                                                    plugin.getLogger().warning("[ShopDisplayDebug] Spawn attempt shop=" + locationToShow + " result=exception " + exception.getMessage());
                         }
                     }
                 }, batch * batchDelay); // Configurable delay between batches
