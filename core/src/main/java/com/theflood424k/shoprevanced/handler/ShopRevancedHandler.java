@@ -511,7 +511,6 @@ public class ShopRevancedHandler {
             // Evaluate display gates for all shops within max display distance
             DisplayType displayType = null;
             boolean blocked = false;
-            boolean isSolidChestTop = false;
             Location intendedSpecLocation = null;
             Material blockingMaterial = null;
             try {
@@ -519,17 +518,19 @@ public class ShopRevancedHandler {
                 if (displayType == null) {
                     displayType = plugin.getDisplayType();
                 }
-                Block chestBlock = shop.getSignLocation().getWorld().getBlockAt(shop.getSignLocation());
-                Material chestTop = chestBlock.getRelative(BlockFace.UP).getType();
-                isSolidChestTop = !UtilMethods.materialIsNonIntrusive(chestTop);
-                blockingMaterial = chestTop;
-                blocked = isSolidChestTop && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
 
-                // Compute intended spec location for debug logging (ITEM display type)
-                if (displayType == DisplayType.ITEM && shop.getChestLocation() != null) {
-                    intendedSpecLocation = shop.getChestLocation().clone().add(0.5, 0.9, 0.5);
-                } else if ((displayType == DisplayType.LARGE_ITEM || displayType == DisplayType.GLASS_CASE) && shop.getChestLocation() != null) {
-                    intendedSpecLocation = shop.getChestLocation().clone().add(0, 1, 0);
+                            // Compute the spec location where the display entity would actually spawn
+                            intendedSpecLocation = AbstractDisplay.getSpecLocation(shop, displayType);
+
+                            // Check if the blocking location is blocked (solid/non-intrusive block at the position
+                            // that would visually obstruct the display). For ITEM displays this is the block above
+                            // the chest; for other types it's the spec location itself.
+                            Location blockingCheckLocation = AbstractDisplay.getBlockingCheckLocation(shop, displayType);
+                            if (blockingCheckLocation != null && blockingCheckLocation.getWorld() != null) {
+                                Block blockAtSpec = blockingCheckLocation.getBlock();
+                                blockingMaterial = blockAtSpec.getType();
+                                boolean isSolidAtSpec = !UtilMethods.materialIsNonIntrusive(blockingMaterial);
+                                blocked = isSolidAtSpec && plugin.getConfigManager().forceDisplayToNoneIfBlocked();
                 }
             } catch (Exception exception) {
                 plugin.getLogger().warning("[ShopDisplayDebug] shop=" + shopLocation + " error evaluating gates: " + exception.getMessage());
@@ -537,11 +538,15 @@ public class ShopRevancedHandler {
 
             // Per-shop detail for shops within 32 blocks of the player
             if (distance <= 32.0) {
+                            Location blockingCheckLocation = AbstractDisplay.getBlockingCheckLocation(shop, displayType);
                             plugin.getLogger().debug("[ShopDisplayDebug] Shop signLocation=" + shopLocation
                     + " chestLocation=" + shop.getChestLocation()
                     + " displayType=" + displayType
                     + " cycle=" + java.util.Arrays.toString(plugin.getDisplayCycle())
-                    + " blocked=" + blocked + " isSolidChestTop=" + isSolidChestTop
+                                + " blocked=" + blocked
+                                + " intendedSpecLocation=" + intendedSpecLocation
+                                + " blockingCheckLocation=" + blockingCheckLocation
+                                + " blockingMaterial=" + blockingMaterial
                     + " distance=" + String.format("%.2f", distance)
                     + " forceDisplayToNoneIfBlocked=" + plugin.getConfigManager().forceDisplayToNoneIfBlocked());
             }

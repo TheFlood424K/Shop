@@ -1,6 +1,7 @@
 package com.theflood424k.shoprevanced.display;
 
 import com.theflood424k.shoprevanced.ShopRevanced;
+import com.theflood424k.shoprevanced.config.ConfigManager;
 import com.theflood424k.shoprevanced.shop.AbstractShop;
 import com.theflood424k.shoprevanced.shop.ShopType;
 import com.theflood424k.shoprevanced.util.ArmorStandData;
@@ -229,6 +230,23 @@ public abstract class AbstractDisplay {
                 + " type=NONE result=complete_empty");
             return;
         }
+
+                // Check if spawn position is blocked and forceDisplayToNoneIfBlocked is enabled
+                Location specLocation = getSpecLocation(shop, displayType);
+                if (specLocation != null && specLocation.getWorld() != null) {
+                    Block blockAtSpec = specLocation.getBlock();
+                    Material blockingMaterial = blockAtSpec.getType();
+                    boolean isSolidAtSpec = !UtilMethods.materialIsNonIntrusive(blockingMaterial);
+                    if (isSolidAtSpec && ShopRevanced.getPlugin().getConfigManager().forceDisplayToNoneIfBlocked()) {
+                        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] ensureSharedDisplay shop=" + shopSignLocation
+                            + " type=" + displayType + " result=suppressed_blocked"
+                            + " specLocation=" + specLocation
+                            + " blockingMaterial=" + blockingMaterial);
+                        next.complete = true;
+                        next.expectedEntityCount = 0;
+                        return;
+                    }
+                }
 
         Location chestLocation = shop.getChestLocation().clone();
         boolean sched = executeAtLocation(chestLocation, () -> buildSharedGeneration(next, shop));
@@ -1226,7 +1244,78 @@ public abstract class AbstractDisplay {
         return offset;
     }
 
-    private Location getItemDropLocation(AbstractShop shop, boolean isBarterItem) {
+    /**
+         * Computes the spec spawn location for a given display type.
+         * This is used for blocking checks to determine if the spawn position is obstructed.
+         *
+         * @param shop the shop
+         * @param displayType the display type
+         * @return the spec location, or null if not computable
+         */
+        public static Location getSpecLocation(AbstractShop shop, DisplayType displayType) {
+            if (shop == null || shop.getChestLocation() == null) {
+                return null;
+            }
+            Location chestLocation = shop.getChestLocation();
+            Material blockType = chestLocation.getBlock().getType();
+            boolean isChest = blockType == Material.CHEST || blockType == Material.TRAPPED_CHEST;
+
+            switch (displayType) {
+                case ITEM -> {
+                    // ITEM display spawns at chest top (y+0.9 for chest, y+0.98 for other containers)
+                    double dropY = isChest ? 0.9 : 0.98;
+                    return chestLocation.clone().add(0.5, dropY, 0.5);
+                }
+                case LARGE_ITEM, GLASS_CASE -> {
+                    // These spawn at chest top + 1 block
+                    return chestLocation.clone().add(0, 1, 0);
+                }
+                case ITEM_FRAME -> {
+                    // ITEM_FRAME spawns at block above chest, or to the side if blocked
+                                    if (!shop.getChestLocation().getWorld().isChunkLoaded(shop.getChestLocation().getChunk())) {
+                        return chestLocation.clone().add(0, 1, 0);
+                    }
+                    Block aboveShop = chestLocation.getBlock().getRelative(BlockFace.UP);
+                    if (UtilMethods.materialIsNonIntrusive(aboveShop.getType())) {
+                        return aboveShop.getLocation();
+                    }
+                    // If blocked, try to the side based on facing
+                    if (shop.getFacing() != null) {
+                        return aboveShop.getRelative(shop.getFacing()).getLocation();
+                    }
+                    return aboveShop.getLocation();
+                }
+                default -> {
+                    return null;
+                }
+            }
+        }
+
+            /**
+             * Computes the location to check for blocking (the block that would visually obstruct the display).
+             * For ITEM displays, this is the block above the chest (since the item floats at y+0.9 inside the chest block).
+             * For LARGE_ITEM/GLASS_CASE/ITEM_FRAME, this is the spec location itself (they spawn at block positions).
+             *
+             * @param shop the shop
+             * @param displayType the display type
+             * @return the location to check for blocking, or null if not computable
+             */
+            public static Location getBlockingCheckLocation(AbstractShop shop, DisplayType displayType) {
+                Location specLocation = getSpecLocation(shop, displayType);
+                if (specLocation == null) {
+                    return null;
+                }
+                // For ITEM displays, the spec location is inside the chest block (y+0.9).
+                // The blocking check should be the block above the chest (y+1).
+                if (displayType == DisplayType.ITEM) {
+                    Location chestLocation = shop.getChestLocation();
+                    return chestLocation.clone().add(0, 1, 0);
+                }
+                // For other types, the spec location is at a block position, so check that block.
+                return specLocation;
+            }
+
+        private Location getItemDropLocation(AbstractShop shop, boolean isBarterItem) {
         if (shop == null || shop.getFacing() == null || shop.getChestLocation() == null) {
             return null;
         }
