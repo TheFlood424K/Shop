@@ -585,4 +585,72 @@ public class ShopDisplayProcessingTest extends BaseMockBukkitTest {
         assertTrue(shop.getDisplay().hasActiveDisplay(player),
                     "Expected player to have an active display after processing");
     }
+
+    /**
+     * Regression test for D26: a normal chest shop with ITEM display type and
+     * {@code forceDisplayToNoneIfBlocked=true} must spawn its display through the
+     * {@link AbstractDisplay#ensureSharedDisplay} shared-generation path.
+     * <p>
+     * Before the fix, {@code ensureSharedDisplay} ran the blocked check against
+     * {@link AbstractDisplay#getSpecLocation}, which for ITEM displays returns
+     * {@code chest + (0.5, 0.9, 0.5)} — a location INSIDE the chest's own block cell.
+     * {@code getBlock()} therefore returns {@code Material.CHEST} (solid), so the
+     * display was incorrectly suppressed even when the block above the chest is AIR.
+     * <p>
+     * This test expects the display to spawn (entityCount=1). It fails on the
+     * pre-fix code and passes after {@code ensureSharedDisplay} is changed to use
+     * {@link AbstractDisplay#getBlockingCheckLocation} for the blocked check.
+     */
+    @Test
+    void processShopDisplaysNearPlayer_spawnsItemDisplayThroughSharedGenerationWhenUnblocked() {
+        ServerMock server = getServer();
+        ShopRevanced plugin = getPlugin();
+
+        setPluginField("isMockBukkit", false);
+        setConfig("displayType", DisplayType.ITEM);
+        setConfig("maxShopDisplayDistance", 20.0);
+        setConfig("shopSearchRadius", 2);
+        setConfig("displayBatchSize", 8);
+        setConfig("displayBatchDelay", 0);
+        setConfig("forceDisplayToNoneIfBlocked", true);
+
+        WorldMock world = addSimpleWorldPatched("world");
+        PlayerMock owner = server.addPlayer();
+        PlayerMock player = server.addPlayer();
+
+        Location signLoc = new Location(world, 10, 65, 10);
+        Location chestLoc = new Location(world, 11, 65, 10);
+        world.getBlockAt(chestLoc).setType(Material.CHEST);
+        world.getBlockAt(signLoc).setType(Material.OAK_WALL_SIGN);
+        WallSign signData = (WallSign) world.getBlockAt(signLoc).getBlockData();
+        signData.setFacing(BlockFace.WEST);
+        world.setBlockData(signLoc, signData);
+
+        // Ensure the block above the chest is AIR (unblocked for the blocking check location).
+        // For ITEM displays, getBlockingCheckLocation returns the block above the chest.
+        world.getBlockAt(chestLoc.clone().add(0, 1, 0)).setType(Material.AIR);
+
+        AbstractShop shop = AbstractShop.create(
+                signLoc, owner.getUniqueId(), 10, 0, 1, false, ShopType.SELL, BlockFace.WEST);
+        shop.setItemStack(new ItemStack(Material.DIRT));
+        shop.load();
+        plugin.getShopRevancedHandler().addShop(shop);
+
+        // Player stands right at the chest, well within display range.
+        player.teleport(chestLoc);
+
+        // No item entity exists before processing.
+        assertTrue(world.getEntitiesByClass(Item.class).isEmpty());
+
+        plugin.getShopRevancedHandler().processShopDisplaysNearPlayer(player);
+        server.getScheduler().waitAsyncTasksFinished();
+
+        // The display must spawn (entityCount=1) through the ensureSharedDisplay path.
+        // Before the fix this fails because the blocked check incorrectly uses getSpecLocation
+        // (inside the chest block) instead of getBlockingCheckLocation (block above chest).
+        assertEquals(1, world.getEntitiesByClass(Item.class).size(),
+                "Expected exactly one ITEM display entity to be spawned when position is unblocked");
+        assertTrue(shop.getDisplay().hasActiveDisplay(player),
+                "Expected player to have an active display after processing");
+    }
 }

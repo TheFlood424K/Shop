@@ -231,22 +231,27 @@ public abstract class AbstractDisplay {
             return;
         }
 
-                // Check if spawn position is blocked and forceDisplayToNoneIfBlocked is enabled
-                Location specLocation = getSpecLocation(shop, displayType);
-                if (specLocation != null && specLocation.getWorld() != null) {
-                    Block blockAtSpec = specLocation.getBlock();
-                    Material blockingMaterial = blockAtSpec.getType();
-                    boolean isSolidAtSpec = !UtilMethods.materialIsNonIntrusive(blockingMaterial);
-                    if (isSolidAtSpec && ShopRevanced.getPlugin().getConfigManager().forceDisplayToNoneIfBlocked()) {
-                        ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] ensureSharedDisplay shop=" + shopSignLocation
-                            + " type=" + displayType + " result=suppressed_blocked"
-                            + " specLocation=" + specLocation
-                            + " blockingMaterial=" + blockingMaterial);
-                        next.complete = true;
-                        next.expectedEntityCount = 0;
-                        return;
-                    }
-                }
+        // Check if spawn position is blocked and forceDisplayToNoneIfBlocked is enabled.
+        // Use getBlockingCheckLocation (not getSpecLocation) for the blocking check.
+        // For ITEM displays, getSpecLocation returns a location inside the chest block (y+0.9),
+        // while getBlockingCheckLocation correctly returns the block above the chest (y+1).
+        Location blockingCheckLocation = getBlockingCheckLocation(shop, displayType);
+        Location specLocation = getSpecLocation(shop, displayType);
+        if (blockingCheckLocation != null && blockingCheckLocation.getWorld() != null) {
+            Block blockAtSpec = blockingCheckLocation.getBlock();
+            Material blockingMaterial = blockAtSpec.getType();
+            boolean isSolidAtSpec = !UtilMethods.materialIsNonIntrusive(blockingMaterial);
+            if (isSolidAtSpec && ShopRevanced.getPlugin().getConfigManager().forceDisplayToNoneIfBlocked()) {
+                ShopRevanced.getPlugin().getLogger().debug("[ShopDisplayDebug] ensureSharedDisplay shop=" + shopSignLocation
+                    + " type=" + displayType + " result=suppressed_blocked"
+                    + " specLocation=" + specLocation
+                    + " blockingCheckLocation=" + blockingCheckLocation
+                    + " blockingMaterial=" + blockingMaterial);
+                next.complete = true;
+                next.expectedEntityCount = 0;
+                return;
+            }
+        }
 
         Location chestLocation = shop.getChestLocation().clone();
         boolean sched = executeAtLocation(chestLocation, () -> buildSharedGeneration(next, shop));
